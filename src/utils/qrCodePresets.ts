@@ -58,7 +58,7 @@ export const vercelLightPreset: Preset = {
   ...defaultPresetOptions,
   name: 'Vercel Light',
   data: 'https://vercel.com',
-  image: 'https://api.iconify.design/ion:logo-vercel.svg?color=%23000',
+  image: 'https://api.iconify.design/ion/logo-vercel.svg?color=%23000',
   dotsOptions: { color: '#000000', type: 'classy' },
   cornersSquareOptions: { color: '#000000', type: 'square' },
   cornersDotOptions: { color: '#000000', type: 'square' },
@@ -73,7 +73,7 @@ export const vercelDarkPreset: Preset = {
   ...defaultPresetOptions,
   name: 'Vercel Dark',
   data: 'https://vercel.com',
-  image: 'https://api.iconify.design/ion:logo-vercel.svg?color=%23FFF',
+  image: 'https://api.iconify.design/ion/logo-vercel.svg?color=%23FFF',
   dotsOptions: { color: '#FFFFFF', type: 'classy' },
   cornersSquareOptions: { color: '#FFFFFF', type: 'square' },
   cornersDotOptions: { color: '#FFFFFF', type: 'square' },
@@ -88,7 +88,7 @@ export const supabaseGreenPreset: Preset = {
   ...defaultPresetOptions,
   name: 'Supabase Green',
   data: 'https://supabase.com',
-  image: 'https://api.iconify.design/logos:supabase-icon.svg',
+  image: 'https://api.iconify.design/logos/supabase-icon.svg',
   dotsOptions: {
     color: '#3ecf8e',
     type: 'classy-rounded'
@@ -222,7 +222,7 @@ export const vueJsPreset: Preset = {
   ...defaultPresetOptions,
   name: 'VueJS',
   data: 'https://vuejs.org/',
-  image: 'https://api.iconify.design/logos:vue.svg',
+  image: 'https://api.iconify.design/logos/vue.svg',
   dotsOptions: {
     color: '#35495e',
     type: 'rounded'

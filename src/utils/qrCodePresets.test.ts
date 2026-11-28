@@ -87,7 +87,7 @@ describe('isValidQRCodeConfig', () => {
     })
 
     it('returns true when image is an http(s) URL', () => {
-      expect(isValidQRCodeConfig(withImage('https://api.iconify.design/logos:vue.svg'))).toBe(true)
+      expect(isValidQRCodeConfig(withImage('https://api.iconify.design/logos/vue.svg'))).toBe(true)
       expect(isValidQRCodeConfig(withImage('http://example.com/logo.png'))).toBe(true)
     })
 

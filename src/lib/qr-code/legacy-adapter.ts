@@ -22,6 +22,12 @@ const CORNER_SQUARE_SHAPES = new Set<CornerSquareShape>([
 ])
 const CORNER_DOT_SHAPES = new Set<CornerDotShape>(['square', 'rounded', 'dot'])
 
+const ICONIFY_COLON_URL = /^(https:\/\/api\.iconify\.design\/)([a-z0-9-]+):([a-z0-9-]+\.svg)/i
+
+export function fixIconifyUrl(url: string): string {
+  return url.replace(ICONIFY_COLON_URL, '$1$2/$3')
+}
+
 function clampDotShape(value: DotType | undefined): DotShape {
   if (!value) return DOT_SHAPE_FALLBACK
   return DOT_SHAPES.has(value as DotShape) ? (value as DotShape) : DOT_SHAPE_FALLBACK
@@ -93,7 +99,7 @@ export function fromLegacyOptions(legacy: Options): QRCodeConfig {
     background: legacy.backgroundOptions ? { color: legacy.backgroundOptions.color } : undefined,
     image: legacy.image
       ? {
-          href: legacy.image,
+          href: fixIconifyUrl(legacy.image),
           sizeRatio: legacy.imageOptions?.imageSize ?? 0.4,
           margin: legacy.imageOptions?.margin,
           hideBackgroundDots: legacy.imageOptions?.hideBackgroundDots ?? true,

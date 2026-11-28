@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import QRPreview from './QRPreview.vue'
 import type { QRCodeConfig } from '..'
+import vueLogo from '@/assets/vue.svg'
 
 const meta: Meta<typeof QRPreview> = {
   title: 'QR Lib / Logo overlay',
@@ -27,7 +28,7 @@ const base = (overrides: Partial<QRCodeConfig['image']> & { href: string }): QRC
 export const SvgLogoHidingBackground: Story = {
   args: {
     config: base({
-      href: 'https://api.iconify.design/logos:vue.svg',
+      href: vueLogo,
       crossOrigin: 'anonymous'
     })
   }
@@ -36,7 +37,7 @@ export const SvgLogoHidingBackground: Story = {
 export const SvgLogoOverlayingDots: Story = {
   args: {
     config: base({
-      href: 'https://api.iconify.design/logos:vue.svg',
+      href: vueLogo,
       crossOrigin: 'anonymous',
       hideBackgroundDots: false
     })
@@ -46,7 +47,7 @@ export const SvgLogoOverlayingDots: Story = {
 export const SmallerLogo: Story = {
   args: {
     config: base({
-      href: 'https://api.iconify.design/logos:vue.svg',
+      href: vueLogo,
       crossOrigin: 'anonymous',
       sizeRatio: 0.18
     })

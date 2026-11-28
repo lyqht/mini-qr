@@ -8,6 +8,14 @@ describe('fromLegacyOptions', () => {
     expect(out.data).toBe('hi')
   })
 
+  it('rewrites old Iconify prefix:name logo URLs to the prefix/name form', () => {
+    const out = fromLegacyOptions({
+      data: 'x',
+      image: 'https://api.iconify.design/ion:logo-vercel.svg?color=%23000'
+    })
+    expect(out.image?.href).toBe('https://api.iconify.design/ion/logo-vercel.svg?color=%23000')
+  })
+
   it('maps dotsOptions.type identity-mapped to dots.shape', () => {
     const out = fromLegacyOptions({
       data: 'x',

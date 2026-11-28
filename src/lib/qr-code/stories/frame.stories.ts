@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import QRPreview from './QRPreview.vue'
 import type { FrameConfig, QRCodeConfig, TextPosition } from '..'
+import vueLogo from '@/assets/vue.svg'
 
 const meta: Meta<typeof QRPreview> = {
   title: 'QR Lib / Frame',
@@ -93,7 +94,7 @@ export const BackgroundImageWithLogo: Story = {
       ...makeWithBackgroundImage('bottom'),
       errorCorrectionLevel: 'H',
       image: {
-        href: 'https://api.iconify.design/logos:vue.svg',
+        href: vueLogo,
         sizeRatio: 0.35,
         hideBackgroundDots: true
       }
