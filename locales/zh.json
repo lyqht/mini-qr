@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "例如：简短的个人简介或你的工作内容",
   "Font size": "字体大小",
   "Search fonts": "搜索字体",
-  "No fonts found": "未找到字体"
+  "No fonts found": "未找到字体",
+  "Barcode": "条形码",
+  "Barcode Content": "条形码内容",
+  "No QR code or barcode found in the image.": "图片中未找到二维码或条形码。",
+  "Scan a QR Code or Barcode": "扫描二维码或条形码",
+  "Search this barcode online": "在线搜索此条形码",
+  "Upload QR Code or Barcode Image": "上传二维码或条形码图片"
 }

@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "de exemplu, o scurtă prezentare a ta sau cu ce te ocupi",
   "Font size": "Dimensiunea fontului",
   "Search fonts": "Căutare fonturi",
-  "No fonts found": "Nu s-au găsit fonturi"
+  "No fonts found": "Nu s-au găsit fonturi",
+  "Barcode": "Cod de bare",
+  "Barcode Content": "Conținutul codului de bare",
+  "No QR code or barcode found in the image.": "Nu s-a găsit niciun cod QR sau cod de bare în imagine.",
+  "Scan a QR Code or Barcode": "Scanează un cod QR sau un cod de bare",
+  "Search this barcode online": "Caută acest cod de bare online",
+  "Upload QR Code or Barcode Image": "Încărcați o imagine cu un cod QR sau un cod de bare"
 }

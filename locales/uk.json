@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "наприклад, коротка біографія або опис того, чим ви займаєтеся",
   "Font size": "Розмір шрифту",
   "Search fonts": "Пошук шрифтів",
-  "No fonts found": "Шрифти не знайдено"
+  "No fonts found": "Шрифти не знайдено",
+  "Barcode": "Штрих-код",
+  "Barcode Content": "Зміст штрих-коду",
+  "No QR code or barcode found in the image.": "На зображенні не виявлено QR-коду чи штрих-коду.",
+  "Scan a QR Code or Barcode": "Відскануйте QR-код або штрих-код",
+  "Search this barcode online": "Здійснити пошук за цим штрих-кодом в Інтернеті",
+  "Upload QR Code or Barcode Image": "Завантажити зображення QR-коду або штрих-коду"
 }

@@ -383,5 +383,11 @@
   "e.g. a short bio or what you do": "npr. kratek življenjepis ali opis tega, s čim se ukvarjaš",
   "Font size": "Velikost pisave",
   "Search fonts": "Iskanje pisav",
-  "No fonts found": "Pisav ni bilo mogoče najti"
+  "No fonts found": "Pisav ni bilo mogoče najti",
+  "Barcode": "Črtna koda",
+  "Barcode Content": "Vsebina črtne kode",
+  "No QR code or barcode found in the image.": "Na sliki ni bilo najdeno nobene QR-kode ali črtne kode.",
+  "Scan a QR Code or Barcode": "Poskenirajte QR-kodo ali črtno kodo",
+  "Search this barcode online": "Poišči to črtno kodo na spletu",
+  "Upload QR Code or Barcode Image": "Naloži sliko QR-kode ali črtne kode"
 }

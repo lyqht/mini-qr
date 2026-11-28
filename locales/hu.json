@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "pl. egy rövid bemutatkozás vagy az, hogy mivel foglalkozol",
   "Font size": "Betűméret",
   "Search fonts": "Betűtípusok keresése",
-  "No fonts found": "Nem találtak betűtípusokat"
+  "No fonts found": "Nem találtak betűtípusokat",
+  "Barcode": "Vonalkód",
+  "Barcode Content": "A vonalkód tartalma",
+  "No QR code or barcode found in the image.": "A képen nem található QR-kód vagy vonalkód.",
+  "Scan a QR Code or Barcode": "Olvassa be a QR-kódot vagy a vonalkódot",
+  "Search this barcode online": "Keresse meg ezt a vonalkódot az interneten",
+  "Upload QR Code or Barcode Image": "QR-kód vagy vonalkód képének feltöltése"
 }

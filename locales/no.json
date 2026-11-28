@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "f.eks. en kort biografi eller hva du driver med",
   "Font size": "Skriftstørrelse",
   "Search fonts": "Søk etter skrifttyper",
-  "No fonts found": "Ingen skrifttyper funnet"
+  "No fonts found": "Ingen skrifttyper funnet",
+  "Barcode": "Strekkode",
+  "Barcode Content": "Innhold i strekkoden",
+  "No QR code or barcode found in the image.": "Det ble ikke funnet noen QR-kode eller strekkode i bildet.",
+  "Scan a QR Code or Barcode": "Skann en QR-kode eller strekkode",
+  "Search this barcode online": "Søk etter denne strekkoden på nettet",
+  "Upload QR Code or Barcode Image": "Last opp et bilde av en QR-kode eller strekkode"
 }

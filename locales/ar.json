@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "على سبيل المثال: سيرة ذاتية موجزة أو وصف لما تقوم به",
   "Font size": "حجم الخط",
   "Search fonts": "البحث عن الخطوط",
-  "No fonts found": "لم يتم العثور على أي خطوط"
+  "No fonts found": "لم يتم العثور على أي خطوط",
+  "Barcode": "الرمز الشريطي",
+  "Barcode Content": "محتوى الباركود",
+  "No QR code or barcode found in the image.": "لم يتم العثور على رمز QR أو رمز شريطي في الصورة.",
+  "Scan a QR Code or Barcode": "امسح رمز QR أو الرمز الشريطي ضوئيًّا",
+  "Search this barcode online": "ابحث عن هذا الرمز الشريطي عبر الإنترنت",
+  "Upload QR Code or Barcode Image": "تحميل صورة رمز الاستجابة السريعة (QR) أو الرمز الشريطي"
 }

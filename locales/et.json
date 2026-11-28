@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "nt lühike elulugu või tegevusvaldkond",
   "Font size": "Kirjasuurus",
   "Search fonts": "Fontide otsimine",
-  "No fonts found": "Fontide leidmine ebaõnnestus"
+  "No fonts found": "Fontide leidmine ebaõnnestus",
+  "Barcode": "Vöötkood",
+  "Barcode Content": "Vöötkoodi sisu",
+  "No QR code or barcode found in the image.": "Pildil ei leitud QR-koodi ega vöötkoodi.",
+  "Scan a QR Code or Barcode": "Skaneeri QR-kood või vöötkood",
+  "Search this barcode online": "Otsi seda vöötkoodi veebis",
+  "Upload QR Code or Barcode Image": "Laadi üles QR-koodi või vöötkoodi pilt"
 }

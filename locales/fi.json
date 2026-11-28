@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "esim. lyhyt esittely tai kuvaus siitä, mitä teet",
   "Font size": "Kirjasinkoko",
   "Search fonts": "Hae fontteja",
-  "No fonts found": "Fontteja ei löytynyt"
+  "No fonts found": "Fontteja ei löytynyt",
+  "Barcode": "Viivakoodi",
+  "Barcode Content": "Viivakoodin sisältö",
+  "No QR code or barcode found in the image.": "Kuvasta ei löytynyt QR-koodia tai viivakoodia.",
+  "Scan a QR Code or Barcode": "Skannaa QR-koodi tai viivakoodi",
+  "Search this barcode online": "Hae tämä viivakoodi verkosta",
+  "Upload QR Code or Barcode Image": "Lataa QR-koodin tai viivakoodin kuva"
 }

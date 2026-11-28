@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "例：簡単な自己紹介や、自分の仕事内容など",
   "Font size": "文字サイズ",
   "Search fonts": "フォントを検索",
-  "No fonts found": "フォントが見つかりませんでした"
+  "No fonts found": "フォントが見つかりませんでした",
+  "Barcode": "バーコード",
+  "Barcode Content": "バーコードの内容",
+  "No QR code or barcode found in the image.": "画像内にQRコードやバーコードは見つかりませんでした。",
+  "Scan a QR Code or Barcode": "QRコードまたはバーコードをスキャンしてください",
+  "Search this barcode online": "このバーコードをオンラインで検索する",
+  "Upload QR Code or Barcode Image": "QRコードまたはバーコードの画像をアップロードする"
 }

@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "z. B. eine kurze Biografie oder eine Beschreibung deiner Tätigkeit",
   "Font size": "Schriftgröße",
   "Search fonts": "Schriftarten suchen",
-  "No fonts found": "Es wurden keine Schriftarten gefunden"
+  "No fonts found": "Es wurden keine Schriftarten gefunden",
+  "Barcode": "Barcode",
+  "Barcode Content": "Inhalt des Barcodes",
+  "No QR code or barcode found in the image.": "Im Bild wurde kein QR-Code oder Barcode gefunden.",
+  "Scan a QR Code or Barcode": "QR-Code oder Barcode scannen",
+  "Search this barcode online": "Diesen Barcode online suchen",
+  "Upload QR Code or Barcode Image": "QR-Code oder Barcode-Bild hochladen"
 }
