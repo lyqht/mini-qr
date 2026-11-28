@@ -1,0 +1,16 @@
+project_id: '776450'
+api_token_env: CROWDIN_PERSONAL_TOKEN
+base_path: .
+preserve_hierarchy: true
+
+files:
+  - source: /locales/en.json
+    translation: /locales/%two_letters_code%.json
+    languages_mapping:
+      two_letters_code:
+        zh-CN: zh-HANS
+        zh-TW: zh
+        pt-BR: pt-BR
+        pt-PT: pt-PT
+        en-GB: en-GB
+        en-US: en-US

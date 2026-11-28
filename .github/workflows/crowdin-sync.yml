@@ -45,8 +45,6 @@ jobs:
           localization_branch_name: l10n_crowdin
           pull_request_title: 'chore(i18n): Crowdin translations'
           pull_request_labels: i18n
-          # Reuses crowdin.yml: project_id 776450, file mapping, and
-          # api_token_env: CROWDIN_PERSONAL_TOKEN.
           config: crowdin.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -61,10 +61,10 @@ These run on their own and are not tied to cutting a release.
 - **Crowdin sync** (`.github/workflows/crowdin-sync.yml`) — uploads sources and the repo's
   translations to Crowdin and downloads community edits back as a PR.
 
-  > ⚠️ This workflow currently **fails on every run**. It passes `config: crowdin.yml`, but no
-  > `crowdin.yml` has ever been committed to this repo, so the Crowdin CLI exits with
-  > _"Configuration file doesn't exist"_. It also needs a **`CROWDIN_PERSONAL_TOKEN`** repo secret,
-  > which is currently empty. Fix both — or delete the workflow — before relying on it.
+  It runs when `locales/en.json` changes on `main`, daily at 06:00 UTC, and on demand. Settings
+  are in `crowdin.yml`: Crowdin language codes map to the `locales/` file names, e.g. `zh-CN` →
+  `zh-HANS.json` (Simplified) and `zh-TW` → `zh.json` (Traditional). Needs the
+  **`CROWDIN_PERSONAL_TOKEN`** repo secret.
 
 Run `pnpm sync-i18n` locally to discover new `t()` strings and add them to `en.json` before
 pushing; run `pnpm translate:deepl` locally with `DEEPL_API_KEY` set to fill translations by hand.
@@ -75,4 +75,6 @@ pushing; run `pnpm translate:deepl` locally with `DEEPL_API_KEY` set to fill tra
   permissions → enable _"Allow GitHub Actions to create and approve pull requests"_. The DeepL
   workflow opens its PR using the default `GITHUB_TOKEN`, which needs this toggle.
 - **`DEEPL_API_KEY` repo secret** — see above.
-- **`CROWDIN_PERSONAL_TOKEN` repo secret** — see above (only if the Crowdin workflow is revived).
+- **`CROWDIN_PERSONAL_TOKEN` repo secret** — a Crowdin personal access token (Crowdin → Account
+  Settings → API → New Token) with the **Projects** and **Translations** scopes, from an account
+  that manages the Mini QR project.
