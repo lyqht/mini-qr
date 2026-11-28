@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "bijvoorbeeld een korte biografie of wat je doet",
   "Font size": "Lettergrootte",
   "Search fonts": "Lettertypen zoeken",
-  "No fonts found": "Er zijn geen lettertypen gevonden"
+  "No fonts found": "Er zijn geen lettertypen gevonden",
+  "Barcode": "Barcode",
+  "Barcode Content": "Inhoud van de barcode",
+  "No QR code or barcode found in the image.": "Er is geen QR-code of streepjescode in de afbeelding gevonden.",
+  "Scan a QR Code or Barcode": "Scan een QR-code of streepjescode",
+  "Search this barcode online": "Zoek deze barcode online op",
+  "Upload QR Code or Barcode Image": "QR-code of afbeelding van een streepjescode uploaden"
 }

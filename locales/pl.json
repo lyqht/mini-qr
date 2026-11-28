@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "np. krótka notka o sobie lub o tym, czym się zajmujesz",
   "Font size": "Rozmiar czcionki",
   "Search fonts": "Wyszukaj czcionki",
-  "No fonts found": "Nie znaleziono żadnych czcionek"
+  "No fonts found": "Nie znaleziono żadnych czcionek",
+  "Barcode": "Kod kreskowy",
+  "Barcode Content": "Zawartość kodu kreskowego",
+  "No QR code or barcode found in the image.": "Na obrazku nie znaleziono kodu QR ani kodu kreskowego.",
+  "Scan a QR Code or Barcode": "Zeskanuj kod QR lub kod kreskowy",
+  "Search this barcode online": "Wyszukaj ten kod kreskowy w Internecie",
+  "Upload QR Code or Barcode Image": "Prześlij obraz kodu QR lub kodu kreskowego"
 }

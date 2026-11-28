@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "ad esempio, una breve biografia o una descrizione di ciò che fai",
   "Font size": "Dimensione del carattere",
   "Search fonts": "Cerca i caratteri",
-  "No fonts found": "Non sono stati trovati caratteri"
+  "No fonts found": "Non sono stati trovati caratteri",
+  "Barcode": "Codice a barre",
+  "Barcode Content": "Contenuto del codice a barre",
+  "No QR code or barcode found in the image.": "Nell'immagine non è stato rilevato alcun codice QR o codice a barre.",
+  "Scan a QR Code or Barcode": "Scansiona un codice QR o un codice a barre",
+  "Search this barcode online": "Cerca questo codice a barre online",
+  "Upload QR Code or Barcode Image": "Carica l'immagine del codice QR o del codice a barre"
 }

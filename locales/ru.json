@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "например, краткая биография или описание того, чем вы занимаетесь",
   "Font size": "Размер шрифта",
   "Search fonts": "Поиск шрифтов",
-  "No fonts found": "Шрифты не найдены"
+  "No fonts found": "Шрифты не найдены",
+  "Barcode": "Штрих-код",
+  "Barcode Content": "Содержимое штрихкода",
+  "No QR code or barcode found in the image.": "На изображении не обнаружено ни QR-кода, ни штрихкода.",
+  "Scan a QR Code or Barcode": "Отсканируйте QR-код или штрих-код",
+  "Search this barcode online": "Поиск этого штрихкода в Интернете",
+  "Upload QR Code or Barcode Image": "Загрузить изображение QR-кода или штрихкода"
 }

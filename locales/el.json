@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "π.χ. ένα σύντομο βιογραφικό ή μια περιγραφή της εργασίας σου",
   "Font size": "Μέγεθος γραμματοσειράς",
   "Search fonts": "Αναζήτηση γραμματοσειρών",
-  "No fonts found": "Δεν βρέθηκαν γραμματοσειρές"
+  "No fonts found": "Δεν βρέθηκαν γραμματοσειρές",
+  "Barcode": "Γραμμικός κώδικας",
+  "Barcode Content": "Περιεχόμενο γραμμικού κώδικα",
+  "No QR code or barcode found in the image.": "Δεν εντοπίστηκε κωδικός QR ή γραμμωτός κώδικας στην εικόνα.",
+  "Scan a QR Code or Barcode": "Σαρώστε έναν κωδικό QR ή έναν γραμμωτό κώδικα",
+  "Search this barcode online": "Αναζήτηση αυτού του γραμμικού κώδικα στο διαδίκτυο",
+  "Upload QR Code or Barcode Image": "Ανεβάστε εικόνα QR κώδικα ή γραμμικού κώδικα"
 }

@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "misalnya, biografi singkat atau apa yang Anda lakukan",
   "Font size": "Ukuran huruf",
   "Search fonts": "Cari font",
-  "No fonts found": "Tidak ditemukan font"
+  "No fonts found": "Tidak ditemukan font",
+  "Barcode": "Kode batang",
+  "Barcode Content": "Isi Kode Batang",
+  "No QR code or barcode found in the image.": "Tidak ditemukan kode QR atau kode batang dalam gambar tersebut.",
+  "Scan a QR Code or Barcode": "Pindai Kode QR atau Kode Batang",
+  "Search this barcode online": "Cari kode batang ini secara daring",
+  "Upload QR Code or Barcode Image": "Unggah Gambar Kode QR atau Kode Batang"
 }

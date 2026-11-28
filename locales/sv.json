@@ -378,5 +378,11 @@
   "e.g. a short bio or what you do": "t.ex. en kort presentation av dig själv eller vad du sysslar med",
   "Font size": "Teckenstorlek",
   "Search fonts": "Sök efter typsnitt",
-  "No fonts found": "Inga teckensnitt hittades"
+  "No fonts found": "Inga teckensnitt hittades",
+  "Barcode": "Streckkod",
+  "Barcode Content": "Innehåll i streckkoden",
+  "No QR code or barcode found in the image.": "Ingen QR-kod eller streckkod hittades i bilden.",
+  "Scan a QR Code or Barcode": "Skanna en QR-kod eller streckkod",
+  "Search this barcode online": "Sök efter denna streckkod online",
+  "Upload QR Code or Barcode Image": "Ladda upp en bild av en QR-kod eller streckkod"
 }
