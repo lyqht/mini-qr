@@ -165,7 +165,7 @@ Unknown keys are ignored. The data field is always shown.
 
 ### QR Code Presets (`VITE_QR_CODE_PRESETS`)
 
-A JSON array of preset objects. Each preset overrides the visual style of the QR code. Required fields: `name`. All standard `qr-code-styling` options are supported.
+A JSON array of preset objects. Each preset overrides the visual style of the QR code. Required fields: `name`. All standard `qr-code-styling` options are supported, and any option you leave out falls back to the built-in Plain preset.
 
 ```json
 [

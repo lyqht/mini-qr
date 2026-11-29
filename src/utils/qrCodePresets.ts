@@ -339,10 +339,45 @@ export const builtInPresets: Preset[] = [
   ].sort((a, b) => a.name.localeCompare(b.name))
 ]
 
-function parsePresetsFromEnv(envVal?: string): Preset[] | undefined {
+type PartialPreset = Partial<Omit<Preset, 'style'>> & {
+  name: string
+  style?: CustomStyleProps
+  backgroundOptions?: { color?: string }
+}
+
+/**
+ * Custom presets only need a `name`; every option they leave out falls back
+ * to the Plain preset, so a partial preset still applies cleanly.
+ */
+export function normalizePreset(custom: PartialPreset): Preset {
+  const base = plainPreset
+  return {
+    ...base,
+    ...custom,
+    dotsOptions: { ...base.dotsOptions, ...custom.dotsOptions },
+    cornersSquareOptions: { ...base.cornersSquareOptions, ...custom.cornersSquareOptions },
+    cornersDotOptions: { ...base.cornersDotOptions, ...custom.cornersDotOptions },
+    imageOptions: { ...base.imageOptions, ...custom.imageOptions },
+    style: {
+      ...base.style,
+      ...(custom.backgroundOptions?.color ? { background: custom.backgroundOptions.color } : {}),
+      ...custom.style
+    }
+  } as Preset
+}
+
+export function parsePresetsFromEnv(envVal?: string): Preset[] | undefined {
   if (!envVal) return undefined
   try {
-    return JSON.parse(envVal) as Preset[]
+    const parsed = JSON.parse(envVal)
+    if (!Array.isArray(parsed)) throw new Error('Expected a JSON array of presets')
+    const presets = parsed.filter(
+      (p): p is PartialPreset => !!p && typeof p === 'object' && typeof p.name === 'string'
+    )
+    if (presets.length !== parsed.length) {
+      console.error('Ignoring VITE_QR_CODE_PRESETS entries without a "name"')
+    }
+    return presets.length ? presets.map(normalizePreset) : undefined
   } catch (err) {
     console.error('Failed to parse VITE_QR_CODE_PRESETS', err)
     return undefined

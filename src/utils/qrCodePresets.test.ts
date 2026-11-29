@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
-import { applyDefaultLogo, allQrCodePresets, isValidQRCodeConfig } from './qrCodePresets'
+import {
+  applyDefaultLogo,
+  allQrCodePresets,
+  isValidQRCodeConfig,
+  parsePresetsFromEnv
+} from './qrCodePresets'
 
 const validStyle = {
   textColor: '#000000',
@@ -145,5 +150,35 @@ describe('applyDefaultLogo', () => {
     expect(applyDefaultLogo(preset, 'javascript:alert(1)')).toBe(preset)
     expect(applyDefaultLogo(preset, 'data:text/html,<script>')).toBe(preset)
     spy.mockRestore()
+  })
+})
+
+describe('parsePresetsFromEnv', () => {
+  it('fills in options a custom preset leaves out', () => {
+    const [preset] = parsePresetsFromEnv(
+      '[{"name":"Dots only","dotsOptions":{"color":"#ff0000","type":"rounded"}}]'
+    )!
+    expect(preset.name).toBe('Dots only')
+    expect(preset.dotsOptions).toEqual({ color: '#ff0000', type: 'rounded' })
+    expect(preset.imageOptions.margin).toBe(0)
+    expect(preset.cornersSquareOptions.color).toBeDefined()
+    expect(preset.cornersDotOptions.type).toBeDefined()
+    expect(preset.style.borderRadius).toBe('0px')
+  })
+
+  it('keeps defaults for nested keys a preset only partly sets', () => {
+    const [preset] = parsePresetsFromEnv('[{"name":"A","cornersDotOptions":{"color":"#123456"}}]')!
+    expect(preset.cornersDotOptions).toEqual({ color: '#123456', type: 'square' })
+  })
+
+  it('uses backgroundOptions.color as the background when style is not given', () => {
+    const [preset] = parsePresetsFromEnv('[{"name":"A","backgroundOptions":{"color":"#00ff00"}}]')!
+    expect(preset.style.background).toBe('#00ff00')
+  })
+
+  it('drops entries without a name and falls back to built-ins when none remain', () => {
+    expect(parsePresetsFromEnv('[{"dotsOptions":{"color":"#ff0000"}}]')).toBeUndefined()
+    expect(parsePresetsFromEnv('[]')).toBeUndefined()
+    expect(parsePresetsFromEnv('{"name":"not an array"}')).toBeUndefined()
   })
 })
