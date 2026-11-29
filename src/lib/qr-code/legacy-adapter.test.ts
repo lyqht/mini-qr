@@ -85,6 +85,16 @@ describe('fromLegacyOptions', () => {
     expect(out.image?.hideBackgroundDots).toBe(true)
   })
 
+  it('forwards a mask-based mode and its mask', () => {
+    const out = fromLegacyOptions({
+      data: 'x',
+      image: 'https://example.com/logo.png',
+      imageOptions: { hideBackgroundDots: 'shape', mask: ['010', '111'] }
+    })
+    expect(out.image?.hideBackgroundDots).toBe('shape')
+    expect(out.image?.mask).toEqual(['010', '111'])
+  })
+
   describe('preset round-trip', () => {
     for (const preset of allQrCodePresets) {
       it(`maps preset ${preset.name} to a config with data`, () => {

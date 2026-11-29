@@ -104,7 +104,8 @@ export function fromLegacyOptions(legacy: Options): QRCodeConfig {
           margin: legacy.imageOptions?.margin,
           hideBackgroundDots: legacy.imageOptions?.hideBackgroundDots ?? true,
           crossOrigin: normalizeCrossOrigin(legacy.imageOptions?.crossOrigin),
-          aspectRatio: legacy.imageOptions?.aspectRatio
+          aspectRatio: legacy.imageOptions?.aspectRatio,
+          mask: legacy.imageOptions?.mask
         }
       : undefined
   }

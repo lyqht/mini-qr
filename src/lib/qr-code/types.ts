@@ -27,7 +27,18 @@ export interface ImageConfig {
   href: string
   sizeRatio?: number
   margin?: number
-  hideBackgroundDots?: boolean
+  /**
+   * Which dots behind the logo are hidden: none (`false`, the logo is drawn
+   * over them), those in its bounding box (`true`, the default), those in the
+   * convex hull of its shape ('wrap') or only those its shape covers ('shape').
+   * 'wrap' and 'shape' need `mask` and hide the bounding box without it.
+   */
+  hideBackgroundDots?: boolean | 'wrap' | 'shape'
+  /**
+   * The logo's opaque pixels as rows of '0'/'1' ('1' = opaque), stretched over
+   * the image. Only read by 'wrap' and 'shape'.
+   */
+  mask?: string[]
   crossOrigin?: 'anonymous' | 'use-credentials'
   aspectRatio?: number
 }

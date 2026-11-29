@@ -43,6 +43,7 @@ import { downloadBlob } from '@/utils/download'
 import { parseCSV, validateCSVData, type CSVParsingResult } from '@/utils/csv'
 import { generateBatchExportFilename, processCsvDataForBatch } from '@/utils/csvBatchProcessing'
 import { getNumericCSSValue } from '@/utils/formatting'
+import { readLogoShape, type LogoShape } from '@/utils/logoShape'
 import FitScaleBox from '@/components/FitScaleBox.vue'
 import {
   allFramePresets,
@@ -266,6 +267,16 @@ const margin = ref()
 const showMarginHint = ref(false)
 const imageMargin = ref()
 const imageSize = ref<number | undefined>()
+// How the dots behind the logo are cleared (imageOptions.hideBackgroundDots):
+// not at all, by its bounding box, or by its shape.
+type LogoClearMode = boolean | 'wrap' | 'shape'
+const LOGO_CLEAR_MODES: { value: LogoClearMode; label: string }[] = [
+  { value: false, label: 'None' },
+  { value: true, label: 'Rectangle' },
+  { value: 'wrap', label: 'Wrap' },
+  { value: 'shape', label: 'Shape' }
+]
+const logoClearMode = ref<LogoClearMode>(true)
 
 watch(
   () => props.initialData,
@@ -340,7 +351,8 @@ watch(
 const imageOptions = computed(() => ({
   margin: imageMargin.value,
   imageSize: imageSize.value,
-  aspectRatio: imageAspectRatio.value
+  aspectRatio: imageAspectRatio.value,
+  hideBackgroundDots: logoClearMode.value
 }))
 // Capped below 1: past ~0.5 the render pipeline's own scannability safety
 // cap (see computeImagePlacement's SAFE_MAX_AXIS_FRACTION) already clamps the
@@ -367,6 +379,46 @@ const qrCodeProps = computed<StyledQRCodeProps>(() => ({
   imageOptions: imageOptions.value,
   qrOptions: qrOptions.value
 }))
+
+// Wrap and Shape follow the logo's pixels. Those are read once per logo, and
+// only once one of the two is in use: undefined = not read yet, null = unreadable.
+// An unreadable logo switches the two modes off, back to the default.
+const usesLogoShape = computed(() => typeof logoClearMode.value === 'string')
+const logoShape = ref<LogoShape | null>()
+watch(
+  [image, usesLogoShape],
+  async ([src, usesShape], previous) => {
+    if (src !== previous?.[0]) logoShape.value = undefined
+    if (!src || !usesShape || logoShape.value !== undefined) return
+    const shape = await readLogoShape(src)
+    if (image.value !== src) return
+    logoShape.value = shape
+    if (!shape) logoClearMode.value = true
+  },
+  { immediate: true }
+)
+const isLogoClearModeDisabled = (mode: LogoClearMode) =>
+  typeof mode === 'string' && logoShape.value === null
+const logoClearHint = computed(() => {
+  if (logoShape.value === null) {
+    return t("Can't read this image, so some modes are unavailable. Try uploading it.")
+  }
+  if (usesLogoShape.value && logoShape.value?.keyedImage) {
+    return t('No transparency — treating white as transparent')
+  }
+  return ''
+})
+// What gets drawn: qrCodeProps plus what Wrap and Shape derive from the logo.
+// Derived data stays out of qrCodeProps so it never ends up in a saved config.
+const renderedQRCodeProps = computed<StyledQRCodeProps>(() => {
+  const shape = usesLogoShape.value ? logoShape.value : undefined
+  if (!shape) return qrCodeProps.value
+  return {
+    ...qrCodeProps.value,
+    image: shape.keyedImage ?? qrCodeProps.value.image,
+    imageOptions: { ...qrCodeProps.value.imageOptions, mask: shape.mask }
+  }
+})
 
 function randomizeStyleSettings() {
   const dotTypes: DotType[] = [
@@ -722,6 +774,7 @@ function applySelectedPresetToState() {
   margin.value = preset.margin
   imageMargin.value = preset.imageOptions.margin
   imageSize.value = preset.imageOptions.imageSize
+  logoClearMode.value = preset.imageOptions.hideBackgroundDots ?? true
   dotsOptionsColor.value = preset.dotsOptions.color
   dotsOptionsType.value = preset.dotsOptions.type
   cornersSquareOptionsColor.value = preset.cornersSquareOptions.color
@@ -978,7 +1031,7 @@ function downloadQRImage(format: 'png' | 'svg' | 'jpg') {
 
 function buildSvgExportInput() {
   return {
-    options: qrCodeProps.value,
+    options: renderedQRCodeProps.value,
     frame: showFrame.value
       ? {
           text: frameText.value,
@@ -1535,7 +1588,7 @@ const updateDataFromModal = (newData: string) => {
                         <StyledQRCode
                           v-else
                           v-bind="{
-                            ...qrCodeProps,
+                            ...renderedQRCodeProps,
                             width: PREVIEW_QRCODE_DIM_UNIT,
                             height: PREVIEW_QRCODE_DIM_UNIT
                           }"
@@ -1567,7 +1620,7 @@ const updateDataFromModal = (newData: string) => {
                     <StyledQRCode
                       v-else
                       v-bind="{
-                        ...qrCodeProps,
+                        ...renderedQRCodeProps,
                         width: PREVIEW_QRCODE_DIM_UNIT,
                         height: PREVIEW_QRCODE_DIM_UNIT
                       }"
@@ -1652,7 +1705,7 @@ const updateDataFromModal = (newData: string) => {
                       <StyledQRCode
                         v-else
                         v-bind="{
-                          ...qrCodeProps,
+                          ...renderedQRCodeProps,
                           width: PREVIEW_QRCODE_DIM_UNIT,
                           height: PREVIEW_QRCODE_DIM_UNIT
                         }"
@@ -1685,7 +1738,7 @@ const updateDataFromModal = (newData: string) => {
             <StyledQRCode
               v-else
               v-bind="{
-                ...qrCodeProps,
+                ...renderedQRCodeProps,
                 data: data?.length > 0 ? data : t('Have nice day!'),
                 width: PREVIEW_QRCODE_DIM_UNIT,
                 height: PREVIEW_QRCODE_DIM_UNIT
@@ -2645,6 +2698,29 @@ const updateDataFromModal = (newData: string) => {
                   v-model="image"
                 />
               </div>
+              <fieldset class="field-reveal" v-show="isFieldVisible('logoImage') && !!image">
+                <legend class="mb-1 block text-sm">{{ t('Clear logo space') }}</legend>
+                <div class="flex flex-row items-center gap-4">
+                  <div
+                    class="radio"
+                    :class="{ 'opacity-50': isLogoClearModeDisabled(mode.value) }"
+                    v-for="mode in LOGO_CLEAR_MODES"
+                    :key="mode.label"
+                  >
+                    <input
+                      :id="'logo-clear-mode-' + mode.label"
+                      type="radio"
+                      :value="mode.value"
+                      :disabled="isLogoClearModeDisabled(mode.value)"
+                      v-model="logoClearMode"
+                    />
+                    <label :for="'logo-clear-mode-' + mode.label">{{ t(mode.label) }}</label>
+                  </div>
+                </div>
+                <p v-if="logoClearHint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {{ logoClearHint }}
+                </p>
+              </fieldset>
               <div
                 class="field-reveal flex flex-row items-center gap-2"
                 v-show="isFieldVisible('logoBackground')"
