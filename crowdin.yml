@@ -6,9 +6,13 @@ files:
     translation: /locales/%two_letters_code%.json
     languages_mapping:
       two_letters_code:
-        zh-CN: zh-HANS
-        zh-TW: zh
-        pt-BR: pt-BR
-        pt-PT: pt-PT
+        en: en-US
         en-GB: en-GB
         en-US: en-US
+        ar-SA: ar-SA
+        es-MX: es-MX
+        pt-BR: pt-BR
+        pt-PT: pt-PT
+        zh-CN: zh-HANS
+        zh-TW: zh
+        zh-HK: zh-HK
