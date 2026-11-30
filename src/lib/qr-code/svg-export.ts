@@ -4,7 +4,7 @@ import { renderQrFragment, escapeAttr } from './render/svg'
 import type { Options as LegacyOptions } from './legacy-types'
 import type { FrameConfig, QRCodeConfig, ResolvedQRCodeConfig, TextPosition } from './types'
 import { DEFAULT_CONFIG } from './types'
-import { PREVIEW_FRAME_FONT_SIZE, PREVIEW_QR_SIZE } from './preview'
+import { PREVIEW_FRAME_FONT_FAMILY, PREVIEW_FRAME_FONT_SIZE, PREVIEW_QR_SIZE } from './preview'
 
 function resolve(config: QRCodeConfig): ResolvedQRCodeConfig {
   return {
@@ -39,6 +39,8 @@ export interface LegacyFrameInput {
   style: LegacyFrameStyle
   /** Side captions only: caption column width in px (0/absent = QR size). */
   captionWidth?: number
+  /** Width / height of style.backgroundImage, see FrameConfig. */
+  backgroundImageAspectRatio?: number
 }
 
 export interface SvgExportInput {
@@ -61,13 +63,15 @@ export interface SvgExportInput {
  */
 export function buildSvgExportString(input: SvgExportInput): string {
   const baseConfig = fromLegacyOptions(input.options)
-  const config: QRCodeConfig = { ...baseConfig, frame: undefined }
-  if (input.size) {
-    config.size = Math.min(input.size.width, input.size.height)
-  }
+  const exportSize = input.size
+    ? Math.min(input.size.width, input.size.height)
+    : (baseConfig.size ?? DEFAULT_CONFIG.size)
+  // Everything is laid out at the preview's size, in the pixels the preview's
+  // settings are given in, and the finished SVG is then scaled to the export
+  // size. That way an export can't drift from the preview at any size.
+  const config: QRCodeConfig = { ...baseConfig, size: PREVIEW_QR_SIZE, frame: undefined }
   if (input.frame) {
-    const qrSize = config.size ?? DEFAULT_CONFIG.size
-    config.frame = toFrameConfig(input.frame, qrSize / PREVIEW_QR_SIZE)
+    config.frame = toFrameConfig(input.frame)
   }
 
   // Apply the preset's container background to the QR itself. The preview
@@ -80,19 +84,31 @@ export function buildSvgExportString(input: SvgExportInput): string {
   }
 
   const resolved = resolve(config)
+  const svg = resolved.frame
+    ? renderFramed(resolved, parsePxLength(input.qrBorderRadius)).svg
+    : // No-frame path — render the QR portion and wrap in our own outer <svg> so
+      // we can apply rounded corners via a clipPath without the lib's frame chrome.
+      renderStandalone(
+        resolved,
+        resolved.size,
+        parsePxLength(input.borderRadius),
+        input.outerBackground ?? resolved.background.color
+      )
+  return resizeSvg(svg, exportSize)
+}
 
-  if (resolved.frame) {
-    const qrRadius = parsePxLength(input.qrBorderRadius) * (resolved.size / PREVIEW_QR_SIZE)
-    const { svg } = renderFramed(resolved, qrRadius)
-    return svg
-  }
-
-  // No-frame path — render the QR portion and wrap in our own outer <svg> so
-  // we can apply rounded corners via a clipPath without the lib's frame chrome.
-  const size = resolved.size
-  const radius = parsePxLength(input.borderRadius) * (size / PREVIEW_QR_SIZE)
-  const bgColor = input.outerBackground ?? resolved.background.color
-  return renderStandalone(resolved, size, radius, bgColor)
+/**
+ * Set the size the SVG is displayed at so that the QR, laid out at the
+ * preview's size, comes out `qrSize` wide. Its own coordinates stay as they are.
+ */
+function resizeSvg(svg: string, qrSize: number): string {
+  // Multiply before dividing: 230 / 200 * 200 is not quite 230.
+  const scaled = (length: string) => (Number(length) * qrSize) / PREVIEW_QR_SIZE
+  return svg.replace(
+    /^(<svg\b[^>]*?) width="([0-9.]+)" height="([0-9.]+)"/,
+    (_match, start: string, width: string, height: string) =>
+      `${start} width="${scaled(width)}" height="${scaled(height)}"`
+  )
 }
 
 function renderStandalone(
@@ -134,7 +150,7 @@ function renderStandalone(
   )
 }
 
-function toFrameConfig(input: LegacyFrameInput, scale = 1): FrameConfig {
+function toFrameConfig(input: LegacyFrameInput): FrameConfig {
   const s = input.style
   // Build piecewise so undefined keys are absent (not present-with-undefined).
   // The frame renderer spreads defaults under config; setting fontFamily etc.
@@ -143,18 +159,21 @@ function toFrameConfig(input: LegacyFrameInput, scale = 1): FrameConfig {
   const out: FrameConfig = {
     text: input.text,
     textPosition: input.position,
-    fontSize: parsePxLength(s.fontSize, PREVIEW_FRAME_FONT_SIZE) * scale
+    fontSize: parsePxLength(s.fontSize, PREVIEW_FRAME_FONT_SIZE),
+    fontFamily: s.fontFamily || PREVIEW_FRAME_FONT_FAMILY
   }
   if (s.textColor) out.textColor = s.textColor
   if (s.backgroundColor) out.backgroundColor = s.backgroundColor
   if (s.borderColor) out.borderColor = s.borderColor
-  out.borderWidth = parsePxLength(s.borderWidth, DEFAULT_FRAME.borderWidth) * scale
-  out.borderRadius = parsePxLength(s.borderRadius, DEFAULT_FRAME.borderRadius) * scale
-  out.padding = parsePxLength(s.padding, DEFAULT_FRAME.padding) * scale
-  if (s.fontFamily) out.fontFamily = s.fontFamily
+  out.borderWidth = parsePxLength(s.borderWidth, DEFAULT_FRAME.borderWidth)
+  out.borderRadius = parsePxLength(s.borderRadius, DEFAULT_FRAME.borderRadius)
+  out.padding = parsePxLength(s.padding, DEFAULT_FRAME.padding)
   if (s.backgroundImage) out.backgroundImage = s.backgroundImage
+  if (input.backgroundImageAspectRatio) {
+    out.backgroundImageAspectRatio = input.backgroundImageAspectRatio
+  }
   if (input.captionWidth && input.captionWidth > 0) {
-    out.captionWidth = input.captionWidth * scale
+    out.captionWidth = input.captionWidth
   }
   return out
 }

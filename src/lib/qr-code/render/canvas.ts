@@ -16,6 +16,13 @@ interface ImageOverlay {
   height: number
 }
 
+interface CaptionOverlay {
+  fontFamily: string
+  fontSize: number
+  fill: string
+  lines: { text: string; x: number; y: number }[]
+}
+
 /**
  * Rasterise an SVG string into a Blob. Browser-only — relies on the platform
  * Image loader to parse SVG and Canvas2D `toBlob` to encode.
@@ -29,6 +36,10 @@ interface ImageOverlay {
  * directly on the canvas sidesteps that restriction; cross-origin URLs
  * still need permissive CORS, otherwise the logo is skipped and a warning
  * is logged.
+ *
+ * The frame caption (`<text>`) is drawn on the canvas the same way: the
+ * sandboxed image can't use the page's web fonts either, so a caption in a
+ * font loaded from Google Fonts would otherwise fall back to a system font.
  */
 export async function rasterizeSvg(params: RasterParams): Promise<Blob> {
   const { svgString, width, height, mimeType, quality, background, fontFamily } = params
@@ -42,7 +53,8 @@ export async function rasterizeSvg(params: RasterParams): Promise<Blob> {
     await fonts.ready
   }
 
-  const { svg: svgWithoutImage, overlay } = extractImageOverlay(svgString)
+  const { svg: svgWithoutCaption, caption } = extractCaptionOverlay(svgString)
+  const { svg: svgWithoutImage, overlay } = extractImageOverlay(svgWithoutCaption)
   const { viewBoxWidth, viewBoxHeight } = readViewBox(svgString, width, height)
 
   const blob = new Blob([svgWithoutImage], { type: 'image/svg+xml;charset=utf-8' })
@@ -62,6 +74,9 @@ export async function rasterizeSvg(params: RasterParams): Promise<Blob> {
 
     if (overlay) {
       await drawOverlay(ctx, overlay, width / viewBoxWidth, height / viewBoxHeight)
+    }
+    if (caption) {
+      drawCaption(ctx, caption, width / viewBoxWidth, height / viewBoxHeight)
     }
 
     return await canvasToBlob(canvas, mimeType, quality)
@@ -96,6 +111,22 @@ async function drawOverlay(
   } catch (err) {
     console.warn('QR logo failed to load for raster export, skipping:', err)
   }
+}
+
+function drawCaption(
+  ctx: CanvasRenderingContext2D,
+  caption: CaptionOverlay,
+  scaleX: number,
+  scaleY: number
+): void {
+  ctx.save()
+  ctx.scale(scaleX, scaleY)
+  ctx.font = `${caption.fontSize}px ${caption.fontFamily}`
+  ctx.fillStyle = caption.fill
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  for (const line of caption.lines) ctx.fillText(line.text, line.x, line.y)
+  ctx.restore()
 }
 
 function loadSvgImage(url: string): Promise<HTMLImageElement> {
@@ -169,6 +200,39 @@ function extractImageOverlay(svg: string): { svg: string; overlay: ImageOverlay 
     }
   }
   return { svg, overlay: null }
+}
+
+function extractCaptionOverlay(svg: string): { svg: string; caption: CaptionOverlay | null } {
+  // Frame.ts emits the caption as one <text> of <tspan x y> lines, in absolute
+  // viewBox coordinates and anchored in the middle. Leave any other text alone.
+  const match = svg.match(/<text\b([^>]*)>(.*?)<\/text>/s)
+  if (!match) return { svg, caption: null }
+  const [element, attrs, body] = match
+  const lines = [...body.matchAll(/<tspan\b([^>]*)>(.*?)<\/tspan>/gs)].map((tspan) => ({
+    text: unescapeXml(tspan[2]),
+    x: parseNumberAttr(tspan[1], 'x', 0),
+    y: parseNumberAttr(tspan[1], 'y', 0)
+  }))
+  if (lines.length === 0 || readAttr(attrs, 'text-anchor') !== 'middle') {
+    return { svg, caption: null }
+  }
+  return {
+    svg: svg.replace(element, ''),
+    caption: {
+      fontFamily: unescapeXml(readAttr(attrs, 'font-family') ?? 'sans-serif'),
+      fontSize: parseNumberAttr(attrs, 'font-size', 16),
+      fill: unescapeXml(readAttr(attrs, 'fill') ?? '#000000'),
+      lines
+    }
+  }
+}
+
+function unescapeXml(value: string): string {
+  return value
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
 }
 
 function readAttr(source: string, name: string): string | null {

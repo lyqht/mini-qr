@@ -13,22 +13,10 @@ function numberAttr(source: string, name: string): number {
   return Number(match[1])
 }
 
-function frameBorderRect(svg: string): string {
-  const match = /<rect\b[^>]*\/>/.exec(svg)
-  if (!match) throw new Error('SVG has no frame border rect')
-  return match[0]
-}
-
 function frameText(svg: string): string {
   const match = /<text\b[^>]*>/.exec(svg)
   if (!match) throw new Error('SVG has no frame text')
   return match[0]
-}
-
-function qrTranslateX(svg: string): number {
-  const match = /<g transform="translate\(([0-9.]+), ([0-9.]+)\)"/.exec(svg)
-  if (!match) throw new Error('SVG has no translated QR group')
-  return Number(match[1])
 }
 
 function clipRectForSize(svg: string, size: number): string {
@@ -51,8 +39,8 @@ describe('buildSvgExportString frame plumbing', () => {
       ...base,
       frame: { text: 'Scan me', position: 'right', style: { padding: '12px' } }
     })
-    // outerW = size + column(200) + 3 × padding + 2 × borderWidth(default 2)
-    expect(viewBoxOf(svg).width).toBe(440)
+    // outerW = size + column(200) + gap(16) + 2 × padding + 2 × borderWidth(default 2)
+    expect(viewBoxOf(svg).width).toBe(444)
   })
 
   it('passes captionWidth through to the frame renderer', () => {
@@ -65,8 +53,8 @@ describe('buildSvgExportString frame plumbing', () => {
         captionWidth: 300
       }
     })
-    // outerW = size + column(300) + 3 × padding + 2 × borderWidth(default 2)
-    expect(viewBoxOf(svg).width).toBe(540)
+    // outerW = size + column(300) + gap(16) + 2 × padding + 2 × borderWidth(default 2)
+    expect(viewBoxOf(svg).width).toBe(544)
   })
 
   it('passes the frame backgroundImage through to the frame renderer', () => {
@@ -92,115 +80,72 @@ describe('buildSvgExportString frame plumbing', () => {
 })
 
 describe('export scaling (#333)', () => {
-  function framedExport(size: number): string {
-    return buildSvgExportString({
-      options: { data: 'https://example.com', width: size, height: size },
-      size: { width: size, height: size },
-      frame: {
-        text: 'Scan me',
-        position: 'right',
-        style: { borderWidth: '1px', borderRadius: '8px', padding: '16px' },
-        captionWidth: 200
-      }
+  const framed = (size: number): SvgExportInput => ({
+    options: {
+      data: 'https://example.com',
+      width: size,
+      height: size,
+      image: 'https://example.com/logo.png',
+      imageOptions: { margin: 10 }
+    },
+    size: { width: size, height: size },
+    qrBorderRadius: '15px',
+    frame: {
+      text: 'Scan me',
+      position: 'right',
+      style: { borderWidth: '1px', borderRadius: '8px', padding: '16px', fontSize: '32px' },
+      captionWidth: 200
+    }
+  })
+  const unframed = (size: number): SvgExportInput => ({
+    options: { data: 'https://example.com', width: size, height: size },
+    size: { width: size, height: size },
+    borderRadius: '15px'
+  })
+  /** The root element's display size, and everything else in the SVG. */
+  function parts(svg: string) {
+    const root = /^<svg\b[^>]*>/.exec(svg)
+    if (!root) throw new Error('SVG has no root element')
+    return {
+      width: numberAttr(root[0], 'width'),
+      height: numberAttr(root[0], 'height'),
+      layout: svg.replace(/^(<svg\b[^>]*?) width="[0-9.]+" height="[0-9.]+"/, '$1')
+    }
+  }
+
+  for (const [name, input] of Object.entries({ framed, unframed })) {
+    it(`draws a ${name} export the same at every size, only larger`, () => {
+      const small = parts(buildSvgExportString(input(200)))
+      const large = parts(buildSvgExportString(input(1000)))
+
+      // Same drawing (frame, caption, logo margin and radii included), shown
+      // five times the size.
+      expect(large.layout).toBe(small.layout)
+      expect(large.width).toBe(small.width * 5)
+      expect(large.height).toBe(small.height * 5)
     })
   }
 
-  it('scales frame caption text with the QR export size', () => {
-    const previewScale = framedExport(200)
-    const largeExport = framedExport(1000)
-
-    expect(numberAttr(frameText(largeExport), 'font-size')).toBe(
-      numberAttr(frameText(previewScale), 'font-size') * 5
-    )
-  })
-
-  it('uses the frame font size and scales it with the export size (#337)', () => {
-    const exportWithFontSize = (size: number) =>
-      buildSvgExportString({
-        options: { data: 'https://example.com', width: size, height: size },
-        size: { width: size, height: size },
-        frame: { text: 'Scan me', position: 'bottom', style: { fontSize: '32px' } }
-      })
-
-    expect(numberAttr(frameText(exportWithFontSize(200)), 'font-size')).toBe(32)
-    expect(numberAttr(frameText(exportWithFontSize(1000)), 'font-size')).toBe(160)
-  })
-
-  it('scales frame chrome with the QR export size', () => {
-    const previewScale = framedExport(200)
-    const largeExport = framedExport(1000)
-    const scale = 5
-
-    expect(numberAttr(frameBorderRect(largeExport), 'rx')).toBe(
-      numberAttr(frameBorderRect(previewScale), 'rx') * scale
-    )
-    expect(numberAttr(frameBorderRect(largeExport), 'stroke-width')).toBe(
-      numberAttr(frameBorderRect(previewScale), 'stroke-width') * scale
-    )
-    expect(qrTranslateX(largeExport)).toBe(qrTranslateX(previewScale) * scale)
-    expect(viewBoxOf(largeExport).width).toBe(viewBoxOf(previewScale).width * scale)
-  })
-
-  it('scales the QR border radius with unframed exports', () => {
-    const exportAt = (size: number) =>
-      buildSvgExportString({
-        options: { data: 'https://example.com', width: size, height: size },
-        size: { width: size, height: size },
-        borderRadius: '15px'
-      })
-
-    const previewScale = clipRectForSize(exportAt(200), 200)
-    const largeExport = clipRectForSize(exportAt(1000), 1000)
-
-    expect(numberAttr(largeExport, 'rx')).toBe(numberAttr(previewScale, 'rx') * 5)
-  })
-
-  it('preserves and scales the QR border radius when a frame is present', () => {
-    const input: SvgExportInput = {
-      options: { data: 'https://example.com', width: 1000, height: 1000 },
-      size: { width: 1000, height: 1000 },
-      qrBorderRadius: '15px',
-      frame: {
-        text: 'Scan me',
-        position: 'bottom',
-        style: { borderWidth: '1px', borderRadius: '8px', padding: '16px' }
-      }
+  it('gives the QR the requested size', () => {
+    // 230 and 460 are sizes a naive `size / 200 * 200` gets slightly wrong.
+    for (const size of [100, 230, 460, 1000]) {
+      expect(parts(buildSvgExportString(unframed(size))).width).toBe(size)
     }
-
-    const svg = buildSvgExportString(input)
-    const qrClip = clipRectForSize(svg, 1000)
-
-    expect(numberAttr(qrClip, 'rx')).toBe(75)
   })
 
-  it('clips the QR corners inside a frame at small sizes too', () => {
-    const svg = buildSvgExportString({
-      options: { data: 'https://example.com', width: 100, height: 100 },
-      size: { width: 100, height: 100 },
-      qrBorderRadius: '24px',
-      frame: {
-        text: 'Scan me',
-        position: 'bottom',
-        style: { borderWidth: '1px', borderRadius: '8px', padding: '16px' }
-      }
-    })
+  it('uses the frame font size (#337)', () => {
+    expect(numberAttr(frameText(buildSvgExportString(framed(1000))), 'font-size')).toBe(32)
+  })
 
-    expect(numberAttr(clipRectForSize(svg, 100), 'rx')).toBe(12)
+  it('rounds the QR corners inside a frame', () => {
+    const svg = buildSvgExportString(framed(100))
+
+    expect(numberAttr(clipRectForSize(svg, 200), 'rx')).toBe(15)
     expect(svg).toMatch(/<g transform="translate\([^)]*\)" clip-path="url\(#qr-corner-clip\)">/)
   })
 
-  it('scales the frame defaults when the caller omits them', () => {
-    const exportAt = (size: number) =>
-      buildSvgExportString({
-        options: { data: 'https://example.com', width: size, height: size },
-        size: { width: size, height: size },
-        frame: { text: 'Scan me', position: 'bottom', style: {} }
-      })
-
-    const rect = (size: number) => frameBorderRect(exportAt(size))
-    expect(numberAttr(rect(1000), 'stroke-width')).toBe(numberAttr(rect(200), 'stroke-width') * 5)
-    expect(numberAttr(rect(1000), 'rx')).toBe(numberAttr(rect(200), 'rx') * 5)
-    expect(qrTranslateX(exportAt(1000))).toBe(qrTranslateX(exportAt(200)) * 5)
+  it('rounds the corners of an unframed export', () => {
+    expect(numberAttr(clipRectForSize(buildSvgExportString(unframed(1000)), 200), 'rx')).toBe(15)
   })
 })
 

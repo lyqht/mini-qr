@@ -1,6 +1,11 @@
 import { IS_COPY_IMAGE_TO_CLIPBOARD_SUPPORTED } from '@/utils/clipboard'
 import { downloadBlob } from '@/utils/download'
-import { buildSvgExportString, rasterizeSvg, type SvgExportInput } from '@/lib/qr-code'
+import {
+  buildSvgExportString,
+  PREVIEW_FRAME_FONT_FAMILY,
+  rasterizeSvg,
+  type SvgExportInput
+} from '@/lib/qr-code'
 
 export interface ImageExportInput extends SvgExportInput {
   /**
@@ -19,10 +24,10 @@ interface RenderedSize {
   height: number
 }
 
-const SVG_VIEWBOX_RE = /viewBox="0 0 ([0-9.]+) ([0-9.]+)"/
+const SVG_SIZE_RE = /^<svg\b[^>]*? width="([0-9.]+)" height="([0-9.]+)"/
 
 function naturalSizeFromSvg(svgString: string): RenderedSize | null {
-  const m = SVG_VIEWBOX_RE.exec(svgString)
+  const m = SVG_SIZE_RE.exec(svgString)
   if (!m) return null
   return { width: Number(m[1]), height: Number(m[2]) }
 }
@@ -33,8 +38,8 @@ function pickTargetSize(input: ImageExportInput, svgString: string): RenderedSiz
     // The SVG that gets rasterised is the source of truth for layout — its
     // viewBox already encodes the correct proportions (square QR + frame
     // chrome). `targetSize` is measured off the live DOM preview, whose aspect
-    // ratio can diverge from the SVG (e.g. side-text frames, where the SVG uses
-    // an approximate text-width heuristic). Honouring it verbatim would stretch
+    // ratio can diverge from the SVG (e.g. by rounding to whole pixels, or
+    // lengths the SVG doesn't understand). Honouring it verbatim would stretch
     // the raster non-uniformly and squash the QR (issue #290). So we keep the
     // SVG's aspect ratio and use `targetSize` only to pick a uniform scale —
     // large enough to cover the requested box so the QR is never downscaled.
@@ -54,11 +59,37 @@ function pickTargetSize(input: ImageExportInput, svgString: string): RenderedSiz
   return { width: 400, height: 400 }
 }
 
+/**
+ * Build the export SVG once what its frame depends on is known: the caption's
+ * font has to be loaded before the caption is measured, and the background
+ * image's aspect ratio is what lets the SVG cover the frame with it.
+ */
+async function buildSvgWithFrame(input: SvgExportInput): Promise<string> {
+  const { frame } = input
+  if (!frame) return buildSvgExportString(input)
+  try {
+    await document.fonts?.load(`1em ${frame.style.fontFamily || PREVIEW_FRAME_FONT_FAMILY}`)
+  } catch {
+    // Not loadable: the caption is laid out and drawn in a fallback font.
+  }
+  const href = frame.style.backgroundImage
+  const backgroundImageAspectRatio = href
+    ? await new Promise<number | undefined>((resolve) => {
+        const img = new Image()
+        img.onload = () =>
+          resolve(img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : undefined)
+        img.onerror = () => resolve(undefined)
+        img.src = href
+      })
+    : undefined
+  return buildSvgExportString({ ...input, frame: { ...frame, backgroundImageAspectRatio } })
+}
+
 async function rasterizeFromInput(
   input: ImageExportInput,
   mime: 'image/png' | 'image/jpeg'
 ): Promise<Blob> {
-  const svgString = buildSvgExportString(input)
+  const svgString = await buildSvgWithFrame(input)
   const { width, height } = pickTargetSize(input, svgString)
   return rasterizeSvg({
     svgString,
@@ -148,7 +179,7 @@ export function getSvgString(input: SvgExportInput): string {
  * On a fetch failure the original href is kept and a warning is logged.
  */
 export async function getInlinedSvgString(input: SvgExportInput): Promise<string> {
-  return inlineExternalImagesInSvg(buildSvgExportString(input))
+  return inlineExternalImagesInSvg(await buildSvgWithFrame(input))
 }
 
 export function getSvgElement(input: SvgExportInput): string {

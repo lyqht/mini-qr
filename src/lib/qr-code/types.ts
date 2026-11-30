@@ -51,9 +51,16 @@ export interface FrameConfig {
   captionWidth?: number
   /**
    * Frame background image href (data:image URI or http(s) URL). Drawn over
-   * backgroundColor, covering the whole frame, clipped to the border radius.
+   * backgroundColor, covering the frame inside its border, clipped to the
+   * border radius.
    */
   backgroundImage?: string
+  /**
+   * Width / height of the background image. With it the image is placed to
+   * cover the frame explicitly; without it (0) that is left to the renderer,
+   * which Chromium and WebKit only get right for raster images, not SVG ones.
+   */
+  backgroundImageAspectRatio?: number
 }
 
 export interface QRCodeConfig {

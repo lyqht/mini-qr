@@ -903,33 +903,22 @@ const exportDisabledReason = computed(() =>
 
 /**
  * Calculates the dimensions for QR code export
- * When frame is enabled (showFrame = true), dimensions are calculated from the actual rendered element
- * to include the frame's size. Otherwise, uses the configured width and height values.
+ * The QR is square, so it is exported at the smaller of the configured width and height.
+ * When frame is enabled (showFrame = true), dimensions are calculated from the actual rendered
+ * element to include the frame's size, scaled by the same factor.
  */
 function getExportDimensions() {
-  if (!showFrame.value) {
-    return {
-      width: width.value,
-      height: height.value
-    }
-  }
-  const el = document.getElementById('element-to-export')
+  const size = Math.min(width.value, height.value)
+  const el = showFrame.value ? document.getElementById('element-to-export') : null
   if (!el) {
-    return {
-      width: width.value,
-      height: height.value
-    }
+    return { width: size, height: size }
   }
-
-  const scaleFactor = Math.min(width.value, height.value) / PREVIEW_QRCODE_DIM_UNIT
-
-  const elWidth = el.offsetWidth
-  const elHeight = el.offsetHeight
 
   // Get the actual dimensions including the frame and apply the scale factor
+  // (multiplied first, so whole numbers stay whole)
   return {
-    width: elWidth * scaleFactor,
-    height: elHeight * scaleFactor
+    width: (el.offsetWidth * size) / PREVIEW_QRCODE_DIM_UNIT,
+    height: (el.offsetHeight * size) / PREVIEW_QRCODE_DIM_UNIT
   }
 }
 
