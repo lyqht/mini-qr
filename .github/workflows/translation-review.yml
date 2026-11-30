@@ -1,0 +1,72 @@
+name: Translation review
+
+on:
+  pull_request:
+    paths:
+      - 'locales/**'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Check changed translations
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Check out PR
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Review translations
+        id: review
+        env:
+          DEEPL_API_KEY: ${{ secrets.DEEPL_API_KEY }}
+          SKIP_BACK_TRANSLATION: ${{ github.event.pull_request.user.login == 'github-actions[bot]' }}
+        run: |
+          script=base/scripts/review-translations.mjs
+          [ -f "$script" ] || script=head/scripts/review-translations.mjs
+          set +e
+          node "$script" --base=base --head=head --out=review.md
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+          cat review.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post review comment
+        if: hashFiles('review.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          [ -s review.md ] || exit 0
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- translation-review -->")) | .id' | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@review.md >/dev/null
+          else
+            gh api "repos/$REPO/issues/$PR/comments" -F body=@review.md >/dev/null
+          fi || echo "::warning::Could not post the review comment; see the job summary."
+
+      - name: Fail on errors
+        if: steps.review.outputs.exit != '0'
+        run: |
+          echo "::error::Some changed translations failed the checks. See the Translation review comment."
+          exit 1
