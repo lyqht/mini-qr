@@ -384,5 +384,6 @@
   "No QR code or barcode found in the image.": "图片中未找到二维码或条形码。",
   "Scan a QR Code or Barcode": "扫描二维码或条形码",
   "Search this barcode online": "在线搜索此条形码",
-  "Upload QR Code or Barcode Image": "上传二维码或条形码图片"
+  "Upload QR Code or Barcode Image": "上传二维码或条形码图片",
+  "my": "缅甸语"
 }

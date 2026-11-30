@@ -384,5 +384,6 @@
   "No QR code or barcode found in the image.": "Der blev ikke fundet nogen QR-kode eller stregkode i billedet.",
   "Scan a QR Code or Barcode": "Scan en QR-kode eller en stregkode",
   "Search this barcode online": "Søg efter denne stregkode online",
-  "Upload QR Code or Barcode Image": "Upload et billede af en QR-kode eller en stregkode"
+  "Upload QR Code or Barcode Image": "Upload et billede af en QR-kode eller en stregkode",
+  "my": "burmesisk"
 }

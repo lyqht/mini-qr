@@ -384,5 +384,6 @@
   "No QR code or barcode found in the image.": "В изображението не беше открит QR код или баркод.",
   "Scan a QR Code or Barcode": "Сканирайте QR код или баркод",
   "Search this barcode online": "Потърси този баркод онлайн",
-  "Upload QR Code or Barcode Image": "Качи изображение на QR код или баркод"
+  "Upload QR Code or Barcode Image": "Качи изображение на QR код или баркод",
+  "my": "бирмански"
 }

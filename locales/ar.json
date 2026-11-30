@@ -384,5 +384,6 @@
   "No QR code or barcode found in the image.": "لم يتم العثور على رمز QR أو رمز شريطي في الصورة.",
   "Scan a QR Code or Barcode": "امسح رمز QR أو الرمز الشريطي ضوئيًّا",
   "Search this barcode online": "ابحث عن هذا الرمز الشريطي عبر الإنترنت",
-  "Upload QR Code or Barcode Image": "تحميل صورة رمز الاستجابة السريعة (QR) أو الرمز الشريطي"
+  "Upload QR Code or Barcode Image": "تحميل صورة رمز الاستجابة السريعة (QR) أو الرمز الشريطي",
+  "my": "البورمية"
 }
