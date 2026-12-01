@@ -64,6 +64,15 @@ These run on their own and are not tied to cutting a release.
   from `crowdin.yml`: Crowdin language codes map to the `locales/` file names, e.g. `zh-CN` →
   `zh-HANS.json` (Simplified) and `zh-TW` → `zh.json` (Traditional).
 
+- **Translation review** (`.github/workflows/translation-review.yml`) — on any PR that changes
+  `locales/`, posts a table of the changed strings with DeepL's English back-translation (for
+  languages DeepL supports) and fails if a translation changes `{placeholders}` or adds a link,
+  HTML or `javascript:`. Merging a Crowdin PR after reading this table is the approval step, so
+  Crowdin exports every translation, approved or not.
+- **Crowdin export cleanup** (same workflow, `scripts/clean-crowdin-export.mjs`) — on Crowdin's
+  `l10n_main` PR, pushes a commit that leaves out strings Crowdin exported untranslated (empty or
+  still English) and keeps `main`'s value for them, so the PR only contains real translations.
+
 Run `pnpm sync-i18n` locally to discover new `t()` strings and add them to `en.json` before
 pushing; run `pnpm translate:deepl` locally with `DEEPL_API_KEY` set to fill translations by hand.
 
