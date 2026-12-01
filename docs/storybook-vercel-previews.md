@@ -12,9 +12,11 @@ No GitHub Actions workflow or repo secret is involved.
 
 ## Project settings
 
-These live in the Vercel dashboard (Project → Settings), not in the repo. We
-deliberately don't add a root `vercel.json`, because the app's project would
-read it too.
+These live in the Vercel dashboard (Project → Settings), not in the repo. Keep
+build settings out of the root `vercel.json`, because the app's project reads
+it too. That file only turns off deploys for Crowdin's `l10n_main` branch:
+Crowdin pushes one commit per language, and building each one on both projects
+goes over Vercel's deployment rate limit.
 
 | Setting            | Value                                                                       |
 | ------------------ | --------------------------------------------------------------------------- |
