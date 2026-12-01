@@ -8,14 +8,65 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  statuses: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
+  clean-crowdin:
+    name: Leave untranslated strings out of Crowdin's export
+    if: github.event.pull_request.head.ref == 'l10n_main' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
+    steps:
+      - name: Check out base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Check out Crowdin branch
+        uses: actions/checkout@v4
+        with:
+          ref: l10n_main
+          path: head
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Clean export
+        run: |
+          script=base/scripts/clean-crowdin-export.mjs
+          [ -f "$script" ] || script=head/scripts/clean-crowdin-export.mjs
+          node "$script" --base=base --head=head | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Push cleaned files
+        id: push
+        working-directory: head
+        run: |
+          if [ -n "$(git status --porcelain -- locales)" ]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -A locales
+            git commit -m 'chore(i18n): leave untranslated strings out of Crowdin export'
+            if ! git push origin HEAD:l10n_main; then
+              echo "::warning::Crowdin pushed again; the next run will clean it."
+              exit 0
+            fi
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   review:
     name: Check changed translations
+    needs: clean-crowdin
+    if: ${{ !cancelled() && needs.clean-crowdin.result != 'failure' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out base
@@ -28,7 +79,7 @@ jobs:
       - name: Check out PR
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ needs.clean-crowdin.outputs.sha || github.event.pull_request.head.sha }}
           path: head
           persist-credentials: false
 
@@ -64,6 +115,18 @@ jobs:
           else
             gh api "repos/$REPO/issues/$PR/comments" -F body=@review.md >/dev/null
           fi || echo "::warning::Could not post the review comment; see the job summary."
+
+      - name: Report on the cleaned commit
+        if: needs.clean-crowdin.outputs.sha && needs.clean-crowdin.outputs.sha != github.event.pull_request.head.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.clean-crowdin.outputs.sha }}
+          REPO: ${{ github.repository }}
+          STATE: ${{ steps.review.outputs.exit == '0' && 'success' || 'failure' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$REPO/statuses/$SHA" -f state="$STATE" -f context='Translation review' \
+            -f target_url="$RUN_URL" -f description='Checked the cleaned Crowdin export' >/dev/null
 
       - name: Fail on errors
         if: steps.review.outputs.exit != '0'
