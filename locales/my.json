@@ -49,7 +49,7 @@
   "zh": "တရုတ်",
   "zhHANS": "တရုတ် (ရိုးရှင်း)",
   "Last saved locally": "လိုကယ် သိုလှောင်မှုမှ ဝန်ဆွဲတင်ခဲ့သည်",
-  "{count} piece(s) of data detected": "ဒေတာ အပိုင်းအစ {count} ခုအား တွေ့ရှိသည်",
+  "{count} piece(s) of data detected": "ဒေတာ အပိုင်းအစ(များ) {count} ခုအား တွေ့ရှိသည်",
   "{index} / {count} QR codes have been created.": "{index} / {count} ကျူအာကုဒ်များကို ဖန်တီးပြီးပါပြီ။",
   "7-bit characters — works in plain text, email, and terminals.": "၇-ဘစ် စာလုံးများ — ပလိန်း တက်စ်၊ အီးမေးလ်နှင့် တိနယ်လ်များတွင် အသုံးပြုနိုင်သည်။",
   "7-bit, inverted polarity (# is background) — works in plain text, email, and terminals.": "7-ဘစ်၊ အနုတ်ဘက်ပြောင်းထားသော ပိုလာရီတီ (# သည် နောက်ခံဖြစ်သည်) — ပလိန်းတက်စ်၊ အီးမေးလ်နှင့် တာမီနယ်များတွင် အလုပ်လုပ်သည်။",
