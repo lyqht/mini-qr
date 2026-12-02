@@ -59,6 +59,7 @@ import {
   allQrCodePresets,
   defaultPreset,
   isValidQRCodeConfig,
+  readHideBackgroundDots,
   type Preset
 } from '@/utils/qrCodePresets'
 import {
@@ -773,7 +774,7 @@ function applySelectedPresetToState() {
   margin.value = preset.margin
   imageMargin.value = preset.imageOptions.margin
   imageSize.value = preset.imageOptions.imageSize
-  logoClearMode.value = preset.imageOptions.hideBackgroundDots ?? true
+  logoClearMode.value = readHideBackgroundDots(preset.imageOptions.hideBackgroundDots)
   dotsOptionsColor.value = preset.dotsOptions.color
   dotsOptionsType.value = preset.dotsOptions.type
   cornersSquareOptionsColor.value = preset.cornersSquareOptions.color

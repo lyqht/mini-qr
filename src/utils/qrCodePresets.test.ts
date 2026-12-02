@@ -3,7 +3,8 @@ import {
   applyDefaultLogo,
   allQrCodePresets,
   isValidQRCodeConfig,
-  parsePresetsFromEnv
+  parsePresetsFromEnv,
+  readHideBackgroundDots
 } from './qrCodePresets'
 
 const validStyle = {
@@ -117,6 +118,21 @@ describe('isValidQRCodeConfig', () => {
       expect(isValidQRCodeConfig(withImage(42))).toBe(false)
       expect(isValidQRCodeConfig(withImage({ href: 'https://example.com/x.png' }))).toBe(false)
     })
+  })
+})
+
+describe('readHideBackgroundDots', () => {
+  it('keeps each mode the editor offers', () => {
+    expect(readHideBackgroundDots(false)).toBe(false)
+    expect(readHideBackgroundDots(true)).toBe(true)
+    expect(readHideBackgroundDots('shape')).toBe('shape')
+  })
+
+  it('reads anything else, or nothing, as the default: clear the bounding box', () => {
+    // 'wrap' was a mode in development builds of this option.
+    for (const value of ['foo', 1, 0, null, undefined, '', 'false', 'wrap', {}]) {
+      expect(readHideBackgroundDots(value), JSON.stringify(value)).toBe(true)
+    }
   })
 })
 
