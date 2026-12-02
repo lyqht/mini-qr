@@ -12,9 +12,11 @@ export interface LogoShape {
   keyedImage?: string
 }
 
-// Longest edge the logo is drawn at to read its pixels. Also the resolution of
-// the keyed copy, so it has to hold up in a large export.
+// Longest edge a logo that isn't an SVG is scaled down to, to read its pixels.
+// Also the resolution of its keyed copy, so it has to hold up in a large export.
 const RASTER_MAX = 1024
+// An SVG, going by its address: a data URL's type, or a path ending in .svg.
+const SVG_SOURCE = /^data:image\/svg\+xml[;,]|^[^?#]*\.svg(?:[?#]|$)/i
 // Longest edge of the mask.
 const MASK_MAX = 48
 // Alpha above this (0–255) counts as opaque.
@@ -77,15 +79,25 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   })
 }
 
+/** Whether a logo is an SVG, which can be drawn sharply at any size. */
+export function isSvgLogo(src: string): boolean {
+  return SVG_SOURCE.test(src)
+}
+
 /**
  * Reads the logo's shape from its pixels, in the viewer's browser. Resolves
  * null when they can't be read: the image doesn't load, or it is on another
  * host that doesn't allow reading it.
+ *
+ * An SVG is drawn `svgSize` pixels on its longest edge, as its natural size is
+ * often too small for its keyed copy: pass a size that copy stays sharp at.
+ * Other logos are read at their own size, or a smaller one.
  */
-export async function readLogoShape(src: string): Promise<LogoShape | null> {
+export async function readLogoShape(src: string, svgSize: number): Promise<LogoShape | null> {
   const img = await loadImage(src)
   if (!img) return null
-  const scale = Math.min(1, RASTER_MAX / Math.max(img.naturalWidth, img.naturalHeight))
+  const longest = Math.max(img.naturalWidth, img.naturalHeight)
+  const scale = isSvgLogo(src) ? svgSize / longest : Math.min(1, RASTER_MAX / longest)
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
   canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))

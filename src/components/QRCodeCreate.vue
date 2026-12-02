@@ -43,7 +43,7 @@ import { downloadBlob } from '@/utils/download'
 import { parseCSV, validateCSVData, type CSVParsingResult } from '@/utils/csv'
 import { generateBatchExportFilename, processCsvDataForBatch } from '@/utils/csvBatchProcessing'
 import { getNumericCSSValue } from '@/utils/formatting'
-import { readLogoShape, type LogoShape } from '@/utils/logoShape'
+import { isSvgLogo, readLogoShape, type LogoShape } from '@/utils/logoShape'
 import FitScaleBox from '@/components/FitScaleBox.vue'
 import {
   allFramePresets,
@@ -93,6 +93,7 @@ import QRCodeErrorPlaceholder from '@/components/QRCodeErrorPlaceholder.vue'
 import QRDataTooLongNotice from '@/components/QRDataTooLongNotice.vue'
 import {
   buildMatrix,
+  fixIconifyUrl,
   MAX_DATA_BYTES,
   measureQRCapacity,
   PREVIEW_FRAME_FONT_SIZE,
@@ -380,30 +381,53 @@ const qrCodeProps = computed<StyledQRCodeProps>(() => ({
   qrOptions: qrOptions.value
 }))
 
-// Shape follows the logo's pixels. Those are read once per logo, and only once
-// Shape is in use: undefined = not read yet, null = unreadable. An unreadable
-// logo switches Shape off, back to the default.
+// Shape follows the logo's pixels. Those are read once Shape is in use:
+// undefined = not read yet, null = unreadable. Shape stays the chosen (and
+// saved) mode for an unreadable logo, which is drawn as Rectangle until a read
+// works: one runs for each new logo, and each time Shape is chosen.
 const usesLogoShape = computed(() => logoClearMode.value === 'shape')
 const logoShape = ref<LogoShape | null>()
+// The size an SVG logo is drawn at to read it, 0 for any other logo: half the
+// export's, which is more than the logo takes up in it (at most 30% of the
+// code's width), and no less than the preview's.
+const svgLogoSize = computed(() => {
+  if (!image.value || !isSvgLogo(image.value)) return 0
+  const exportSize = Math.max(Number(width.value) || 0, Number(height.value) || 0)
+  return Math.max(exportSize / 2, PREVIEW_QRCODE_DIM_UNIT)
+})
+async function loadLogoShape() {
+  const src = image.value
+  const size = svgLogoSize.value
+  if (!src) return
+  // The same address the logo is drawn from.
+  const shape = await readLogoShape(fixIconifyUrl(src), size)
+  if (image.value === src && svgLogoSize.value === size) logoShape.value = shape
+}
 watch(
-  [image, usesLogoShape],
-  async ([src, usesShape], previous) => {
-    if (src !== previous?.[0]) logoShape.value = undefined
-    if (!src || !usesShape || logoShape.value !== undefined) return
-    const shape = await readLogoShape(src)
-    if (image.value !== src) return
-    logoShape.value = shape
-    if (!shape) logoClearMode.value = true
+  [image, usesLogoShape, svgLogoSize],
+  ([src, usesShape, size], previous) => {
+    const isNewLogo = src !== previous?.[0]
+    const isResized = !isNewLogo && size !== previous?.[2]
+    // A logo to draw at another size is read again. While Shape is in use, it
+    // keeps the shape it has until then.
+    if (isNewLogo || (isResized && !usesShape)) logoShape.value = undefined
+    if (usesShape && (!logoShape.value || isResized)) loadLogoShape()
   },
   { immediate: true }
 )
-const isLogoClearModeDisabled = (mode: LogoClearMode) =>
-  mode === 'shape' && logoShape.value === null
+// Choosing Shape again when it is already chosen changes nothing to watch.
+function retryLogoShape(mode: LogoClearMode) {
+  if (mode === 'shape' && usesLogoShape.value && logoShape.value === null) loadLogoShape()
+}
 const logoClearHint = computed(() => {
+  if (!usesLogoShape.value) return ''
   if (logoShape.value === null) {
-    return t("Can't read this image's shape. Try uploading it.")
+    // Uploading only helps when the image is on another site.
+    return image.value?.startsWith('data:')
+      ? t("Can't read this image's shape.")
+      : t("Can't read this image's shape. Try uploading it.")
   }
-  if (usesLogoShape.value && logoShape.value?.keyedImage) {
+  if (logoShape.value?.keyedImage) {
     return t('No transparency — treating white as transparent')
   }
   return ''
@@ -2701,18 +2725,13 @@ const updateDataFromModal = (newData: string) => {
               <fieldset class="field-reveal" v-show="isFieldVisible('logoImage') && !!image">
                 <legend class="mb-1 block text-sm">{{ t('Clear logo space') }}</legend>
                 <div class="flex flex-row items-center gap-4">
-                  <div
-                    class="radio"
-                    :class="{ 'opacity-50': isLogoClearModeDisabled(mode.value) }"
-                    v-for="mode in LOGO_CLEAR_MODES"
-                    :key="mode.label"
-                  >
+                  <div class="radio" v-for="mode in LOGO_CLEAR_MODES" :key="mode.label">
                     <input
                       :id="'logo-clear-mode-' + mode.label"
                       type="radio"
                       :value="mode.value"
-                      :disabled="isLogoClearModeDisabled(mode.value)"
                       v-model="logoClearMode"
+                      @click="retryLogoShape(mode.value)"
                     />
                     <label :for="'logo-clear-mode-' + mode.label">{{ t(mode.label) }}</label>
                   </div>

@@ -29,8 +29,14 @@ const OPAQUE_LOGO =
       "<path d='M50 28v44M28 50h44' stroke='#ffffff' stroke-width='12'/></svg>"
   )
 
+// The same logo as a file, for tests that serve it from another site.
+const OPAQUE_LOGO_SVG = decodeURIComponent(OPAQUE_LOGO.slice(OPAQUE_LOGO.indexOf(',') + 1))
+
+const NO_TRANSPARENCY_HINT = 'No transparency — treating white as transparent'
+
 interface ConfigOptions {
   data?: string
+  image?: string
   errorCorrectionLevel?: 'Q' | 'H'
   imageSize?: number
   // Written to the file as it is, or left out when `omit` is set.
@@ -48,7 +54,7 @@ function buildConfig(options: ConfigOptions = {}) {
   return {
     props: {
       data: options.data ?? 'https://example.com/',
-      image: OPAQUE_LOGO,
+      image: options.image ?? OPAQUE_LOGO,
       width: 300,
       height: 300,
       margin: 0,
@@ -229,7 +235,6 @@ test.describe('Clear logo space', () => {
   // white at all. An output with white in it would be drawn without Shape.
   test.describe('keeping the saved config apart from what is drawn', () => {
     const TINT = '#fde68a'
-    const NO_TRANSPARENCY_HINT = 'No transparency — treating white as transparent'
 
     async function loadShape(page: Page) {
       await loadConfigFile(page, { hideBackgroundDots: 'shape', background: TINT })
@@ -288,6 +293,28 @@ test.describe('Clear logo space', () => {
       }
     })
 
+    test('draws the copy of an SVG logo at half the export size', async ({ page }) => {
+      // The logo takes up less than a third of the export, so the copy stays
+      // sharp. It is never smaller than the preview (200 px).
+      const copyWidth = async () => {
+        const svg = (await download(page, '#download-qr-image-button-svg')).toString('utf8')
+        const copy = /data:image\/png;base64,([A-Za-z0-9+/=]+)/.exec(svg)
+        return copy ? (await sharp(Buffer.from(copy[1], 'base64')).metadata()).width : null
+      }
+      await loadShape(page)
+      expect(await copyWidth()).toBe(200)
+
+      await page.locator('#width').fill('2000')
+      await expect.poll(copyWidth).toBe(1000)
+
+      // A size chosen while another mode is in use counts too.
+      await modeRadio(page, 'Rectangle').click()
+      await page.locator('#width').fill('1200')
+      await modeRadio(page, 'Shape').click()
+      await expect(page.getByText(NO_TRANSPARENCY_HINT)).toBeVisible()
+      await expect.poll(copyWidth).toBe(600)
+    })
+
     test('draws Shape in batch exports', async ({ page }) => {
       await loadShape(page)
       await page.getByRole('button', { name: /batch export/i }).click()
@@ -308,6 +335,138 @@ test.describe('Clear logo space', () => {
         const image = Buffer.from(await files[0].async('uint8array'))
         expect.soft(await countWhitePixels(image), `batch ${format}`).toBe(0)
       }
+    })
+  })
+
+  // Shape reads the logo's pixels, which can fail: the image doesn't load, or
+  // it is on another site that doesn't allow reading it. The chosen mode is the
+  // user's setting either way, and is never changed by how a read goes.
+  test.describe('reading the logo for Shape', () => {
+    const REMOTE_LOGO = 'https://logo.test/logo.svg'
+    const UNREADABLE_HINT = "Can't read this image's shape."
+    const UNREADABLE_REMOTE_HINT = `${UNREADABLE_HINT} Try uploading it.`
+
+    // What a site answers a request for the logo's pixels with. Playwright
+    // allows the read itself when a response says nothing, so a site that
+    // doesn't allow it names another origin.
+    const READABLE = { 'access-control-allow-origin': '*' }
+    const NOT_READABLE = { 'access-control-allow-origin': 'https://elsewhere.test' }
+
+    /**
+     * Answers every request to another site: `logos` maps an address to whether
+     * its site allows reading the logo's pixels, checked for each request. Any
+     * other address fails to load.
+     */
+    async function serveLogos(page: Page, logos: Record<string, () => boolean>) {
+      await page.route(
+        (url) => url.protocol !== 'data:' && url.hostname !== 'localhost',
+        (route) => {
+          const readable = logos[route.request().url()]
+          if (!readable) return route.abort()
+          return route.fulfill({
+            contentType: 'image/svg+xml',
+            body: OPAQUE_LOGO_SVG,
+            headers: readable() ? READABLE : NOT_READABLE
+          })
+        }
+      )
+    }
+
+    const storedMode = (page: Page) =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('qrCodeConfig') ?? 'null')?.props.imageOptions
+            .hideBackgroundDots
+      )
+
+    test('keeps Shape while a logo address is typed', async ({ page }) => {
+      await serveLogos(page, { [REMOTE_LOGO]: () => true })
+      await loadConfigFile(page, { hideBackgroundDots: 'shape' })
+      await expect(page.getByText(NO_TRANSPARENCY_HINT)).toBeVisible()
+
+      // Every address on the way to the full one fails to load.
+      await page.locator('#image-url').fill('')
+      await page.locator('#image-url').pressSequentially(REMOTE_LOGO, { delay: 40 })
+
+      await expect(page.getByText(NO_TRANSPARENCY_HINT)).toBeVisible()
+      await expect(modeRadio(page, 'Shape')).toBeChecked()
+      expect(await storedMode(page)).toBe('shape')
+    })
+
+    test('keeps Shape for a logo it cannot read, and reads it when Shape is clicked again', async ({
+      page
+    }) => {
+      let readable = false
+      await serveLogos(page, { [REMOTE_LOGO]: () => readable })
+      await loadConfigFile(page, { image: REMOTE_LOGO, hideBackgroundDots: 'shape' })
+
+      await expect(page.getByText(UNREADABLE_REMOTE_HINT, { exact: true })).toBeVisible()
+      await expect(modeRadio(page, 'Shape')).toBeChecked()
+      await expect(modeRadio(page, 'Shape')).toBeEnabled()
+      expect(await storedMode(page)).toBe('shape')
+
+      readable = true
+      await modeRadio(page, 'Shape').click()
+      await expect(page.getByText(NO_TRANSPARENCY_HINT)).toBeVisible()
+      await expect(page.getByText(UNREADABLE_HINT)).toBeHidden()
+    })
+
+    test('reads the logo again when Shape is chosen after another mode', async ({ page }) => {
+      let readable = false
+      await serveLogos(page, { [REMOTE_LOGO]: () => readable })
+      await loadConfigFile(page, { image: REMOTE_LOGO, hideBackgroundDots: 'shape' })
+      await expect(page.getByText(UNREADABLE_REMOTE_HINT, { exact: true })).toBeVisible()
+
+      // The hint is about Shape only.
+      await modeRadio(page, 'None').click()
+      await expect(page.getByText(UNREADABLE_HINT)).toBeHidden()
+
+      readable = true
+      await modeRadio(page, 'Shape').click()
+      await expect(page.getByText(NO_TRANSPARENCY_HINT)).toBeVisible()
+    })
+
+    test('keeps a mode chosen while the logo is being read', async ({ page }) => {
+      // The logo's site answers only once the test lets it, and then doesn't
+      // allow reading the pixels.
+      let answer = () => {}
+      const answered = new Promise<void>((resolve) => (answer = resolve))
+      await page.route(REMOTE_LOGO, async (route) => {
+        await answered
+        await route.fulfill({
+          contentType: 'image/svg+xml',
+          body: OPAQUE_LOGO_SVG,
+          headers: NOT_READABLE
+        })
+      })
+      await loadConfigFile(page, { image: REMOTE_LOGO, hideBackgroundDots: 'shape' })
+      await expect(modeRadio(page, 'Shape')).toBeChecked()
+      await modeRadio(page, 'None').click()
+
+      answer()
+      await page.waitForTimeout(500) // Let the failed read arrive
+      await expect(modeRadio(page, 'None')).toBeChecked()
+      expect(await storedMode(page)).toBe(false)
+    })
+
+    test('reads an Iconify logo from the address it is drawn from', async ({ page }) => {
+      // The renderer rewrites the old "prefix:name" form, which no longer loads.
+      await serveLogos(page, { 'https://api.iconify.design/ion/logo-vercel.svg': () => true })
+      await loadConfigFile(page, {
+        image: 'https://api.iconify.design/ion:logo-vercel.svg',
+        hideBackgroundDots: 'shape'
+      })
+      await expect(page.getByText(NO_TRANSPARENCY_HINT)).toBeVisible()
+      await expect(page.getByText(UNREADABLE_HINT)).toBeHidden()
+    })
+
+    test('does not suggest uploading an image that is not on another site', async ({ page }) => {
+      await loadConfigFile(page, {
+        image: 'data:image/png;base64,AAAA',
+        hideBackgroundDots: 'shape'
+      })
+      await expect(page.getByText(UNREADABLE_HINT, { exact: true })).toBeVisible()
+      await expect(modeRadio(page, 'Shape')).toBeChecked()
     })
   })
 
@@ -337,9 +496,7 @@ test.describe('Clear logo space', () => {
               if (mode.value === 'shape') {
                 // Shape follows the logo once its pixels are read. The logo is
                 // opaque, so its white is treated as transparent.
-                await expect(
-                  page.getByText('No transparency — treating white as transparent')
-                ).toBeVisible()
+                await expect(page.getByText(NO_TRANSPARENCY_HINT)).toBeVisible()
               }
               await page.waitForTimeout(800) // Let the debounced data reach the export
 

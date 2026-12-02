@@ -101,7 +101,8 @@ async function jpegOnWhite(): Promise<string> {
 
 const loadJpeg = async () => {
   const jpeg = await jpegOnWhite()
-  return { jpeg, shape: await readLogoShape(jpeg) }
+  // The size is for SVG logos only.
+  return { jpeg, shape: await readLogoShape(jpeg, 0) }
 }
 
 const onTint = (image: Parameters<typeof config>[0]): QRCodeConfig => ({
