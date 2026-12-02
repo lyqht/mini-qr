@@ -13,8 +13,12 @@ export const DEFAULT_FRAME: Required<Omit<FrameConfig, 'text' | 'textPosition'>>
   fontSize: 18,
   captionWidth: 0, // 0 = auto: side caption column defaults to the QR size
   backgroundImage: '', // '' = none
-  backgroundImageAspectRatio: 0 // 0 = unknown: leave covering the frame to the renderer
+  backgroundImageAspectRatio: 0, // 0 = unknown: leave covering the frame to the renderer
+  gap: PREVIEW_FRAME_GAP
 }
+
+/** Marks the caption's <text>, for the raster export to tell it from other text. */
+export const FRAME_CAPTION_CLASS = 'qr-frame-caption'
 
 export interface FramedSvg {
   svg: string
@@ -50,13 +54,15 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
   // Like CSS, centre the font's own height (ascent + descent) in each line;
   // browsers put any odd pixel of the leftover space below the text. The
   // epsilon keeps a whole number of pixels from flooring one too low.
-  const font = measure('')
+  // Measured on sample text: a browser that doesn't report the font's own
+  // height reports that of the text, and no text has no height.
+  const font = measure('Hg')
   const firstBaseline =
     Math.floor((lineHeight - (font.ascent + font.descent)) / 2 + 1e-6) + font.ascent
 
   const padding = f.padding
   // The QR and the caption are a fixed gap apart, whatever the padding.
-  const gap = PREVIEW_FRAME_GAP
+  const gap = f.gap
   /**
    * Border sits OUTSIDE the QR + padding box — matches the CSS preview
    * (QRCodeFrame.vue) where the border element wraps a content box that
@@ -159,8 +165,9 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
   }
 
   const textNode =
-    `<text x="${textX}" y="${textY}" font-family="${escapeAttr(f.fontFamily)}" ` +
-    `font-size="${f.fontSize}" fill="${escapeAttr(f.textColor)}" text-anchor="${textAnchor}">` +
+    `<text class="${FRAME_CAPTION_CLASS}" x="${textX}" y="${textY}" ` +
+    `font-family="${escapeAttr(f.fontFamily)}" font-size="${f.fontSize}" ` +
+    `fill="${escapeAttr(f.textColor)}" text-anchor="${textAnchor}">` +
     lines
       .map((line, i) => {
         // A word too wide for the column isn't centred: like CSS, it starts
@@ -253,26 +260,37 @@ let measuringContext: CanvasRenderingContext2D | null | undefined
 /**
  * Measure caption text: its width, and how far its font reaches above and
  * below the baseline. In a browser this asks the browser itself, so the
- * caption wraps and sits where the preview's does. Elsewhere it estimates
- * 0.6 em per character in a font 1.2 em tall — fine for layout sizing.
+ * caption wraps and sits where the preview's does. Elsewhere, and for
+ * anything the browser doesn't report, it estimates 0.6 em per character in
+ * a font 1.2 em tall — fine for layout sizing.
  */
 function measureText(text: string, fontFamily: string, fontSize: number) {
+  const estimate = {
+    width: text.length * fontSize * 0.6,
+    ascent: fontSize,
+    descent: fontSize * 0.2
+  }
   if (measuringContext === undefined) {
     measuringContext =
       typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d')
   }
-  if (!measuringContext) {
-    return { width: text.length * fontSize * 0.6, ascent: fontSize, descent: fontSize * 0.2 }
-  }
+  if (!measuringContext) return estimate
+  // A font the canvas can't parse is ignored and would leave the font of the
+  // previous caption in place: start from one that always parses.
+  measuringContext.font = `${fontSize}px sans-serif`
   measuringContext.font = `${fontSize}px ${fontFamily}`
   const metrics = measuringContext.measureText(text)
+  // Layout uses a font's height in whole pixels. Browsers that don't report
+  // the font's own height yet fall back to the height of this text.
+  const ascent = metrics.fontBoundingBoxAscent ?? metrics.actualBoundingBoxAscent
+  const descent = metrics.fontBoundingBoxDescent ?? metrics.actualBoundingBoxDescent
   return {
     // Chromium and WebKit lay text out in 1/64 px steps and let a line run one
     // step over its box. Take that step off, so such a line fits here as well.
-    width: Math.max(0, Math.ceil(metrics.width * 64) / 64 - 1 / 64),
-    // Layout uses a font's height in whole pixels. Browsers that don't report
-    // the font's own height yet fall back to the height of this text.
-    ascent: Math.round(metrics.fontBoundingBoxAscent ?? metrics.actualBoundingBoxAscent),
-    descent: Math.round(metrics.fontBoundingBoxDescent ?? metrics.actualBoundingBoxDescent)
+    width: Number.isFinite(metrics.width)
+      ? Math.max(0, Math.ceil(metrics.width * 64) / 64 - 1 / 64)
+      : estimate.width,
+    ascent: Number.isFinite(ascent) ? Math.round(ascent) : estimate.ascent,
+    descent: Number.isFinite(descent) ? Math.round(descent) : estimate.descent
   }
 }

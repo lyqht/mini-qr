@@ -61,6 +61,12 @@ export interface FrameConfig {
    * which Chromium and WebKit only get right for raster images, not SVG ones.
    */
   backgroundImageAspectRatio?: number
+  /**
+   * Space between the QR and the caption in px, same units as padding. Absent
+   * = the preview's gap (16). Like padding it doesn't grow with `size`: set it
+   * when a larger QR should stand further from its caption.
+   */
+  gap?: number
 }
 
 export interface QRCodeConfig {

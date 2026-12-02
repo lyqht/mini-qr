@@ -68,7 +68,12 @@ async function buildSvgWithFrame(input: SvgExportInput): Promise<string> {
   const { frame } = input
   if (!frame) return buildSvgExportString(input)
   try {
-    await document.fonts?.load(`1em ${frame.style.fontFamily || PREVIEW_FRAME_FONT_FAMILY}`)
+    // With the caption's text: a web font comes in parts by script (Latin,
+    // Cyrillic, …), and only the parts this text needs are loaded.
+    await document.fonts?.load(
+      `1em ${frame.style.fontFamily || PREVIEW_FRAME_FONT_FAMILY}`,
+      frame.text || undefined
+    )
   } catch {
     // Not loadable: the caption is laid out and drawn in a fallback font.
   }

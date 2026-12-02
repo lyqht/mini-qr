@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderFramed } from './frame'
 import {
   DEFAULT_CONFIG,
@@ -257,6 +257,13 @@ describe('laying the frame out like the preview', () => {
     }
   })
 
+  it('takes another gap when given one', () => {
+    // A direct caller drawing a larger QR can set the gap to match.
+    expect(framed({ textPosition: 'right', gap: 48 }).width).toBe(200 + 48 + 200 + 24 + 4)
+    expect(framed({ gap: 48 }).height).toBe(200 + 48 + 28 + 24 + 4)
+    expect(framed({ gap: 0 }).height).toBe(200 + 28 + 24 + 4)
+  })
+
   it('makes the lines as tall as the font size asks for', () => {
     const lines = (fontSize: number) => tspans(framed({ text: 'one\ntwo', fontSize }).svg)
     const pitch = (fontSize: number) => lines(fontSize)[1].y - lines(fontSize)[0].y
@@ -332,5 +339,87 @@ describe('laying the frame out like the preview', () => {
     expect(tall.w).toBeCloseTo(tall.frame.width)
     expect(tall.h).toBeCloseTo(tall.frame.width / 0.2)
     expect(tall.y).toBeCloseTo((tall.frame.height - tall.h) / 2)
+  })
+})
+
+describe('measuring the caption with the browser', () => {
+  // These tests run without a browser, so they hand frame.ts a canvas of their
+  // own. It keeps its canvas for good, hence a fresh copy of it per test.
+  type Metrics = Record<string, number>
+  async function withCanvas(context: { font?: string; measureText(text: string): Metrics }) {
+    vi.resetModules()
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) })
+    const { renderFramed } = await import('./frame')
+    return (frame: Partial<FrameConfig>) =>
+      renderFramed({
+        ...baseConfig('bottom'),
+        frame: { text: 'Scan me', textPosition: 'bottom', ...frame }
+      })
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  })
+  const firstBaseline = (svg: string) => Number(/<tspan x="[^"]*" y="([^"]*)"/.exec(svg)?.[1])
+  // Where the caption starts: below border, padding, QR and gap.
+  const top = 2 + 12 + 200 + 16
+
+  it("uses the font's own height where the browser reports it", async () => {
+    const framed = await withCanvas({
+      measureText: (text) => ({
+        width: text.length * 10,
+        fontBoundingBoxAscent: 17,
+        fontBoundingBoxDescent: 5
+      })
+    })
+    // 22 in a line of 28 leaves 3 above, then 17 down to the baseline.
+    expect(firstBaseline(framed({}).svg)).toBe(top + 3 + 17)
+  })
+
+  it('uses the height of sample text where the browser reports only that', async () => {
+    // Text without glyphs has no height, so the sample has to be real text.
+    const framed = await withCanvas({
+      measureText: (text) => ({
+        width: text.length * 10,
+        actualBoundingBoxAscent: text ? 13 : 0,
+        actualBoundingBoxDescent: text ? 4 : 0
+      })
+    })
+    // 17 in a line of 28 leaves 5 whole pixels above, then 13 to the baseline.
+    expect(firstBaseline(framed({}).svg)).toBe(top + 5 + 13)
+  })
+
+  it('estimates what the canvas does not report at all', async () => {
+    const framed = await withCanvas({ measureText: () => ({}) })
+    const { svg, width } = framed({ textPosition: 'right', captionWidth: 100, text: 'one two' })
+    expect(svg).not.toContain('NaN')
+    // As without a browser: 1 em above the baseline and 0.2 em below it…
+    expect(firstBaseline(framed({}).svg)).toBe(top + 3 + 18)
+    // …and 0.6 em per character, so "one two" (75.6) fits a column of 100.
+    expect(svg.match(/<tspan/g)).toHaveLength(1)
+    expect(width).toBe(200 + 16 + 100 + 24 + 4)
+  })
+
+  it('does not measure in the font of an earlier caption when its own is invalid', async () => {
+    // Like a real canvas, this one ignores a font it can't parse.
+    let font = '10px sans-serif'
+    const framed = await withCanvas({
+      get font() {
+        return font
+      },
+      set font(value: string) {
+        if (!value.includes('!')) font = value
+      },
+      measureText: (text) => ({
+        width: text.length * (font.includes('Wide') ? 40 : 5),
+        fontBoundingBoxAscent: 17,
+        fontBoundingBoxDescent: 5
+      })
+    })
+    const lines = (fontFamily: string) =>
+      framed({ text: 'one two three', fontFamily }).svg.match(/<tspan/g)?.length
+    expect(lines('Wide')).toBe(3)
+    expect(lines('!not a font')).toBe(lines('sans-serif'))
+    expect(lines('sans-serif')).toBe(1)
   })
 })

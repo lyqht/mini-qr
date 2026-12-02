@@ -182,10 +182,13 @@ describe('rasterizeSvg', () => {
       }
       return count
     }
-    const captioned = (lines: string, anchor = 'middle') =>
+    // The way frame.ts writes its caption, class included.
+    const CAPTION = 'class="qr-frame-caption" text-anchor="middle"'
+    const FONT = 'font-family="&quot;Arial&quot;, sans-serif" fill="#000000"'
+    const captioned = (lines: string, attrs = `${CAPTION} ${FONT}`) =>
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" width="100" height="50">` +
       `<rect x="0" y="0" width="100" height="50" fill="#ffffff"/>` +
-      `<text x="50" y="20" font-family="&quot;Arial&quot;, sans-serif" font-size="16" fill="#000000" text-anchor="${anchor}">${lines}</text></svg>`
+      `<text x="50" y="20" font-size="16" ${attrs}>${lines}</text></svg>`
 
     it('draws the caption lines where the SVG puts them, scaled to the output', async () => {
       const blob = await rasterizeSvg({
@@ -217,17 +220,43 @@ describe('rasterizeSvg', () => {
       expect(darkPixels(image, 0, 0, 70, 100)).toBe(0)
     })
 
-    it('leaves text it does not recognise as a frame caption in the SVG', async () => {
+    it('leaves text that is not marked as the frame caption in the SVG', async () => {
+      // Centred text in lines placed by dy, as another SVG might have it. Taken
+      // for the caption, both lines would be drawn at x = 0, y = 0.
       const blob = await rasterizeSvg({
-        svgString: captioned('<tspan x="10" y="20">HHHH</tspan>', 'start'),
+        svgString: captioned(
+          '<tspan x="50" dy="0">HHHH</tspan><tspan x="50" dy="20">HHHH</tspan>',
+          `text-anchor="middle" ${FONT}`
+        ),
         width: 200,
         height: 100,
         mimeType: 'image/png'
       })
-      // Drawn by the SVG itself, starting at x = 10 (20 here), not centred on it.
+      // Drawn by the SVG itself: on the baselines at y = 20 and 40 (40 and 80
+      // here), around the horizontal centre.
       const image = await pixelsOf(blob)
-      expect(darkPixels(image, 20, 0, 110, 100)).toBeGreaterThan(100)
-      expect(darkPixels(image, 0, 0, 16, 100)).toBe(0)
+      expect(darkPixels(image, 60, 16, 140, 40)).toBeGreaterThan(100)
+      expect(darkPixels(image, 60, 56, 140, 80)).toBeGreaterThan(100)
+      expect(darkPixels(image, 0, 0, 50, 100)).toBe(0)
+      expect(darkPixels(image, 0, 0, 200, 12)).toBe(0)
+    })
+
+    it('draws a caption with an empty font-family or fill in the defaults', async () => {
+      const blob = await rasterizeSvg({
+        svgString: captioned(
+          '<tspan x="50" y="20">HHHH</tspan>',
+          `${CAPTION} font-family="" fill=""`
+        ),
+        width: 200,
+        height: 100,
+        mimeType: 'image/png'
+      })
+      // Black, and at its own size: 16px (32 here) makes "HHHH" some 90 wide.
+      // At a canvas's default 10px it would stay within 30 of the centre.
+      const image = await pixelsOf(blob)
+      expect(darkPixels(image, 60, 16, 140, 40)).toBeGreaterThan(100)
+      expect(darkPixels(image, 58, 0, 68, 100)).toBeGreaterThan(0)
+      expect(darkPixels(image, 132, 0, 142, 100)).toBeGreaterThan(0)
     })
   })
 })

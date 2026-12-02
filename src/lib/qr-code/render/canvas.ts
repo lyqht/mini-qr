@@ -1,3 +1,5 @@
+import { FRAME_CAPTION_CLASS } from '../frame'
+
 export interface RasterParams {
   svgString: string
   width: number
@@ -121,6 +123,9 @@ function drawCaption(
 ): void {
   ctx.save()
   ctx.scale(scaleX, scaleY)
+  // As where the caption is measured (frame.ts): a font that can't be parsed
+  // is ignored, so set one that can first.
+  ctx.font = `${caption.fontSize}px sans-serif`
   ctx.font = `${caption.fontSize}px ${caption.fontFamily}`
   ctx.fillStyle = caption.fill
   ctx.textAlign = 'center'
@@ -203,28 +208,29 @@ function extractImageOverlay(svg: string): { svg: string; overlay: ImageOverlay 
 }
 
 function extractCaptionOverlay(svg: string): { svg: string; caption: CaptionOverlay | null } {
-  // Frame.ts emits the caption as one <text> of <tspan x y> lines, in absolute
-  // viewBox coordinates and anchored in the middle. Leave any other text alone.
-  const match = svg.match(/<text\b([^>]*)>(.*?)<\/text>/s)
-  if (!match) return { svg, caption: null }
-  const [element, attrs, body] = match
-  const lines = [...body.matchAll(/<tspan\b([^>]*)>(.*?)<\/tspan>/gs)].map((tspan) => ({
-    text: unescapeXml(tspan[2]),
-    x: parseNumberAttr(tspan[1], 'x', 0),
-    y: parseNumberAttr(tspan[1], 'y', 0)
-  }))
-  if (lines.length === 0 || readAttr(attrs, 'text-anchor') !== 'middle') {
-    return { svg, caption: null }
-  }
-  return {
-    svg: svg.replace(element, ''),
-    caption: {
-      fontFamily: unescapeXml(readAttr(attrs, 'font-family') ?? 'sans-serif'),
-      fontSize: parseNumberAttr(attrs, 'font-size', 16),
-      fill: unescapeXml(readAttr(attrs, 'fill') ?? '#000000'),
-      lines
+  // Frame.ts marks its caption with a class, and emits it as one <text> of
+  // <tspan x y> lines in absolute viewBox coordinates, anchored in the middle.
+  // Any other text is left to the SVG.
+  for (const [element, attrs, body] of svg.matchAll(/<text\b([^>]*)>(.*?)<\/text>/gs)) {
+    if (readAttr(attrs, 'class') !== FRAME_CAPTION_CLASS) continue
+    const lines = [...body.matchAll(/<tspan\b([^>]*)>(.*?)<\/tspan>/gs)].map((tspan) => ({
+      text: unescapeXml(tspan[2]),
+      x: parseNumberAttr(tspan[1], 'x', 0),
+      y: parseNumberAttr(tspan[1], 'y', 0)
+    }))
+    if (lines.length === 0) break
+    return {
+      svg: svg.replace(element, ''),
+      caption: {
+        // `||`: an empty attribute counts as a missing one.
+        fontFamily: unescapeXml(readAttr(attrs, 'font-family') || 'sans-serif'),
+        fontSize: parseNumberAttr(attrs, 'font-size', 16),
+        fill: unescapeXml(readAttr(attrs, 'fill') || '#000000'),
+        lines
+      }
     }
   }
+  return { svg, caption: null }
 }
 
 function unescapeXml(value: string): string {
