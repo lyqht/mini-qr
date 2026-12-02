@@ -104,14 +104,14 @@ export function computeImagePlacement(input: PlacementInput): ImagePlacement {
   const maxC = Math.ceil(centreModule + halfWidth)
   const placement = { x, y, size: imageSizeInPx, width, height, margin: marginPx }
   const inBox = (r: number, c: number) => r >= minR && r <= maxR && c >= minC && c <= maxC
-  if (hideBackground === true || !image.mask?.length) return { ...placement, hidesCell: inBox }
+  if (hideBackground !== 'shape' || !image.mask?.length) return { ...placement, hidesCell: inBox }
 
-  // 'wrap' and 'shape' clear only the box modules the logo's own shape
-  // reaches, so they never hide a module the plain box would keep and
-  // stay inside the same scannability budget. The mask is laid over the logo
-  // exactly where svg.ts draws it: the box inset by the margin, then fitted to
-  // the image's aspect ratio (preserveAspectRatio "meet"). As the margin
-  // shrinks the logo, it keeps the dots that same distance away from its shape.
+  // 'shape' hides only box modules, so it never hides a module the plain box
+  // would keep and stays inside the same scannability budget. The mask is laid
+  // over the logo exactly where svg.ts draws it: the box inset by the margin,
+  // then fitted to the image's aspect ratio (preserveAspectRatio "meet"). As the
+  // margin shrinks the logo, it keeps the dots that same distance away from its
+  // shape.
   const marginDots = marginPx / moduleSize
   const fit = Math.min((widthDots - 2 * marginDots) / aspectRatio, heightDots - 2 * marginDots)
   if (!(fit > 0)) return { ...placement, hidesCell: inBox }
@@ -121,14 +121,56 @@ export function computeImagePlacement(input: PlacementInput): ImagePlacement {
     width: fit * aspectRatio,
     height: fit
   }
-  const mask = hideBackground === 'wrap' ? fillConvexHull(image.mask) : image.mask
-  const hidden = new Set<number>()
+  const rows = maxR - minR + 1
+  const cols = maxC - minC + 1
+  const reached = new Uint8Array(rows * cols)
   for (let r = minR; r <= maxR; r++) {
     for (let c = minC; c <= maxC; c++) {
-      if (maskReaches(mask, logo, r, c, marginDots)) hidden.add(r * count + c)
+      if (maskReaches(image.mask, logo, r, c, marginDots)) {
+        reached[(r - minR) * cols + (c - minC)] = 1
+      }
     }
   }
-  return { ...placement, hidesCell: (r: number, c: number) => hidden.has(r * count + c) }
+  const kept = keepConnected(reached, rows, cols)
+  return {
+    ...placement,
+    hidesCell: (r: number, c: number) => inBox(r, c) && !kept[(r - minR) * cols + (c - minC)]
+  }
+}
+
+/**
+ * Which modules of a `rows` × `cols` box keep their dots: those the logo
+ * doesn't reach that connect to the edge of the box, and through it to the
+ * rest of the code, without crossing a reached one. That keeps the dots in the
+ * logo's open holes (inside a 'U') and clears its closed ones (inside an 'O'),
+ * which would otherwise leave islands of dots in the logo. Only modules that
+ * share an edge connect, so a diagonal line of reached modules is a closed wall.
+ * Both arrays are row-major, 1 = yes.
+ */
+function keepConnected(reached: Uint8Array, rows: number, cols: number): Uint8Array {
+  const kept = new Uint8Array(rows * cols)
+  const pending: number[] = []
+  const keep = (i: number) => {
+    if (reached[i] || kept[i]) return
+    kept[i] = 1
+    pending.push(i)
+  }
+  for (let r = 0; r < rows; r++) {
+    keep(r * cols)
+    keep(r * cols + cols - 1)
+  }
+  for (let c = 0; c < cols; c++) {
+    keep(c)
+    keep((rows - 1) * cols + c)
+  }
+  for (let i = pending.pop(); i !== undefined; i = pending.pop()) {
+    const c = i % cols
+    if (i >= cols) keep(i - cols)
+    if (i < (rows - 1) * cols) keep(i + cols)
+    if (c > 0) keep(i - 1)
+    if (c < cols - 1) keep(i + 1)
+  }
+  return kept
 }
 
 /**
@@ -165,44 +207,6 @@ function maskReaches(
 // Pixels and modules that merely share an edge must not count as overlapping
 // because of floating-point noise.
 const OVERLAP_EPSILON = 1e-9
-
-/** The mask with the convex hull of its opaque pixels filled in. */
-function fillConvexHull(mask: string[]): string[] {
-  type Point = { x: number; y: number }
-  const cross = (o: Point, a: Point, b: Point) =>
-    (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
-  // Only the outer corners of each row's first and last opaque pixel can be on
-  // the hull.
-  const corners = mask
-    .flatMap((row, y) => {
-      const first = row.indexOf('1')
-      if (first === -1) return []
-      const end = row.lastIndexOf('1') + 1
-      return [
-        { x: first, y },
-        { x: first, y: y + 1 },
-        { x: end, y },
-        { x: end, y: y + 1 }
-      ]
-    })
-    .sort((p, q) => p.x - q.x || p.y - q.y)
-  if (corners.length === 0) return mask
-  // Andrew's monotone chain.
-  const chain = (points: Point[]) => {
-    const out: Point[] = []
-    for (const p of points) {
-      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop()
-      out.push(p)
-    }
-    return out.slice(0, -1)
-  }
-  const hull = [...chain(corners), ...chain([...corners].reverse())]
-  const inside = (x: number, y: number) =>
-    hull.every((p, i) => cross(p, hull[(i + 1) % hull.length], { x, y }) >= 0)
-  return mask.map((row, y) =>
-    Array.from(row, (_, x) => (inside(x + 0.5, y + 0.5) ? '1' : '0')).join('')
-  )
-}
 
 function normalizeAspectRatio(ratio: number | undefined): number {
   return ratio !== undefined && Number.isFinite(ratio) && ratio > 0 ? ratio : 1

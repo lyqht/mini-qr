@@ -269,11 +269,10 @@ const imageMargin = ref()
 const imageSize = ref<number | undefined>()
 // How the dots behind the logo are cleared (imageOptions.hideBackgroundDots):
 // not at all, by its bounding box, or by its shape.
-type LogoClearMode = boolean | 'wrap' | 'shape'
+type LogoClearMode = boolean | 'shape'
 const LOGO_CLEAR_MODES: { value: LogoClearMode; label: string }[] = [
   { value: false, label: 'None' },
   { value: true, label: 'Rectangle' },
-  { value: 'wrap', label: 'Wrap' },
   { value: 'shape', label: 'Shape' }
 ]
 const logoClearMode = ref<LogoClearMode>(true)
@@ -380,10 +379,10 @@ const qrCodeProps = computed<StyledQRCodeProps>(() => ({
   qrOptions: qrOptions.value
 }))
 
-// Wrap and Shape follow the logo's pixels. Those are read once per logo, and
-// only once one of the two is in use: undefined = not read yet, null = unreadable.
-// An unreadable logo switches the two modes off, back to the default.
-const usesLogoShape = computed(() => typeof logoClearMode.value === 'string')
+// Shape follows the logo's pixels. Those are read once per logo, and only once
+// Shape is in use: undefined = not read yet, null = unreadable. An unreadable
+// logo switches Shape off, back to the default.
+const usesLogoShape = computed(() => logoClearMode.value === 'shape')
 const logoShape = ref<LogoShape | null>()
 watch(
   [image, usesLogoShape],
@@ -398,17 +397,17 @@ watch(
   { immediate: true }
 )
 const isLogoClearModeDisabled = (mode: LogoClearMode) =>
-  typeof mode === 'string' && logoShape.value === null
+  mode === 'shape' && logoShape.value === null
 const logoClearHint = computed(() => {
   if (logoShape.value === null) {
-    return t("Can't read this image, so some modes are unavailable. Try uploading it.")
+    return t("Can't read this image's shape. Try uploading it.")
   }
   if (usesLogoShape.value && logoShape.value?.keyedImage) {
     return t('No transparency — treating white as transparent')
   }
   return ''
 })
-// What gets drawn: qrCodeProps plus what Wrap and Shape derive from the logo.
+// What gets drawn: qrCodeProps plus what Shape derives from the logo.
 // Derived data stays out of qrCodeProps so it never ends up in a saved config.
 const renderedQRCodeProps = computed<StyledQRCodeProps>(() => {
   const shape = usesLogoShape.value ? logoShape.value : undefined

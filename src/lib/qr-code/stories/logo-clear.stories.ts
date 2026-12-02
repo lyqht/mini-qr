@@ -5,9 +5,8 @@ import type { QRCodeConfig } from '..'
 import { readLogoShape } from '@/utils/logoShape'
 
 // `hideBackgroundDots` decides how the dots behind the logo are cleared: by its
-// bounding box (true, the default), by the convex hull of its shape ('wrap') or
-// only where the logo is opaque ('shape'). Those two read the shape from
-// `mask`: rows of '0'/'1' stretched over the image, '1' where it is
+// bounding box (true, the default) or by its shape ('shape'). Shape reads the
+// logo from `mask`: rows of '0'/'1' stretched over the image, '1' where it is
 // opaque. The app derives the mask from the logo's pixels; these stories
 // compute it from the same geometry the logo is drawn with.
 
@@ -72,12 +71,9 @@ type Story = StoryObj<typeof QRPreview>
 // around the letter.
 export const Rectangle: Story = { args: { config: config() } }
 
-// The dots follow the letter's silhouette. Its counter and the gap between
-// the legs lie inside the hull, so they are cleared as well.
-export const Wrap: Story = { args: { config: config({ hideBackgroundDots: 'wrap' }) } }
-
-// Only the strokes are cleared: the counter and the gap between the legs
-// keep their dots.
+// The dots follow the letter: the gap between its legs is open to the rest of
+// the code and keeps its dots, while its counter, closed off by the crossbar,
+// is cleared like the strokes around it.
 export const Shape: Story = { args: { config: config({ hideBackgroundDots: 'shape' }) } }
 
 // The margin shrinks the logo and keeps the dots that far from its strokes.

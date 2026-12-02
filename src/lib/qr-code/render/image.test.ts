@@ -97,7 +97,7 @@ describe('computeImagePlacement aspect ratio (#329)', () => {
   })
 })
 
-describe("computeImagePlacement 'wrap' and 'shape'", () => {
+describe("computeImagePlacement 'shape'", () => {
   const { count } = buildMatrix('https://mercyhill.managedmissions.com/MyTrip/shanereichart', 'Q')
   type Image = Parameters<typeof computeImagePlacement>[0]['image']
   const place = (image: Partial<Image> = {}) =>
@@ -128,59 +128,209 @@ describe("computeImagePlacement 'wrap' and 'shape'", () => {
     return d <= 0.5 && d >= 0.3
   })
   const corner = draw((x, y) => x < 0.25 || y > 0.75) // an "L": concave, no hole
+  // The ring with a gap `gap` wide (a fraction of the logo) at the top, like a
+  // "C" turned on its side, drawn finely enough that a pixel is a quarter of a
+  // module.
+  const ringWithGap = (gap: number) =>
+    draw((x, y) => {
+      const d = Math.hypot(x - 0.5, y - 0.5)
+      return d <= 0.5 && d >= 0.3 && !(y < 0.5 && Math.abs(x - 0.5) < gap / 2)
+    }, 48)
 
-  it('clear the bounding box until a mask is given', () => {
+  // At sizeRatio 1 the logo fills an 11×11 box. Without a margin, each pixel of
+  // an 11×11 mask then covers exactly one module, so these pictures ('#' =
+  // opaque) read as the modules the logo covers, and as the modules hidden.
+  const BOX = 11
+  const boxStart = (count - BOX) / 2
+  const picture = (rows: string) => rows.trim().split(/\s+/)
+  const shapeOf = (rows: string[]) => {
+    const placement = place({
+      hideBackgroundDots: 'shape',
+      mask: rows.map((row) => row.replace(/#/g, '1').replace(/\./g, '0'))
+    })
+    return Array.from({ length: BOX }, (_, r) =>
+      Array.from({ length: BOX }, (_, c) =>
+        placement.hidesCell(boxStart + r, boxStart + c) ? '#' : '.'
+      ).join('')
+    )
+  }
+
+  it('clears the bounding box until a mask is given', () => {
     const box = hiddenCells(place())
-    expect(hiddenCells(place({ hideBackgroundDots: 'wrap' }))).toEqual(box)
+    expect(hiddenCells(place({ hideBackgroundDots: 'shape' }))).toEqual(box)
     expect(hiddenCells(place({ hideBackgroundDots: 'shape', mask: [] }))).toEqual(box)
     // ...and a mask alone changes nothing: the box mode ignores it.
     expect(hiddenCells(place({ mask: ring }))).toEqual(box)
   })
 
-  it('shape keeps the dots in the holes of the logo, wrap clears them', () => {
+  it('keeps the dots in an open hole, inside a "U"', () => {
+    const u = picture(`
+      ...........
+      .##.....##.
+      .##.....##.
+      .##.....##.
+      .##.....##.
+      .##.....##.
+      .##.....##.
+      .##.....##.
+      ..##...##..
+      ...#####...
+      ...........
+    `)
+    expect(shapeOf(u)).toEqual(u)
+  })
+
+  it('keeps the dots in a hole that opens on any side of the box', () => {
+    // Touching the box on three sides, the hole can only be reached through
+    // the fourth.
+    const rotate = (rows: string[]) =>
+      rows.map((_, r) =>
+        rows
+          .map((row) => row[r])
+          .reverse()
+          .join('')
+      )
+    let openRight = picture(`
+      ###########
+      #..........
+      #..........
+      #..........
+      #..........
+      #..........
+      #..........
+      #..........
+      #..........
+      #..........
+      ###########
+    `)
+    for (let turn = 0; turn < 4; turn++, openRight = rotate(openRight)) {
+      expect(shapeOf(openRight), `turned ${turn * 90}°`).toEqual(openRight)
+    }
+    // Closed on all four sides, it is cleared.
+    const frame = openRight.map((row, r) =>
+      r === 0 || r === BOX - 1 ? row : `${row.slice(0, -1)}#`
+    )
+    expect(shapeOf(frame)).toEqual(Array(BOX).fill('#'.repeat(BOX)))
+  })
+
+  it('clears a closed hole, inside an "O"', () => {
+    const o = picture(`
+      ...........
+      ...#####...
+      ..##...##..
+      .##.....##.
+      .##.....##.
+      .##.....##.
+      .##.....##.
+      .##.....##.
+      ..##...##..
+      ...#####...
+      ...........
+    `)
+    expect(shapeOf(o)).toEqual(
+      picture(`
+        ...........
+        ...#####...
+        ..#######..
+        .#########.
+        .#########.
+        .#########.
+        .#########.
+        .#########.
+        ..#######..
+        ...#####...
+        ...........
+      `)
+    )
+  })
+
+  it('treats modules that touch only at a corner as a closed wall', () => {
+    const diamond = picture(`
+      .....#.....
+      ....#.#....
+      ...#...#...
+      ..#.....#..
+      .#.......#.
+      #.........#
+      .#.......#.
+      ..#.....#..
+      ...#...#...
+      ....#.#....
+      .....#.....
+    `)
+    expect(shapeOf(diamond)).toEqual(
+      picture(`
+        .....#.....
+        ....###....
+        ...#####...
+        ..#######..
+        .#########.
+        ###########
+        .#########.
+        ..#######..
+        ...#####...
+        ....###....
+        .....#.....
+      `)
+    )
+  })
+
+  it('clears the holes of the logo but not its corners', () => {
+    // A ring: its corners keep their dots, its middle doesn't.
     const shape = place({ hideBackgroundDots: 'shape', mask: ring })
-    const wrap = place({ hideBackgroundDots: 'wrap', mask: ring })
-    expect(shape.hidesCell(centre, centre)).toBe(false)
-    expect(wrap.hidesCell(centre, centre)).toBe(true)
-    // Both leave the corners of the box, outside the ring, alone.
-    const [topLeft] = hiddenCells(place())[0].split(',').map(Number)
-    expect(shape.hidesCell(topLeft, topLeft)).toBe(false)
-    expect(wrap.hidesCell(topLeft, topLeft)).toBe(false)
+    expect(shape.hidesCell(centre, centre)).toBe(true)
+    expect(shape.hidesCell(boxStart, boxStart)).toBe(false)
   })
 
-  it('wrap fills the concave side of the logo, shape follows it', () => {
-    const box = hiddenCells(place()).length
-    const wrap = hiddenCells(place({ hideBackgroundDots: 'wrap', mask: corner })).length
-    const shape = hiddenCells(place({ hideBackgroundDots: 'shape', mask: corner })).length
-    expect(shape).toBeLessThan(wrap)
-    expect(wrap).toBeLessThan(box)
+  it('opens a hole only through a gap a module fits through', () => {
+    // A gap of half a module leaves no column of free modules, so the middle
+    // would be an island of dots.
+    const narrow = place({ hideBackgroundDots: 'shape', mask: ringWithGap(0.5 / BOX) })
+    expect(narrow.hidesCell(centre, centre)).toBe(true)
+    // Three modules wide, the middle keeps its dots, and so does the way out.
+    const wide = place({ hideBackgroundDots: 'shape', mask: ringWithGap(3 / BOX) })
+    expect(wide.hidesCell(centre, centre)).toBe(false)
+    expect(wide.hidesCell(boxStart, centre)).toBe(false)
   })
 
-  it('keep the orientation of the mask', () => {
+  it('keeps the orientation of the mask', () => {
     // The "L" covers the left and bottom edges of the box, not the top right.
     const cells = hiddenCells(place()).map((cell) => cell.split(',').map(Number))
     const [top, left] = cells[0]
     const [bottom, right] = cells[cells.length - 1]
-    for (const hideBackgroundDots of ['wrap', 'shape'] as const) {
-      const shape = place({ hideBackgroundDots, mask: corner })
-      expect(shape.hidesCell(top, left)).toBe(true)
-      expect(shape.hidesCell(bottom, left)).toBe(true)
-      expect(shape.hidesCell(bottom, right)).toBe(true)
-      expect(shape.hidesCell(top, right)).toBe(false)
-    }
+    const shape = place({ hideBackgroundDots: 'shape', mask: corner })
+    expect(shape.hidesCell(top, left)).toBe(true)
+    expect(shape.hidesCell(bottom, left)).toBe(true)
+    expect(shape.hidesCell(bottom, right)).toBe(true)
+    expect(shape.hidesCell(top, right)).toBe(false)
   })
 
-  it('never hide a module the bounding box keeps, at any margin', () => {
-    for (const mask of [ring, corner, draw(() => true), draw(() => false)])
-      for (const hideBackgroundDots of ['wrap', 'shape'] as const)
-        for (const margin of [0, 0.4, 1, 3, 50]) {
-          const box = new Set(hiddenCells(place({ margin })))
-          const shape = hiddenCells(place({ margin, hideBackgroundDots, mask }))
-          expect(shape.filter((cell) => !box.has(cell))).toEqual([])
+  it('never hides a module the bounding box keeps, nor leaves an island of dots, at any margin', () => {
+    // The gaps in the rings are 2.2 to 3.3 modules wide: open without a
+    // margin, closed by a large enough one.
+    const gaps = [0.2, 0.25, 0.3].map(ringWithGap)
+    const masks = [ring, ...gaps, corner, draw(() => true), draw(() => false)]
+    for (const mask of masks)
+      for (const margin of [0, 0.4, 0.7, 1, 1.5, 3, 50]) {
+        const box = new Set(hiddenCells(place({ margin })))
+        const shape = place({ margin, hideBackgroundDots: 'shape', mask })
+        expect(hiddenCells(shape).filter((cell) => !box.has(cell))).toEqual([])
+        // Every dot that is kept connects to a module outside the box.
+        const reachable = new Set<string>()
+        const pending = [[0, 0]]
+        for (let next = pending.pop(); next; next = pending.pop()) {
+          const [r, c] = next
+          const key = `${r},${c}`
+          if (r < 0 || c < 0 || r >= count || c >= count) continue
+          if (reachable.has(key) || shape.hidesCell(r, c)) continue
+          reachable.add(key)
+          pending.push([r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1])
         }
+        expect(reachable.size + hiddenCells(shape).length).toBe(count * count)
+      }
   })
 
-  it('draw the logo exactly where the box mode does', () => {
+  it('draws the logo exactly where the box mode does', () => {
     for (const margin of [0, 2]) {
       const { hidesCell: _, ...box } = place({ margin })
       const { hidesCell: __, ...shape } = place({ margin, hideBackgroundDots: 'shape', mask: ring })
@@ -188,7 +338,7 @@ describe("computeImagePlacement 'wrap' and 'shape'", () => {
     }
   })
 
-  it('apply the margin once: a logo that fills its box clears that box at any margin', () => {
+  it('applies the margin once: a logo that fills its box clears that box at any margin', () => {
     // The margin shrinks the logo and keeps the dots that far from it, so the
     // two cancel out and the cleared area doesn't grow.
     const full = draw(() => true)
@@ -198,7 +348,7 @@ describe("computeImagePlacement 'wrap' and 'shape'", () => {
     }
   })
 
-  it('keep the dots the margin away from the shape, no further', () => {
+  it('keeps the dots the margin away from the shape, no further', () => {
     // A bar across the middle third of the logo, full width.
     const bar = draw((_x, y) => y > 1 / 3 && y < 2 / 3)
     for (const margin of [0, 0.4, 0.8, 1.7]) {
@@ -216,7 +366,7 @@ describe("computeImagePlacement 'wrap' and 'shape'", () => {
     }
   })
 
-  it('lay the mask over the logo as drawn, not over the whole box', () => {
+  it('lays the mask over the logo as drawn, not over the whole box', () => {
     // The margin shrinks a wide logo inside its box and "meet" keeps it
     // centred, so the ends of the box are no longer under the logo.
     const wide = { aspectRatio: 3, margin: 1 }

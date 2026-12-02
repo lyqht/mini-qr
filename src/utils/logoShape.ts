@@ -1,9 +1,11 @@
 /**
- * What the Wrap and Shape modes of "Clear logo space" need to know about a logo.
+ * What the Shape mode of "Clear logo space" needs to know about a logo.
  * `mask` marks its opaque pixels (see ImageConfig.mask). `keyedImage` is set
- * only for a logo with no transparency of its own: a copy with the near-white
- * background made transparent, to draw instead of the original so its white
- * box doesn't cover the dots the mask leaves in place.
+ * only for a logo with no transparency of its own: a copy with its near-white
+ * pixels made transparent, to draw instead of the original so its white box
+ * doesn't cover the dots the mask leaves in place. White inside the logo is made
+ * transparent too, so it shows the QR background; Shape clears it like any other
+ * closed hole, so no dots show there.
  */
 export interface LogoShape {
   mask: string[]

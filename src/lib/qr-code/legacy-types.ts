@@ -82,7 +82,7 @@ export type Options = {
   }
   imageOptions?: {
     saveAsBlob?: boolean
-    hideBackgroundDots?: boolean | 'wrap' | 'shape'
+    hideBackgroundDots?: boolean | 'shape'
     mask?: string[]
     imageSize?: number
     crossOrigin?: string
