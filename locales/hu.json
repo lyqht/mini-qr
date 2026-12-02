@@ -384,5 +384,6 @@
   "No QR code or barcode found in the image.": "A képen nem található QR-kód vagy vonalkód.",
   "Scan a QR Code or Barcode": "Olvassa be a QR-kódot vagy a vonalkódot",
   "Search this barcode online": "Keresse meg ezt a vonalkódot az interneten",
-  "Upload QR Code or Barcode Image": "QR-kód vagy vonalkód képének feltöltése"
+  "Upload QR Code or Barcode Image": "QR-kód vagy vonalkód képének feltöltése",
+  "my": "burmai"
 }
