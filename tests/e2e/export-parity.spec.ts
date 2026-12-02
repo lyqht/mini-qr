@@ -1,7 +1,9 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Page } from '@playwright/test'
 import { Buffer } from 'buffer'
 import fs from 'fs'
+import path from 'path'
 import sharp from 'sharp'
+import { fileURLToPath } from 'url'
 
 /**
  * The preview is HTML/CSS and the export is an SVG drawn by the QR library, so
@@ -20,6 +22,21 @@ import sharp from 'sharp'
 
 // The size the preview draws the QR at (PREVIEW_QR_SIZE in the library).
 const PREVIEW_QR_SIZE = 200
+// How long the app waits after the last keystroke before it takes up the data.
+const DATA_DEBOUNCE = 500
+
+// The app loads these caption fonts from Google Fonts; the key is the
+// font-family that selects one, the value the name it is requested by.
+const WEB_FONTS: Record<string, string> = {
+  "'Lato', sans-serif": 'Lato',
+  "'Pacifico', cursive": 'Pacifico'
+}
+// What a test gets in place of any of them (Pacifico's Latin part), so that
+// no test depends on Google Fonts being reachable.
+const WEB_FONT_FILE = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  'fixtures/pacifico-latin.woff2'
+)
 
 const svgLogo = (width: number, height: number) =>
   'data:image/svg+xml,' +
@@ -131,7 +148,11 @@ function allPairs<T extends Options>(options: T): Case<T>[] {
 }
 
 type QrCase = Case<typeof QR_OPTIONS>
-type FrameCase = Case<typeof FRAME_OPTIONS>
+// The named cases at the end choose their caption and font freely.
+type FrameCase = Omit<Case<typeof FRAME_OPTIONS>, 'text' | 'fontFamily'> & {
+  text: string
+  fontFamily: string
+}
 
 function toConfig(qr: QrCase, frame?: FrameCase) {
   const [width, height] = qr.size.split('x').map(Number)
@@ -172,18 +193,89 @@ function toConfig(qr: QrCase, frame?: FrameCase) {
 type Config = ReturnType<typeof toConfig>
 type Rgb = { r: number; g: number; b: number }
 
-/** Loads the config into the app the way a saved config is restored. */
+/** Answers the app's requests to Google Fonts with the local font. */
+async function serveWebFontsLocally(page: Page) {
+  const font = fs.readFileSync(WEB_FONT_FILE).toString('base64')
+  await page.route('https://fonts.googleapis.com/**', (route) => {
+    // css2?family=Lato:wght@400;600 asks for the family "Lato".
+    const family = new URL(route.request().url()).searchParams.get('family')?.split(':')[0]
+    return route.fulfill({
+      contentType: 'text/css',
+      headers: { 'access-control-allow-origin': '*' },
+      body: `@font-face { font-family: '${family}'; src: url(data:font/woff2;base64,${font}) format('woff2'); }`
+    })
+  })
+}
+
+// Where a case leaves its config for the app's next start.
+const NEXT_CONFIG = 'export-parity-config'
+
+/**
+ * One page for all the cases a worker runs. Each case starts the app anew in
+ * it, which is a good deal quicker than in a new page of its own.
+ */
+const test = base.extend<object, { appPage: Page }>({
+  appPage: [
+    async ({ browser }, use) => {
+      // Twice the pixels, so the preview is at least as sharp as what it is
+      // compared with.
+      const page = await browser.newPage({
+        viewport: { width: 1600, height: 1400 },
+        deviceScaleFactor: 2
+      })
+      await serveWebFontsLocally(page)
+      // The page's clock is ours to move, see showConfig; otherwise it runs
+      // as usual.
+      await page.clock.install()
+      // Before the app starts, put the config where the app keeps its own.
+      await page.addInitScript((key) => {
+        const config = window.sessionStorage.getItem(key)
+        if (config) {
+          localStorage.clear()
+          localStorage.setItem('qrCodeConfig', config)
+        }
+      }, NEXT_CONFIG)
+      await page.goto('/')
+      await use(page)
+      await page.close()
+    },
+    { scope: 'worker' }
+  ]
+})
+
+/** Starts the app with the config, the way a saved config is restored. */
 async function showConfig(page: Page, config: Config, backdrop: Rgb) {
-  await page.addInitScript((stored) => {
-    localStorage.clear()
-    localStorage.setItem('qrCodeConfig', JSON.stringify(stored))
-  }, config)
-  await page.goto('/')
+  await page.evaluate(
+    ([key, stored]) => window.sessionStorage.setItem(key, stored),
+    [NEXT_CONFIG, JSON.stringify(config)]
+  )
+  await page.reload()
   await page.locator('#data').fill(config.props.data)
   await expect(page.locator('#download-qr-image-button-png')).toBeEnabled()
-  await page.waitForTimeout(500) // the preview re-renders on a debounce
-  // A web font for the caption is fetched once the caption uses it.
-  await page.waitForLoadState('networkidle')
+  // The app takes up the data after a debounce. Rather than wait and hope
+  // that its timer has fired by then, move the clock past it, which fires it.
+  await page.clock.fastForward(DATA_DEBOUNCE)
+  // The app saves its state as it changes, so the data shows up there. Had it
+  // not arrived, a framed preview and its export would both show the default
+  // data, and match.
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('qrCodeConfig')!).props.data))
+    .toBe(config.props.data)
+  // A web font for the caption is fetched once the caption uses it. Without
+  // it the preview and the export would agree on a fallback font, and the
+  // test would pass without testing the font.
+  const webFont = WEB_FONTS[config.frame?.style.fontFamily ?? '']
+  if (webFont) {
+    const loaded = () =>
+      page.evaluate(
+        (family) =>
+          [...document.fonts].some(
+            (face) => face.family.replace(/['"]/g, '') === family && face.status === 'loaded'
+          ),
+        webFont
+      )
+    await expect.poll(loaded, { message: `the web font ${webFont} is loaded` }).toBe(true)
+  }
   await page.evaluate(() => document.fonts.ready)
   await page.evaluate(({ r, g, b }) => {
     const preview = document.getElementById('element-to-export')!
@@ -225,9 +317,11 @@ async function difference(first: Buffer, second: Buffer, backdrop: Rgb) {
   const [a, b] = await Promise.all([sharp(first).metadata(), sharp(second).metadata()])
   const width = Math.min(COMPARE_WIDTH, a.width, b.width)
   const heights = [a, b].map((meta) => Math.round((width * meta.height) / meta.width))
+  const height = Math.min(...heights)
   // The last row of a screenshot can lie partly outside an element whose
-  // height is a fraction of a pixel, so it is left out.
-  const height = Math.min(...heights) - 1
+  // height is a fraction of a pixel, so it isn't compared itself. It still
+  // counts as a neighbour of the rows above it, like any other row.
+  const compared = width * (height - 1)
   const pixels = (image: Buffer, ownHeight: number) =>
     sharp(image)
       .flatten({ background: backdrop })
@@ -239,42 +333,49 @@ async function difference(first: Buffer, second: Buffer, backdrop: Rgb) {
   const [left, right] = await Promise.all([pixels(first, heights[0]), pixels(second, heights[1])])
 
   /** The lowest or highest value of each channel within REACH pixels. */
-  const spread = (source: Buffer, pick: (...values: number[]) => number) => {
-    const along = (input: Buffer, horizontal: boolean) => {
+  const spread = (source: Buffer, lowest: boolean) => {
+    // One pass along the rows, one along the columns. `lineStart` and `step`
+    // are the distances in the buffer between lines and between neighbours.
+    const along = (
+      input: Buffer,
+      lines: number,
+      lineStart: number,
+      count: number,
+      step: number
+    ) => {
       const output = Buffer.alloc(input.length)
-      const [lines, count] = horizontal ? [height, width] : [width, height]
-      const at = (line: number, i: number) => (horizontal ? line * width + i : i * width + line) * 3
       for (let line = 0; line < lines; line++) {
         for (let i = 0; i < count; i++) {
+          const from = Math.max(0, i - REACH)
+          const to = Math.min(count - 1, i + REACH)
           for (let channel = 0; channel < 3; channel++) {
-            let value = input[at(line, i) + channel]
-            for (let j = Math.max(0, i - REACH); j <= Math.min(count - 1, i + REACH); j++) {
-              value = pick(value, input[at(line, j) + channel])
+            const start = line * lineStart + channel
+            let value = input[start + i * step]
+            for (let j = from; j <= to; j++) {
+              const near = input[start + j * step]
+              if (lowest ? near < value : near > value) value = near
             }
-            output[at(line, i) + channel] = value
+            output[start + i * step] = value
           }
         }
       }
       return output
     }
-    return along(along(source, true), false)
+    return along(along(source, height, width * 3, width, 3), width, 3, height, width * 3)
   }
-  const outside = (image: Buffer, other: Buffer) => {
-    const low = spread(other, Math.min)
-    const high = spread(other, Math.max)
-    return image.map((value, i) =>
-      value < low[i] - TOLERANCE || value > high[i] + TOLERANCE ? 1 : 0
-    )
-  }
-  const leftOutside = outside(left, right)
-  const rightOutside = outside(right, left)
+  const ranges = (image: Buffer) => ({ low: spread(image, true), high: spread(image, false) })
+  const [leftRange, rightRange] = [ranges(left), ranges(right)]
+  const outside = (value: number, range: { low: Buffer; high: Buffer }, i: number) =>
+    value < range.low[i] - TOLERANCE || value > range.high[i] + TOLERANCE
   const marked = Buffer.from(left)
   let differing = 0
-  for (let pixel = 0; pixel < width * height; pixel++) {
-    const channels = [0, 1, 2].map((channel) => pixel * 3 + channel)
-    if (channels.some((i) => leftOutside[i] || rightOutside[i])) {
-      differing++
-      marked.set([255, 0, 255], pixel * 3)
+  for (let pixel = 0; pixel < compared; pixel++) {
+    for (let i = pixel * 3; i < pixel * 3 + 3; i++) {
+      if (outside(left[i], rightRange, i) || outside(right[i], leftRange, i)) {
+        differing++
+        marked.set([255, 0, 255], pixel * 3)
+        break
+      }
     }
   }
   const png = (raw: Buffer) =>
@@ -282,7 +383,7 @@ async function difference(first: Buffer, second: Buffer, backdrop: Rgb) {
       .png()
       .toBuffer()
   return {
-    share: differing / (width * height),
+    share: differing / compared,
     /** What was compared, with the differing pixels marked, for a failure report. */
     images: async () => ({
       'preview.png': await png(left),
@@ -309,7 +410,7 @@ function parityTest(
   config: Config,
   { format = 'png', backdrop = LIGHT_BLUE }: { format?: 'png' | 'jpg'; backdrop?: Rgb } = {}
 ) {
-  test(name, async ({ page }, testInfo) => {
+  test(name, async ({ appPage: page }, testInfo) => {
     await showConfig(page, config, backdrop)
 
     const preview = page.locator('#element-to-export')
@@ -378,10 +479,6 @@ const BASE_FRAME: FrameCase = {
 }
 
 test.describe('Export matches the preview', () => {
-  // Twice the pixels, so the preview is at least as sharp as what it is
-  // compared with.
-  test.use({ viewport: { width: 1600, height: 1400 }, deviceScaleFactor: 2 })
-
   test.describe('without a frame', () => {
     allPairs(QR_OPTIONS).forEach((qr, i) => {
       parityTest(`#${i + 1}: ${Object.values(qr).join(', ')}`, toConfig(qr))
@@ -414,7 +511,6 @@ test.describe('Export matches the preview', () => {
   )
 
   // Large enough for the comparison to tell a script font from its fallback.
-  // Without access to Google Fonts both sides fall back and this passes anyway.
   parityTest(
     'draws the caption in a web font',
     toConfig(BASE_QR, { ...BASE_FRAME, fontSize: '32px', fontFamily: "'Pacifico', cursive" })
