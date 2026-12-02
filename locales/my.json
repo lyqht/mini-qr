@@ -262,7 +262,7 @@
   "Scan Another": "နောက်တစ်ခု စကင်န်ရန်",
   "Scan for more info": "နောက်ထပ် အချက်အလက်များအတွက် စကင်န်ရန်",
   "Scan with Camera": "ကင်မရာဖြင့် စကင်န်ဖတ်ရန်",
-  "Select font": "Select font",
+  "Select font": "စာလုံးပုံစံရွေးပါ",
   "Select frame preset": "ဘောင်ပုံစံ ရွေးချယ်ပါ",
   "Select language": "ဘာသာစကားရွေးချယ်ပါ",
   "Select QR code preset": "ကျူအာကုဒ် ပုံစံ ရွေးချယ်ပါ",
@@ -322,5 +322,15 @@
   "Your network name": "သင့် ကွန်ရက် အမည်",
   "YYYY-MM-DDTHH:MM": "YYYY-MM-DDTHH:MM",
   "Zip Code": "စာတိုက်သင်္ကေတ",
-  "Zipcode": "စာတိုက်သင်္ကေတ"
+  "Zipcode": "စာတိုက်သင်္ကေတ",
+  "Background": "နောက်ခံ",
+  "Background image": "နောက်ခံရုပ်ပုံ",
+  "Caption": "ခေါင်းစဉ်",
+  "Caption width": "ခေါင်းစဉ်အကျယ်",
+  "Color": "အရောင်",
+  "Frame width": "ဖရိမ်အကျယ်",
+  "Image": "ရုပ်ပုံ",
+  "Must be between {min} and {max} px": "{min} နှင့် {max} အကြား ဖြစ်ရမည်။",
+  "Remove": "ဖယ်ရှားရန်",
+  "Width": "အကျယ်"
 }
