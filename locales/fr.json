@@ -384,5 +384,6 @@
   "No QR code or barcode found in the image.": "Aucun code QR ni code-barres n'a été détecté dans l'image.",
   "Scan a QR Code or Barcode": "Scanner un code QR ou un code-barres",
   "Search this barcode online": "Rechercher ce code-barres en ligne",
-  "Upload QR Code or Barcode Image": "Importer une image de code QR ou de code-barres"
+  "Upload QR Code or Barcode Image": "Importer une image de code QR ou de code-barres",
+  "my": "birman"
 }

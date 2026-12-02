@@ -384,5 +384,6 @@
   "No QR code or barcode found in the image.": "이미지에서 QR 코드나 바코드가 발견되지 않았습니다.",
   "Scan a QR Code or Barcode": "QR 코드 또는 바코드를 스캔하세요",
   "Search this barcode online": "이 바코드를 온라인에서 검색하세요",
-  "Upload QR Code or Barcode Image": "QR 코드 또는 바코드 이미지 업로드"
+  "Upload QR Code or Barcode Image": "QR 코드 또는 바코드 이미지 업로드",
+  "my": "버마어"
 }

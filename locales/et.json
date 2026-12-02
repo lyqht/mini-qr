@@ -384,5 +384,6 @@
   "No QR code or barcode found in the image.": "Pildil ei leitud QR-koodi ega vöötkoodi.",
   "Scan a QR Code or Barcode": "Skaneeri QR-kood või vöötkood",
   "Search this barcode online": "Otsi seda vöötkoodi veebis",
-  "Upload QR Code or Barcode Image": "Laadi üles QR-koodi või vöötkoodi pilt"
+  "Upload QR Code or Barcode Image": "Laadi üles QR-koodi või vöötkoodi pilt",
+  "my": "Birma"
 }

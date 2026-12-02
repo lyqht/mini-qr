@@ -384,5 +384,6 @@
   "No QR code or barcode found in the image.": "Kuvasta ei löytynyt QR-koodia tai viivakoodia.",
   "Scan a QR Code or Barcode": "Skannaa QR-koodi tai viivakoodi",
   "Search this barcode online": "Hae tämä viivakoodi verkosta",
-  "Upload QR Code or Barcode Image": "Lataa QR-koodin tai viivakoodin kuva"
+  "Upload QR Code or Barcode Image": "Lataa QR-koodin tai viivakoodin kuva",
+  "my": "burmalainen"
 }

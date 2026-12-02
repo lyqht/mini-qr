@@ -389,5 +389,6 @@
   "No QR code or barcode found in the image.": "Attēlā netika atrasts ne QR kods, ne svītru kods.",
   "Scan a QR Code or Barcode": "Noskenējiet QR kodu vai svītru kodu",
   "Search this barcode online": "Meklēt šo svītru kodu internetā",
-  "Upload QR Code or Barcode Image": "Augšupielādējiet QR kodu vai svītru kodu attēlu"
+  "Upload QR Code or Barcode Image": "Augšupielādējiet QR kodu vai svītru kodu attēlu",
+  "my": "birmiešu"
 }

@@ -49,8 +49,8 @@
   "zh": "chino",
   "zhHANS": "Chino (simplificado)",
   "Last saved locally": "Cargado desde el almacenamiento local",
-  "{count} piece(s) of data detected": "Se han detectado {count} datos",
-  "{index} / {count} QR codes have been created.": "{index} / {count} códigos QR han sido creados.",
+  "{count} piece(s) of data detected": "{count} dato(s) detectado(s)",
+  "{index} / {count} QR codes have been created.": "{index} / {count} Códigos QR creados.",
   "7-bit characters — works in plain text, email, and terminals.": "Caracteres de 7 bits: funcionan en texto sin formato, correo electrónico y terminales.",
   "7-bit, inverted polarity (# is background) — works in plain text, email, and terminals.": "7 bits, polaridad invertida (el símbolo # representa el fondo) — funciona en texto sin formato, correo electrónico y terminales.",
   "Add frame": "Añadir marco",
@@ -384,5 +384,6 @@
   "No QR code or barcode found in the image.": "No se ha encontrado ningún código QR ni código de barras en la imagen.",
   "Scan a QR Code or Barcode": "Escanea un código QR o un código de barras",
   "Search this barcode online": "Busca este código de barras en Internet",
-  "Upload QR Code or Barcode Image": "Subir una imagen de un código QR o un código de barras"
+  "Upload QR Code or Barcode Image": "Subir una imagen de un código QR o un código de barras",
+  "my": "birmano"
 }
