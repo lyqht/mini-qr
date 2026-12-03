@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getPngBlob, type ImageExportInput } from './convertToImage'
 import { buildSvgExportString } from '@/lib/qr-code'
 
@@ -57,5 +57,23 @@ describe('getPngBlob with a side-text frame', () => {
     const blob = await getPngBlob(input)
     const { width, height } = await blobDimensions(blob)
     expect(width / height).toBeCloseTo(1, 1)
+  })
+})
+
+describe('getPngBlob with a caption in a web font', () => {
+  // A web font comes in parts by script (Latin, Cyrillic, …), and the browser
+  // loads the parts that the text it is asked about needs.
+  it("waits for the part of the font that holds the caption's characters", async () => {
+    const load = vi.spyOn(document.fonts, 'load')
+    try {
+      await getPngBlob({
+        options: { data: 'https://example.com', width: 300, height: 300 },
+        frame: { text: 'Привет', position: 'bottom', style: { fontFamily: 'Georgia, serif' } },
+        size: { width: 300, height: 300 }
+      })
+      expect(load).toHaveBeenCalledWith('1em Georgia, serif', 'Привет')
+    } finally {
+      load.mockRestore()
+    }
   })
 })

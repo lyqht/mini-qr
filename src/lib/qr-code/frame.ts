@@ -1,4 +1,5 @@
 import { escapeAttr, escapeText, renderQrFragment, wrapAsSvg } from './render/svg'
+import { PREVIEW_FRAME_GAP, PREVIEW_FRAME_LINE_HEIGHT } from './preview'
 import type { FrameConfig, ResolvedQRCodeConfig } from './types'
 
 export const DEFAULT_FRAME: Required<Omit<FrameConfig, 'text' | 'textPosition'>> = {
@@ -11,8 +12,13 @@ export const DEFAULT_FRAME: Required<Omit<FrameConfig, 'text' | 'textPosition'>>
   fontFamily: 'sans-serif',
   fontSize: 18,
   captionWidth: 0, // 0 = auto: side caption column defaults to the QR size
-  backgroundImage: '' // '' = none
+  backgroundImage: '', // '' = none
+  backgroundImageAspectRatio: 0, // 0 = unknown: leave covering the frame to the renderer
+  gap: PREVIEW_FRAME_GAP
 }
+
+/** Marks the caption's <text>, for the raster export to tell it from other text. */
+export const FRAME_CAPTION_CLASS = 'qr-frame-caption'
 
 export interface FramedSvg {
   svg: string
@@ -35,19 +41,28 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
   const f: Required<FrameConfig> = { ...DEFAULT_FRAME, ...config.frame }
   const isSide = f.textPosition === 'left' || f.textPosition === 'right'
   const captionWidth = f.captionWidth > 0 ? f.captionWidth : size
+  const measure = (text: string) => measureText(text, f.fontFamily, f.fontSize)
   // Wrap the caption the same way the preview (QRCodeFrame.vue) does: side
   // captions render in a fixed-width column (captionWidth px, defaulting to
   // the QR size), top/bottom captions wrap within the QR width. Without
   // wrapping, a long caption line inflates the frame far beyond the
   // preview's proportions.
   const wrapWidth = isSide ? captionWidth : size
-  const lines = wrapLines(f.text, f.fontSize, wrapWidth)
-  const lineHeight = f.fontSize * 1.2
+  const lines = wrapLines(f.text, wrapWidth, (text) => measure(text).width)
+  const lineHeight = f.fontSize * PREVIEW_FRAME_LINE_HEIGHT
   const textBlockHeight = lineHeight * lines.length
-  const widestLine = approxTextWidth(lines, f.fontSize)
-  const textBlockWidth = isSide ? wrapWidth : Math.max(widestLine, f.fontSize)
+  // Like CSS, centre the font's own height (ascent + descent) in each line;
+  // browsers put any odd pixel of the leftover space below the text. The
+  // epsilon keeps a whole number of pixels from flooring one too low.
+  // Measured on sample text: a browser that doesn't report the font's own
+  // height reports that of the text, and no text has no height.
+  const font = measure('Hg')
+  const firstBaseline =
+    Math.floor((lineHeight - (font.ascent + font.descent)) / 2 + 1e-6) + font.ascent
 
   const padding = f.padding
+  // The QR and the caption are a fixed gap apart, whatever the padding.
+  const gap = f.gap
   /**
    * Border sits OUTSIDE the QR + padding box — matches the CSS preview
    * (QRCodeFrame.vue) where the border element wraps a content box that
@@ -74,75 +89,94 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
   switch (f.textPosition) {
     case 'top':
       outerW = size + 2 * padding + 2 * bw
-      outerH = size + textBlockHeight + 3 * padding + 2 * bw
+      outerH = size + textBlockHeight + gap + 2 * padding + 2 * bw
       qrX = padding + bw
-      qrY = textBlockHeight + 2 * padding + bw
+      qrY = textBlockHeight + gap + padding + bw
       textX = outerW / 2
-      textY = padding + bw + f.fontSize
+      textY = padding + bw + firstBaseline
       textAnchor = 'middle'
       break
     case 'bottom':
       outerW = size + 2 * padding + 2 * bw
-      outerH = size + textBlockHeight + 3 * padding + 2 * bw
+      outerH = size + textBlockHeight + gap + 2 * padding + 2 * bw
       qrX = padding + bw
       qrY = padding + bw
       textX = outerW / 2
-      textY = size + 2 * padding + bw + f.fontSize
+      textY = size + gap + padding + bw + firstBaseline
       textAnchor = 'middle'
       break
     case 'left':
-      outerW = size + textBlockWidth + 3 * padding + 2 * bw
+      outerW = size + wrapWidth + gap + 2 * padding + 2 * bw
       outerH = sideOuterH
-      qrX = textBlockWidth + 2 * padding + bw
+      qrX = wrapWidth + gap + padding + bw
       qrY = sideQrY
-      textX = padding + bw + textBlockWidth / 2
-      textY = (outerH - textBlockHeight) / 2 + f.fontSize
+      textX = padding + bw + wrapWidth / 2
+      textY = (outerH - textBlockHeight) / 2 + firstBaseline
       textAnchor = 'middle'
       break
     case 'right':
-      outerW = size + textBlockWidth + 3 * padding + 2 * bw
+      outerW = size + wrapWidth + gap + 2 * padding + 2 * bw
       outerH = sideOuterH
       qrX = padding + bw
       qrY = sideQrY
-      textX = size + 2 * padding + bw + textBlockWidth / 2
-      textY = (outerH - textBlockHeight) / 2 + f.fontSize
+      textX = size + gap + padding + bw + wrapWidth / 2
+      textY = (outerH - textBlockHeight) / 2 + firstBaseline
       textAnchor = 'middle'
       break
   }
 
+  // The border is a stroke centred on this rect, so its radius sits half a
+  // border width inside the frame's outer corner radius.
   const halfBorder = f.borderWidth / 2
+  const strokeRadius = Math.max(0, f.borderRadius - halfBorder)
   const borderRect =
     `<rect x="${halfBorder}" y="${halfBorder}" width="${outerW - f.borderWidth}" ` +
-    `height="${outerH - f.borderWidth}" rx="${f.borderRadius}" ry="${f.borderRadius}" ` +
+    `height="${outerH - f.borderWidth}" rx="${strokeRadius}" ry="${strokeRadius}" ` +
     `fill="${escapeAttr(f.backgroundColor)}" stroke="${escapeAttr(f.borderColor)}" ` +
     `stroke-width="${f.borderWidth}"/>`
 
-  // Background image: cover the whole frame (CSS background-size: cover
-  // equivalent), clipped to the border radius like the preview's overflow.
-  // The border stroke is re-painted on top so a full-bleed image can't cover
-  // its inner half.
+  // Background image: cover the area inside the border (CSS background-size:
+  // cover, which sizes the image to the padding box), clipped to the border
+  // radius like the preview's overflow. The border stroke is re-painted on top
+  // so the image can't cover its inner half.
   let backgroundImageNodes = ''
   if (f.backgroundImage) {
     const clipId = 'frame-bg-clip'
+    const area = { x: bw, y: bw, width: outerW - 2 * bw, height: outerH - 2 * bw }
+    const ratio = f.backgroundImageAspectRatio
+    if (ratio > 0) {
+      // Grow the image box to the image's own shape, centred on the area.
+      const width = Math.max(area.width, area.height * ratio)
+      const height = width / ratio
+      area.x += (area.width - width) / 2
+      area.y += (area.height - height) / 2
+      area.width = width
+      area.height = height
+    }
     backgroundImageNodes =
       `<defs><clipPath id="${clipId}">` +
       `<rect x="0" y="0" width="${outerW}" height="${outerH}" rx="${f.borderRadius}" ry="${f.borderRadius}"/>` +
       `</clipPath></defs>` +
-      `<image href="${escapeAttr(f.backgroundImage)}" x="0" y="0" width="${outerW}" ` +
-      `height="${outerH}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>` +
+      `<image href="${escapeAttr(f.backgroundImage)}" x="${area.x}" y="${area.y}" width="${area.width}" ` +
+      `height="${area.height}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>` +
       `<rect x="${halfBorder}" y="${halfBorder}" width="${outerW - f.borderWidth}" ` +
-      `height="${outerH - f.borderWidth}" rx="${f.borderRadius}" ry="${f.borderRadius}" ` +
+      `height="${outerH - f.borderWidth}" rx="${strokeRadius}" ry="${strokeRadius}" ` +
       `fill="none" stroke="${escapeAttr(f.borderColor)}" stroke-width="${f.borderWidth}"/>`
   }
 
   const textNode =
-    `<text x="${textX}" y="${textY}" font-family="${escapeAttr(f.fontFamily)}" ` +
-    `font-size="${f.fontSize}" fill="${escapeAttr(f.textColor)}" text-anchor="${textAnchor}">` +
+    `<text class="${FRAME_CAPTION_CLASS}" x="${textX}" y="${textY}" ` +
+    `font-family="${escapeAttr(f.fontFamily)}" font-size="${f.fontSize}" ` +
+    `fill="${escapeAttr(f.textColor)}" text-anchor="${textAnchor}">` +
     lines
-      .map(
-        (line, i) =>
-          `<tspan x="${textX}" dy="${i === 0 ? 0 : lineHeight}">${escapeText(line)}</tspan>`
-      )
+      .map((line, i) => {
+        // A word too wide for the column isn't centred: like CSS, it starts
+        // at the column's edge and overflows on the far side.
+        const overflow = Math.max(0, measure(line).width - wrapWidth)
+        const x = textX + overflow / 2
+        // An absolute y per line: a dy on an empty line would be ignored.
+        return `<tspan x="${x}" y="${textY + i * lineHeight}">${escapeText(line)}</tspan>`
+      })
       .join('') +
     `</text>`
 
@@ -191,13 +225,14 @@ function liftImage(fragment: string, dx: number, dy: number): { fragment: string
 }
 
 /**
- * Greedy word-wrap using the same char-width heuristic as approxTextWidth.
- * Explicit newlines are preserved (including blank lines); a single word
- * wider than the column gets its own line rather than being broken mid-word —
- * matching how the preview's CSS column treats unbreakable words.
+ * Greedy word-wrap. Explicit newlines are preserved (including blank lines);
+ * a single word wider than the column gets its own line rather than being
+ * broken mid-word — matching how the preview's CSS column treats unbreakable
+ * words. A caption without any text has no lines at all, like an empty
+ * paragraph in the preview.
  */
-function wrapLines(text: string, fontSize: number, maxWidth: number): string[] {
-  const charWidth = fontSize * 0.6
+function wrapLines(text: string, maxWidth: number, widthOf: (text: string) => number): string[] {
+  if (text.trim() === '') return []
   const out: string[] = []
   for (const paragraph of text.split('\n')) {
     const words = paragraph.split(' ').filter((w) => w.length > 0)
@@ -208,7 +243,7 @@ function wrapLines(text: string, fontSize: number, maxWidth: number): string[] {
     let line = ''
     for (const word of words) {
       const candidate = line ? `${line} ${word}` : word
-      if (line && candidate.length * charWidth > maxWidth) {
+      if (line && widthOf(candidate) > maxWidth) {
         out.push(line)
         line = word
       } else {
@@ -220,13 +255,42 @@ function wrapLines(text: string, fontSize: number, maxWidth: number): string[] {
   return out
 }
 
-function approxTextWidth(lines: string[], fontSize: number): number {
-  let widest = 0
-  for (const line of lines) {
-    // Rough heuristic: width = chars * 0.6 * fontSize. Fine for layout sizing;
-    // the SVG renderer kerns the real glyphs at draw time.
-    const w = line.length * fontSize * 0.6
-    if (w > widest) widest = w
+let measuringContext: CanvasRenderingContext2D | null | undefined
+
+/**
+ * Measure caption text: its width, and how far its font reaches above and
+ * below the baseline. In a browser this asks the browser itself, so the
+ * caption wraps and sits where the preview's does. Elsewhere, and for
+ * anything the browser doesn't report, it estimates 0.6 em per character in
+ * a font 1.2 em tall — fine for layout sizing.
+ */
+function measureText(text: string, fontFamily: string, fontSize: number) {
+  const estimate = {
+    width: text.length * fontSize * 0.6,
+    ascent: fontSize,
+    descent: fontSize * 0.2
   }
-  return widest
+  if (measuringContext === undefined) {
+    measuringContext =
+      typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d')
+  }
+  if (!measuringContext) return estimate
+  // A font the canvas can't parse is ignored and would leave the font of the
+  // previous caption in place: start from one that always parses.
+  measuringContext.font = `${fontSize}px sans-serif`
+  measuringContext.font = `${fontSize}px ${fontFamily}`
+  const metrics = measuringContext.measureText(text)
+  // Layout uses a font's height in whole pixels. Browsers that don't report
+  // the font's own height yet fall back to the height of this text.
+  const ascent = metrics.fontBoundingBoxAscent ?? metrics.actualBoundingBoxAscent
+  const descent = metrics.fontBoundingBoxDescent ?? metrics.actualBoundingBoxDescent
+  return {
+    // Chromium and WebKit lay text out in 1/64 px steps and let a line run one
+    // step over its box. Take that step off, so such a line fits here as well.
+    width: Number.isFinite(metrics.width)
+      ? Math.max(0, Math.ceil(metrics.width * 64) / 64 - 1 / 64)
+      : estimate.width,
+    ascent: Number.isFinite(ascent) ? Math.round(ascent) : estimate.ascent,
+    descent: Number.isFinite(descent) ? Math.round(descent) : estimate.descent
+  }
 }

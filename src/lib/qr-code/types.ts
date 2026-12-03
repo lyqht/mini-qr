@@ -51,9 +51,22 @@ export interface FrameConfig {
   captionWidth?: number
   /**
    * Frame background image href (data:image URI or http(s) URL). Drawn over
-   * backgroundColor, covering the whole frame, clipped to the border radius.
+   * backgroundColor, covering the frame inside its border, clipped to the
+   * border radius.
    */
   backgroundImage?: string
+  /**
+   * Width / height of the background image. With it the image is placed to
+   * cover the frame explicitly; without it (0) that is left to the renderer,
+   * which Chromium and WebKit only get right for raster images, not SVG ones.
+   */
+  backgroundImageAspectRatio?: number
+  /**
+   * Space between the QR and the caption in px, same units as padding. Absent
+   * = the preview's gap (16). Like padding it doesn't grow with `size`: set it
+   * when a larger QR should stand further from its caption.
+   */
+  gap?: number
 }
 
 export interface QRCodeConfig {

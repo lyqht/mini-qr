@@ -163,4 +163,100 @@ describe('rasterizeSvg', () => {
     expect(blob.type).toBe('image/png')
     expect(blob.size).toBeGreaterThan(0)
   })
+
+  describe('frame caption', () => {
+    async function pixelsOf(blob: Blob) {
+      const bitmap = await createImageBitmap(blob)
+      const canvas = document.createElement('canvas')
+      canvas.width = bitmap.width
+      canvas.height = bitmap.height
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(bitmap, 0, 0)
+      return ctx.getImageData(0, 0, canvas.width, canvas.height)
+    }
+    type Pixels = Awaited<ReturnType<typeof pixelsOf>>
+    const darkPixels = (image: Pixels, x0: number, y0: number, x1: number, y1: number) => {
+      let count = 0
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) if (image.data[(y * image.width + x) * 4] < 128) count++
+      }
+      return count
+    }
+    // The way frame.ts writes its caption, class included.
+    const CAPTION = 'class="qr-frame-caption" text-anchor="middle"'
+    const FONT = 'font-family="&quot;Arial&quot;, sans-serif" fill="#000000"'
+    const captioned = (lines: string, attrs = `${CAPTION} ${FONT}`) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" width="100" height="50">` +
+      `<rect x="0" y="0" width="100" height="50" fill="#ffffff"/>` +
+      `<text x="50" y="20" font-size="16" ${attrs}>${lines}</text></svg>`
+
+    it('draws the caption lines where the SVG puts them, scaled to the output', async () => {
+      const blob = await rasterizeSvg({
+        svgString: captioned('<tspan x="50" y="20">HHHH</tspan><tspan x="50" y="40">HHHH</tspan>'),
+        width: 200,
+        height: 100,
+        mimeType: 'image/png'
+      })
+      const image = await pixelsOf(blob)
+      // Baselines at y = 20 and 40 in the SVG, so 40 and 80 here: ink sits just
+      // above each of them, around the horizontal centre, and nowhere else.
+      expect(darkPixels(image, 60, 16, 140, 40)).toBeGreaterThan(100)
+      expect(darkPixels(image, 60, 56, 140, 80)).toBeGreaterThan(100)
+      expect(darkPixels(image, 0, 0, 200, 12)).toBe(0)
+      expect(darkPixels(image, 0, 44, 200, 54)).toBe(0)
+      expect(darkPixels(image, 0, 0, 30, 100)).toBe(0)
+    })
+
+    it('unescapes the caption text', async () => {
+      const plain = await rasterizeSvg({
+        svgString: captioned('<tspan x="50" y="20">&amp;</tspan>'),
+        width: 200,
+        height: 100,
+        mimeType: 'image/png'
+      })
+      // "&amp;" is one glyph wide, not five.
+      const image = await pixelsOf(plain)
+      expect(darkPixels(image, 80, 0, 120, 100)).toBeGreaterThan(20)
+      expect(darkPixels(image, 0, 0, 70, 100)).toBe(0)
+    })
+
+    it('leaves text that is not marked as the frame caption in the SVG', async () => {
+      // Centred text in lines placed by dy, as another SVG might have it. Taken
+      // for the caption, both lines would be drawn at x = 0, y = 0.
+      const blob = await rasterizeSvg({
+        svgString: captioned(
+          '<tspan x="50" dy="0">HHHH</tspan><tspan x="50" dy="20">HHHH</tspan>',
+          `text-anchor="middle" ${FONT}`
+        ),
+        width: 200,
+        height: 100,
+        mimeType: 'image/png'
+      })
+      // Drawn by the SVG itself: on the baselines at y = 20 and 40 (40 and 80
+      // here), around the horizontal centre.
+      const image = await pixelsOf(blob)
+      expect(darkPixels(image, 60, 16, 140, 40)).toBeGreaterThan(100)
+      expect(darkPixels(image, 60, 56, 140, 80)).toBeGreaterThan(100)
+      expect(darkPixels(image, 0, 0, 50, 100)).toBe(0)
+      expect(darkPixels(image, 0, 0, 200, 12)).toBe(0)
+    })
+
+    it('draws a caption with an empty font-family or fill in the defaults', async () => {
+      const blob = await rasterizeSvg({
+        svgString: captioned(
+          '<tspan x="50" y="20">HHHH</tspan>',
+          `${CAPTION} font-family="" fill=""`
+        ),
+        width: 200,
+        height: 100,
+        mimeType: 'image/png'
+      })
+      // Black, and at its own size: 16px (32 here) makes "HHHH" some 90 wide.
+      // At a canvas's default 10px it would stay within 30 of the centre.
+      const image = await pixelsOf(blob)
+      expect(darkPixels(image, 60, 16, 140, 40)).toBeGreaterThan(100)
+      expect(darkPixels(image, 58, 0, 68, 100)).toBeGreaterThan(0)
+      expect(darkPixels(image, 132, 0, 142, 100)).toBeGreaterThan(0)
+    })
+  })
 })

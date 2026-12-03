@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { PREVIEW_FRAME_FONT_SIZE, PREVIEW_QR_SIZE as PREVIEW_QRCODE_DIM_UNIT } from '@/lib/qr-code'
+import {
+  PREVIEW_FRAME_FONT_FAMILY,
+  PREVIEW_FRAME_FONT_SIZE,
+  PREVIEW_FRAME_GAP,
+  PREVIEW_FRAME_LINE_HEIGHT,
+  PREVIEW_QR_SIZE as PREVIEW_QRCODE_DIM_UNIT
+} from '@/lib/qr-code'
 
 interface FrameStyle {
   textColor?: string
@@ -41,8 +47,9 @@ withDefaults(defineProps<Props>(), {
     ]"
     :style="{
       backgroundColor: frameStyle.backgroundColor,
+      // Quoted, so a URL with parentheses in it still parses.
       backgroundImage: frameStyle.backgroundImage
-        ? `url(${frameStyle.backgroundImage})`
+        ? `url(${JSON.stringify(frameStyle.backgroundImage)})`
         : undefined,
       backgroundSize: 'cover',
       backgroundPosition: 'center',
@@ -51,7 +58,7 @@ withDefaults(defineProps<Props>(), {
       borderRadius: frameStyle.borderRadius,
       padding: frameStyle.padding,
       borderStyle: frameStyle.borderColor ? 'solid' : 'none',
-      gap: '1rem',
+      gap: `${PREVIEW_FRAME_GAP}px`,
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center'
@@ -61,8 +68,9 @@ withDefaults(defineProps<Props>(), {
     <p
       :style="{
         color: frameStyle.textColor,
-        fontFamily: frameStyle.fontFamily || undefined,
+        fontFamily: frameStyle.fontFamily || PREVIEW_FRAME_FONT_FAMILY,
         fontSize: frameStyle.fontSize || `${PREVIEW_FRAME_FONT_SIZE}px`,
+        lineHeight: PREVIEW_FRAME_LINE_HEIGHT,
         margin: 0,
         textAlign: 'center',
         [textPosition === 'left' || textPosition === 'right' ? 'width' : 'maxWidth']:

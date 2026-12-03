@@ -43,6 +43,11 @@ export const Bottom: Story = { args: { config: make('bottom') } }
 export const Left: Story = { args: { config: make('left', 'Scan\nme') } }
 export const Right: Story = { args: { config: make('right', 'Scan\nme') } }
 
+/** `gap` sets the space between the QR and the caption (16 when left out). */
+export const WideGap: Story = {
+  args: { config: { ...make('bottom'), frame: { ...make('bottom').frame!, gap: 40 } } }
+}
+
 /* ---------- Frame background image ---------- */
 
 // Inline data URI so stories render offline and deterministically — same

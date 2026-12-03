@@ -6,7 +6,13 @@ export { resolveEffectiveErrorCorrectionLevel } from './render/image'
 export { rasterizeSvg } from './render/canvas'
 export { fromLegacyOptions } from './legacy-adapter'
 export { buildSvgExportString } from './svg-export'
-export { PREVIEW_QR_SIZE, PREVIEW_FRAME_FONT_SIZE } from './preview'
+export {
+  PREVIEW_QR_SIZE,
+  PREVIEW_FRAME_FONT_FAMILY,
+  PREVIEW_FRAME_FONT_SIZE,
+  PREVIEW_FRAME_GAP,
+  PREVIEW_FRAME_LINE_HEIGHT
+} from './preview'
 export { qrMatrixToText } from './ascii-export'
 export type { SvgExportInput, LegacyFrameInput, LegacyFrameStyle } from './svg-export'
 export type { AsciiFormat, AsciiExportOptions } from './ascii-export'
