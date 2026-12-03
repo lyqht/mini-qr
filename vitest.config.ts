@@ -13,6 +13,7 @@ const BROWSER_TESTS = [
   'src/utils/useQRCodeStorage.test.ts',
   'src/utils/css.test.ts',
   'src/utils/framePresets.test.ts',
+  'src/utils/logoShape.test.ts',
   'src/utils/qrCodePresets.test.ts',
   'src/utils/download.test.ts',
   'src/utils/convertToImage.test.ts',

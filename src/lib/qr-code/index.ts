@@ -4,7 +4,7 @@ export { renderFramed } from './frame'
 export { buildMatrix, measureQRCapacity, MAX_DATA_BYTES } from './matrix'
 export { resolveEffectiveErrorCorrectionLevel } from './render/image'
 export { rasterizeSvg } from './render/canvas'
-export { fromLegacyOptions } from './legacy-adapter'
+export { fixIconifyUrl, fromLegacyOptions } from './legacy-adapter'
 export { buildSvgExportString } from './svg-export'
 export {
   PREVIEW_QR_SIZE,

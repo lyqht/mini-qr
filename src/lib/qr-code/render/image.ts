@@ -102,16 +102,111 @@ export function computeImagePlacement(input: PlacementInput): ImagePlacement {
   const maxR = Math.ceil(centreModule + halfHeight)
   const minC = Math.floor(centreModule - halfWidth)
   const maxC = Math.ceil(centreModule + halfWidth)
+  const placement = { x, y, size: imageSizeInPx, width, height, margin: marginPx }
+  const inBox = (r: number, c: number) => r >= minR && r <= maxR && c >= minC && c <= maxC
+  if (hideBackground !== 'shape' || !image.mask?.length) return { ...placement, hidesCell: inBox }
+
+  // 'shape' hides only box modules, so it never hides a module the plain box
+  // would keep and stays inside the same scannability budget. The mask is laid
+  // over the logo exactly where svg.ts draws it: the box inset by the margin,
+  // then fitted to the image's aspect ratio (preserveAspectRatio "meet"). As the
+  // margin shrinks the logo, it keeps the dots that same distance away from its
+  // shape.
+  const marginDots = marginPx / moduleSize
+  const fit = Math.min((widthDots - 2 * marginDots) / aspectRatio, heightDots - 2 * marginDots)
+  if (!(fit > 0)) return { ...placement, hidesCell: inBox }
+  const logo = {
+    x: (count - fit * aspectRatio) / 2,
+    y: (count - fit) / 2,
+    width: fit * aspectRatio,
+    height: fit
+  }
+  const rows = maxR - minR + 1
+  const cols = maxC - minC + 1
+  const reached = new Uint8Array(rows * cols)
+  for (let r = minR; r <= maxR; r++) {
+    for (let c = minC; c <= maxC; c++) {
+      if (maskReaches(image.mask, logo, r, c, marginDots)) {
+        reached[(r - minR) * cols + (c - minC)] = 1
+      }
+    }
+  }
+  const kept = keepConnected(reached, rows, cols)
   return {
-    x,
-    y,
-    size: imageSizeInPx,
-    width,
-    height,
-    margin: marginPx,
-    hidesCell: (r: number, c: number) => r >= minR && r <= maxR && c >= minC && c <= maxC
+    ...placement,
+    hidesCell: (r: number, c: number) => inBox(r, c) && !kept[(r - minR) * cols + (c - minC)]
   }
 }
+
+/**
+ * Which modules of a `rows` × `cols` box keep their dots: those the logo
+ * doesn't reach that connect to the edge of the box, and through it to the
+ * rest of the code, without crossing a reached one. That keeps the dots in the
+ * logo's open holes (inside a 'U') and clears its closed ones (inside an 'O'),
+ * which would otherwise leave islands of dots in the logo. Only modules that
+ * share an edge connect, so a diagonal line of reached modules is a closed wall.
+ * Both arrays are row-major, 1 = yes.
+ */
+function keepConnected(reached: Uint8Array, rows: number, cols: number): Uint8Array {
+  const kept = new Uint8Array(rows * cols)
+  const pending: number[] = []
+  const keep = (i: number) => {
+    if (reached[i] || kept[i]) return
+    kept[i] = 1
+    pending.push(i)
+  }
+  for (let r = 0; r < rows; r++) {
+    keep(r * cols)
+    keep(r * cols + cols - 1)
+  }
+  for (let c = 0; c < cols; c++) {
+    keep(c)
+    keep((rows - 1) * cols + c)
+  }
+  for (let i = pending.pop(); i !== undefined; i = pending.pop()) {
+    const c = i % cols
+    if (i >= cols) keep(i - cols)
+    if (i < (rows - 1) * cols) keep(i + cols)
+    if (c > 0) keep(i - 1)
+    if (c < cols - 1) keep(i + 1)
+  }
+  return kept
+}
+
+/**
+ * True when an opaque mask pixel overlaps the module at row `r`, column `c`, or
+ * comes closer to it than `margin` (in modules).
+ */
+function maskReaches(
+  mask: string[],
+  logo: { x: number; y: number; width: number; height: number },
+  r: number,
+  c: number,
+  margin: number
+): boolean {
+  // Size of a mask pixel in modules.
+  const pw = logo.width / mask[0].length
+  const ph = logo.height / mask.length
+  // Only the pixels within `margin` of the module on both axes can qualify.
+  const y0 = Math.max(0, Math.floor((r - margin - logo.y) / ph))
+  const y1 = Math.min(mask.length, Math.ceil((r + 1 + margin - logo.y) / ph))
+  const x0 = Math.max(0, Math.floor((c - margin - logo.x) / pw))
+  const x1 = Math.ceil((c + 1 + margin - logo.x) / pw)
+  for (let y = y0; y < y1; y++) {
+    for (let x = mask[y].indexOf('1', x0); x !== -1 && x < x1; x = mask[y].indexOf('1', x + 1)) {
+      // Gap between the pixel and the module on each axis; negative = overlap.
+      const dx = Math.max(logo.x + x * pw - (c + 1), c - (logo.x + (x + 1) * pw))
+      const dy = Math.max(logo.y + y * ph - (r + 1), r - (logo.y + (y + 1) * ph))
+      if (dx < -OVERLAP_EPSILON && dy < -OVERLAP_EPSILON) return true
+      if (Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) < margin) return true
+    }
+  }
+  return false
+}
+
+// Pixels and modules that merely share an edge must not count as overlapping
+// because of floating-point noise.
+const OVERLAP_EPSILON = 1e-9
 
 function normalizeAspectRatio(ratio: number | undefined): number {
   return ratio !== undefined && Number.isFinite(ratio) && ratio > 0 ? ratio : 1
