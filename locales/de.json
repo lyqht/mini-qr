@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "QR-Code oder Barcode scannen",
   "Search this barcode online": "Diesen Barcode online suchen",
   "Upload QR Code or Barcode Image": "QR-Code oder Barcode-Bild hochladen",
-  "my": "Burmese"
+  "my": "Burmese",
+  "About \"Conform to shape\"": "Über „An Form anpassen“",
+  "Clear a rectangle": "Ein Rechteck löschen",
+  "Conform to shape": "Sich der Form anpassen",
+  "Logo display": "Logo-Anzeige",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Funktioniert am besten mit einem Logo mit transparentem Hintergrund (PNG oder SVG). Bei Bildern ohne transparenten Hintergrund werden weiße Bereiche als transparent behandelt.",
+  "Can't read this image's shape.": "Die Form dieses Bildes kann nicht erkannt werden.",
+  "Can't read this image's shape. Try uploading it.": "Die Form dieses Bildes kann nicht erkannt werden. Versuchen Sie, es hochzuladen.",
+  "No transparency — treating white as transparent": "Keine Transparenz – Weiß wird als transparent behandelt"
 }

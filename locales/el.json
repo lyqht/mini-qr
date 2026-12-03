@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "Σαρώστε έναν κωδικό QR ή έναν γραμμωτό κώδικα",
   "Search this barcode online": "Αναζήτηση αυτού του γραμμικού κώδικα στο διαδίκτυο",
   "Upload QR Code or Barcode Image": "Ανεβάστε εικόνα QR κώδικα ή γραμμικού κώδικα",
-  "my": "Βιρμανικά"
+  "my": "Βιρμανικά",
+  "About \"Conform to shape\"": "Σχετικά με τη λειτουργία «Προσαρμογή στο σχήμα»",
+  "Clear a rectangle": "Εκκαθάριση ορθογωνίου",
+  "Conform to shape": "Προσαρμογή στο σχήμα",
+  "Logo display": "Εμφάνιση λογότυπου",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Λειτουργεί καλύτερα με λογότυπα που έχουν διαφανές φόντο (PNG ή SVG). Για εικόνες που δεν έχουν διαφανές φόντο, οι λευκές περιοχές θεωρούνται διαφανείς.",
+  "Can't read this image's shape.": "Δεν είναι δυνατή η αναγνώριση του σχήματος αυτής της εικόνας.",
+  "Can't read this image's shape. Try uploading it.": "Δεν είναι δυνατή η αναγνώριση του σχήματος αυτής της εικόνας. Δοκιμάστε να την ανεβάσετε.",
+  "No transparency — treating white as transparent": "Καμία διαφάνεια — το λευκό αντιμετωπίζεται ως διαφανές"
 }

@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "QR 코드 또는 바코드를 스캔하세요",
   "Search this barcode online": "이 바코드를 온라인에서 검색하세요",
   "Upload QR Code or Barcode Image": "QR 코드 또는 바코드 이미지 업로드",
-  "my": "버마어"
+  "my": "버마어",
+  "About \"Conform to shape\"": "\"모양에 맞추기\"에 대하여",
+  "Clear a rectangle": "직사각형 지우기",
+  "Conform to shape": "모양에 맞추기",
+  "Logo display": "로고 표시",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "배경이 투명한 로고(PNG 또는 SVG)에서 가장 잘 작동합니다. 배경이 투명한 로고가 아닌 이미지의 경우, 흰색 영역은 투명한 것으로 간주됩니다.",
+  "Can't read this image's shape.": "이 이미지의 모양을 인식할 수 없습니다.",
+  "Can't read this image's shape. Try uploading it.": "이 이미지의 모양을 인식할 수 없습니다. 이미지를 다시 업로드해 보세요.",
+  "No transparency — treating white as transparent": "투명도 없음 — 흰색을 투명하게 처리"
 }

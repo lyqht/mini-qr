@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "Scan een QR-code of streepjescode",
   "Search this barcode online": "Zoek deze barcode online op",
   "Upload QR Code or Barcode Image": "QR-code of afbeelding van een streepjescode uploaden",
-  "my": "Birmaans"
+  "my": "Birmaans",
+  "About \"Conform to shape\"": "Over \"Aanpassen aan vorm\"",
+  "Clear a rectangle": "Een rechthoek wissen",
+  "Conform to shape": "Aanpassen aan de vorm",
+  "Logo display": "Weergave van het logo",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Dit werkt het beste met een logo met een transparante achtergrond (PNG of SVG). Bij afbeeldingen zonder transparante achtergrond worden witte gebieden als transparant beschouwd.",
+  "Can't read this image's shape.": "De vorm van deze afbeelding kan niet worden herkend.",
+  "Can't read this image's shape. Try uploading it.": "De vorm van deze afbeelding kan niet worden herkend. Probeer de afbeelding opnieuw te uploaden.",
+  "No transparency — treating white as transparent": "Geen transparantie — wit als transparant behandelen"
 }

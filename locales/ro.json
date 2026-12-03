@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "Scanează un cod QR sau un cod de bare",
   "Search this barcode online": "Caută acest cod de bare online",
   "Upload QR Code or Barcode Image": "Încărcați o imagine cu un cod QR sau un cod de bare",
-  "my": "birmaneză"
+  "my": "birmaneză",
+  "About \"Conform to shape\"": "Despre „Conformare la formă”",
+  "Clear a rectangle": "Șterge un dreptunghi",
+  "Conform to shape": "Conform formei",
+  "Logo display": "Afișarea logo-ului",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Funcționează cel mai bine cu un logo care are fundal transparent (PNG sau SVG). În cazul imaginilor care nu au fundal transparent, zonele albe sunt considerate transparente.",
+  "Can't read this image's shape.": "Nu se poate recunoaște forma acestei imagini.",
+  "Can't read this image's shape. Try uploading it.": "Nu se poate recunoaște forma acestei imagini. Încearcă să o încarci.",
+  "No transparency — treating white as transparent": "Lipsa transparenței — tratarea culorii albe ca fiind transparentă"
 }

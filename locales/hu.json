@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "Olvassa be a QR-kódot vagy a vonalkódot",
   "Search this barcode online": "Keresse meg ezt a vonalkódot az interneten",
   "Upload QR Code or Barcode Image": "QR-kód vagy vonalkód képének feltöltése",
-  "my": "burmai"
+  "my": "burmai",
+  "About \"Conform to shape\"": "A „Conform to shape” funkcióról",
+  "Clear a rectangle": "Téglalap kitisztítása",
+  "Conform to shape": "Az alakhoz igazodik",
+  "Logo display": "Logó megjelenítése",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "A legjobban olyan logóval működik, amelynek átlátszó a háttér (PNG vagy SVG). Ha a képnek nincs átlátszó háttér, akkor a fehér területeket átlátszónak tekinti a rendszer.",
+  "Can't read this image's shape.": "Nem tudom felismerni a kép alakját.",
+  "Can't read this image's shape. Try uploading it.": "Nem sikerült felismerni a kép alakját. Próbáld meg feltölteni!",
+  "No transparency — treating white as transparent": "Nincs átlátszóság — a fehér szín átlátszónak tekintése"
 }

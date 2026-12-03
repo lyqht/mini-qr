@@ -390,5 +390,13 @@
   "Scan a QR Code or Barcode": "Noskenējiet QR kodu vai svītru kodu",
   "Search this barcode online": "Meklēt šo svītru kodu internetā",
   "Upload QR Code or Barcode Image": "Augšupielādējiet QR kodu vai svītru kodu attēlu",
-  "my": "birmiešu"
+  "my": "birmiešu",
+  "About \"Conform to shape\"": "Par funkciju „Pielāgot pēc formas”",
+  "Clear a rectangle": "Iztīrīt taisnstūri",
+  "Conform to shape": "Pielāgoties formai",
+  "Logo display": "Logotipa attēlošana",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Vislabāk darbojas ar logotipu, kam ir caurspīdīgs fons (PNG vai SVG). Attēlos, kuriem tāda nav, baltās zonas tiek uzskatītas par caurspīdīgām.",
+  "Can't read this image's shape.": "Nevar nolasīt šī attēla formu.",
+  "Can't read this image's shape. Try uploading it.": "Nevar atpazīt šī attēla formu. Mēģiniet to augšupielādēt.",
+  "No transparency — treating white as transparent": "Nav caurspīdīguma — balto krāsu uzskata par caurspīdīgu"
 }

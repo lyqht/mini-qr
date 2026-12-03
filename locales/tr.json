@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "Bir QR kodunu veya barkodu tarayın",
   "Search this barcode online": "Bu barkodu çevrimiçi olarak ara",
   "Upload QR Code or Barcode Image": "QR Kodu veya Barkod Görüntüsünü Yükle",
-  "my": "Birmanya"
+  "my": "Birmanya",
+  "About \"Conform to shape\"": "\"Şekle uydur\" hakkında",
+  "Clear a rectangle": "Bir dikdörtgeni temizle",
+  "Conform to shape": "Şekle uymak",
+  "Logo display": "Logo gösterimi",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Arka planı şeffaf olan bir logo ile en iyi sonucu verir (PNG veya SVG). Arka planı şeffaf olmayan resimlerde ise beyaz alanlar şeffaf olarak kabul edilir.",
+  "Can't read this image's shape.": "Bu görüntünün şeklini okuyamıyorum.",
+  "Can't read this image's shape. Try uploading it.": "Bu görüntünün şekli okunamıyor. Görüntüyü yüklemeyi deneyin.",
+  "No transparency — treating white as transparent": "Şeffaflık yok — beyazın şeffaf olarak kabul edilmesi"
 }

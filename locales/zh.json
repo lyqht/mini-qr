@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "扫描二维码或条形码",
   "Search this barcode online": "在线搜索此条形码",
   "Upload QR Code or Barcode Image": "上传二维码或条形码图片",
-  "my": "缅甸语"
+  "my": "缅甸语",
+  "About \"Conform to shape\"": "关于“适应形状”",
+  "Clear a rectangle": "清除一个矩形",
+  "Conform to shape": "贴合形状",
+  "Logo display": "徽标显示",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "此功能最适合用于背景为透明的徽标（PNG 或 SVG 格式）。对于没有透明背景的图片，白色区域将被视为透明。",
+  "Can't read this image's shape.": "无法识别此图片的形状。",
+  "Can't read this image's shape. Try uploading it.": "无法识别此图片的形状。请尝试上传该图片。",
+  "No transparency — treating white as transparent": "无透明度——将白色视为透明"
 }

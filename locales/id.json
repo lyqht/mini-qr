@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "Pindai Kode QR atau Kode Batang",
   "Search this barcode online": "Cari kode batang ini secara daring",
   "Upload QR Code or Barcode Image": "Unggah Gambar Kode QR atau Kode Batang",
-  "my": "Burmese"
+  "my": "Burmese",
+  "About \"Conform to shape\"": "Tentang \"Sesuaikan dengan bentuk\"",
+  "Clear a rectangle": "Hapus persegi panjang",
+  "Conform to shape": "Menyesuaikan dengan bentuk",
+  "Logo display": "Tampilan logo",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Hasil terbaik diperoleh dengan logo yang memiliki latar belakang transparan (PNG atau SVG). Untuk gambar yang tidak memiliki latar belakang transparan, area berwarna putih akan dianggap transparan.",
+  "Can't read this image's shape.": "Tidak bisa mengenali bentuk gambar ini.",
+  "Can't read this image's shape. Try uploading it.": "Bentuk gambar ini tidak dapat dikenali. Silakan unggah kembali.",
+  "No transparency — treating white as transparent": "Tidak ada transparansi — menganggap warna putih sebagai transparan"
 }
