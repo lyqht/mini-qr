@@ -33,6 +33,17 @@ describe('rasterizeSvg', () => {
     expect(blob.size).toBeGreaterThan(0)
   })
 
+  it('rounds a fractional size to whole pixels rather than dropping the fraction', async () => {
+    const blob = await rasterizeSvg({
+      svgString: SIMPLE_SVG,
+      width: 230.6,
+      height: 115.4,
+      mimeType: 'image/png'
+    })
+    const bitmap = await createImageBitmap(blob)
+    expect([bitmap.width, bitmap.height]).toEqual([231, 115])
+  })
+
   it('returns a JPEG blob with image/jpeg mime and white background applied', async () => {
     const blob = await rasterizeSvg({
       svgString: SIMPLE_SVG,

@@ -226,6 +226,34 @@ describe('caption wrapping', () => {
     const { svg } = framed('bottom', 'one\n\ntwo')
     expect(tspanCount(svg)).toBe(3)
   })
+
+  function lines(svg: string): string[] {
+    return [...svg.matchAll(/<tspan[^>]*>(.*?)<\/tspan>/g)].map((m) => m[1])
+  }
+
+  it('treats \\r\\n and \\r as line breaks, like \\n', () => {
+    expect(lines(framed('bottom', 'one\r\ntwo\rthree').svg)).toEqual(['one', 'two', 'three'])
+  })
+
+  it('collapses runs of spaces and tabs into one space, like the preview', () => {
+    expect(lines(framed('bottom', '  Scan\t\tthis   code  ').svg)).toEqual(['Scan this code'])
+  })
+
+  it('wraps Chinese, Japanese and Korean text, which has no spaces', () => {
+    const chinese = '扫描此二维码打开项目页面了解更多关于这个应用的信息和功能'
+    const wrapped = lines(framed('bottom', chinese).svg)
+    expect(wrapped.length).toBeGreaterThan(1)
+    expect(wrapped.join('')).toBe(chinese)
+  })
+
+  it('keeps closing punctuation off the start of a line', () => {
+    const text = '扫描此二维码打开项目页面了解更多。关于这个应用的信息和功能。'
+    for (const width of [100, 120, 150, 180, 200]) {
+      for (const line of lines(framed('right', text, width).svg)) {
+        expect(line, `at ${width}px`).not.toMatch(/^[。、]/)
+      }
+    }
+  })
 })
 
 describe('laying the frame out like the preview', () => {

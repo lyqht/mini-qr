@@ -225,27 +225,29 @@ function liftImage(fragment: string, dx: number, dy: number): { fragment: string
 }
 
 /**
- * Greedy word-wrap. Explicit newlines are preserved (including blank lines);
- * a single word wider than the column gets its own line rather than being
- * broken mid-word — matching how the preview's CSS column treats unbreakable
- * words. A caption without any text has no lines at all, like an empty
- * paragraph in the preview.
+ * Greedy word-wrap, following the preview's CSS (`white-space: pre-line`):
+ * line breaks (\n, \r\n or \r) are kept, including blank lines, and runs of
+ * spaces and tabs become one space. A line can break at a space, and between
+ * the characters of Chinese, Japanese and Korean text, which has no spaces. A
+ * single word wider than the column gets its own line rather than being broken
+ * mid-word, as the preview's CSS column does. A caption without any text has no
+ * lines at all, like an empty paragraph in the preview.
  */
 function wrapLines(text: string, maxWidth: number, widthOf: (text: string) => number): string[] {
   if (text.trim() === '') return []
   const out: string[] = []
-  for (const paragraph of text.split('\n')) {
-    const words = paragraph.split(' ').filter((w) => w.length > 0)
-    if (words.length === 0) {
+  for (const paragraph of text.split(/\r\n?|\n/)) {
+    const pieces = breakablePieces(paragraph)
+    if (pieces.length === 0) {
       out.push('')
       continue
     }
     let line = ''
-    for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word
+    for (const { text: piece, spaceBefore } of pieces) {
+      const candidate = line ? `${line}${spaceBefore ? ' ' : ''}${piece}` : piece
       if (line && widthOf(candidate) > maxWidth) {
         out.push(line)
-        line = word
+        line = piece
       } else {
         line = candidate
       }
@@ -253,6 +255,53 @@ function wrapLines(text: string, maxWidth: number, widthOf: (text: string) => nu
     out.push(line)
   }
   return out
+}
+
+// Characters a line can break before or after without a space: Chinese,
+// Japanese and Korean text, and their punctuation.
+const CJK =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/u
+// CJK punctuation a line mustn't start with, or end with.
+const NO_LINE_START =
+  /^[、。，．：；！？）」』】〕〉》〙〗〟’”ー々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ]$/u
+const NO_LINE_END = /^[（「『【〔〈《〘〖〝‘“]$/u
+
+/**
+ * The pieces of a paragraph a line can break between, in order. `spaceBefore`
+ * is whether a space separates a piece from the one before it.
+ */
+function breakablePieces(paragraph: string): { text: string; spaceBefore: boolean }[] {
+  const pieces: { text: string; spaceBefore: boolean }[] = []
+  for (const word of paragraph.split(/[ \t]+/)) {
+    if (word === '') continue
+    let spaceBefore = pieces.length > 0
+    let run = ''
+    const flush = () => {
+      if (!run) return
+      pieces.push({ text: run, spaceBefore })
+      run = ''
+      spaceBefore = false
+    }
+    for (const char of word) {
+      if (!CJK.test(char)) {
+        run += char
+        continue
+      }
+      const previous = run ? run.at(-1)! : pieces.at(-1)?.text.at(-1)
+      if (NO_LINE_START.test(char) || (previous !== undefined && NO_LINE_END.test(previous))) {
+        // Keep it on the same line as what comes before it.
+        if (run) run += char
+        else if (pieces.length > 0 && !spaceBefore) pieces[pieces.length - 1].text += char
+        else run = char
+        continue
+      }
+      flush()
+      run = char
+      flush()
+    }
+    flush()
+  }
+  return pieces
 }
 
 let measuringContext: CanvasRenderingContext2D | null | undefined

@@ -44,7 +44,11 @@ interface CaptionOverlay {
  * font loaded from Google Fonts would otherwise fall back to a system font.
  */
 export async function rasterizeSvg(params: RasterParams): Promise<Blob> {
-  const { svgString, width, height, mimeType, quality, background, fontFamily } = params
+  const { svgString, mimeType, quality, background, fontFamily } = params
+  // A canvas has whole pixels and drops the fraction of a size it's given, so
+  // round here: everything below draws to the size the canvas really has.
+  const width = Math.max(1, Math.round(params.width))
+  const height = Math.max(1, Math.round(params.height))
 
   if (typeof document === 'undefined') {
     throw new Error('rasterizeSvg requires a browser environment')
