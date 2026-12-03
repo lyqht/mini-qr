@@ -1,9 +1,7 @@
 import { test as base, expect, type Page } from '@playwright/test'
 import { Buffer } from 'buffer'
 import fs from 'fs'
-import path from 'path'
 import sharp from 'sharp'
-import { fileURLToPath } from 'url'
 
 /**
  * The preview is HTML/CSS and the export is an SVG drawn by the QR library, so
@@ -31,12 +29,18 @@ const WEB_FONTS: Record<string, string> = {
   "'Lato', sans-serif": 'Lato',
   "'Pacifico', cursive": 'Pacifico'
 }
-// What a test gets in place of any of them (Pacifico's Latin part), so that
-// no test depends on Google Fonts being reachable.
-const WEB_FONT_FILE = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  'fixtures/pacifico-latin.woff2'
-)
+// What a test gets in place of any of them, so that no test depends on Google
+// Fonts being reachable: a monospace font installed on the machine, which
+// looks nothing like the fallback a caption gets when the font is missing.
+const WEB_FONT_SOURCES = [
+  'Liberation Mono',
+  'DejaVu Sans Mono',
+  'Courier New',
+  'CourierNewPSMT',
+  'Menlo-Regular'
+]
+  .map((name) => `local('${name}')`)
+  .join(', ')
 
 const svgLogo = (width: number, height: number) =>
   'data:image/svg+xml,' +
@@ -193,16 +197,15 @@ function toConfig(qr: QrCase, frame?: FrameCase) {
 type Config = ReturnType<typeof toConfig>
 type Rgb = { r: number; g: number; b: number }
 
-/** Answers the app's requests to Google Fonts with the local font. */
+/** Answers the app's requests to Google Fonts with an installed font. */
 async function serveWebFontsLocally(page: Page) {
-  const font = fs.readFileSync(WEB_FONT_FILE).toString('base64')
   await page.route('https://fonts.googleapis.com/**', (route) => {
     // css2?family=Lato:wght@400;600 asks for the family "Lato".
     const family = new URL(route.request().url()).searchParams.get('family')?.split(':')[0]
     return route.fulfill({
       contentType: 'text/css',
       headers: { 'access-control-allow-origin': '*' },
-      body: `@font-face { font-family: '${family}'; src: url(data:font/woff2;base64,${font}) format('woff2'); }`
+      body: `@font-face { font-family: '${family}'; src: ${WEB_FONT_SOURCES}; }`
     })
   })
 }
@@ -510,7 +513,7 @@ test.describe('Export matches the preview', () => {
     { format: 'jpg', backdrop: WHITE }
   )
 
-  // Large enough for the comparison to tell a script font from its fallback.
+  // Large enough for the comparison to tell the font from its fallback.
   parityTest(
     'draws the caption in a web font',
     toConfig(BASE_QR, { ...BASE_FRAME, fontSize: '32px', fontFamily: "'Pacifico', cursive" })
