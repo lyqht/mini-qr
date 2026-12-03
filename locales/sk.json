@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "Naskenujte QR kód alebo čiarový kód",
   "Search this barcode online": "Vyhľadajte tento čiarový kód online",
   "Upload QR Code or Barcode Image": "Nahrať obrázok QR kódu alebo čiarového kódu",
-  "my": "barmský"
+  "my": "barmský",
+  "About \"Conform to shape\"": "O funkcii „Prispôsobiť tvaru“",
+  "Clear a rectangle": "Vymazať obdĺžnik",
+  "Conform to shape": "Prispôsobiť sa tvaru",
+  "Logo display": "Zobrazenie loga",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Najlepšie funguje s logom s priehľadným pozadím (PNG alebo SVG). V prípade obrázkov bez priehľadného pozadia sa biele oblasti považujú za priehľadné.",
+  "Can't read this image's shape.": "Tvar tohto obrázku sa nedá rozpoznať.",
+  "Can't read this image's shape. Try uploading it.": "Tvar tohto obrázku sa nedá rozpoznať. Skúste ho nahrať.",
+  "No transparency — treating white as transparent": "Chýba priehľadnosť — biela farba sa považuje za priehľadnú"
 }

@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "Skaneeri QR-kood või vöötkood",
   "Search this barcode online": "Otsi seda vöötkoodi veebis",
   "Upload QR Code or Barcode Image": "Laadi üles QR-koodi või vöötkoodi pilt",
-  "my": "Birma"
+  "my": "Birma",
+  "About \"Conform to shape\"": "Teave funktsiooni „Kohanda kujuga” kohta",
+  "Clear a rectangle": "Tühjenda ristkülik",
+  "Conform to shape": "Kohandub kujuga",
+  "Logo display": "Logo kuvamine",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Töötab kõige paremini läbipaistva taustaga logoga (PNG või SVG). Kui pildil puudub läbipaistev taust, käsitletakse valgeid alasid läbipaistvatena.",
+  "Can't read this image's shape.": "Selle pildi kuju ei ole võimalik tuvastada.",
+  "Can't read this image's shape. Try uploading it.": "Selle pildi kuju ei ole võimalik tuvastada. Proovi seda üles laadida.",
+  "No transparency — treating white as transparent": "Läbipaistvus puudub — valget käsitletakse läbipaistvana"
 }

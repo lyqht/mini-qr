@@ -390,5 +390,13 @@
   "Scan a QR Code or Barcode": "Digitalize um código QR ou um código de barras",
   "Search this barcode online": "Pesquise este código de barras online",
   "Upload QR Code or Barcode Image": "Carregar imagem de código QR ou código de barras",
-  "my": "birmanês"
+  "my": "birmanês",
+  "About \"Conform to shape\"": "Sobre “Ajustar ao formato”",
+  "Clear a rectangle": "Limpar um retângulo",
+  "Conform to shape": "Ajustar ao formato",
+  "Logo display": "Exibição do logotipo",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Funciona melhor com um logotipo que tenha fundo transparente (PNG ou SVG). No caso de imagens sem fundo transparente, as áreas brancas são consideradas transparentes.",
+  "Can't read this image's shape.": "Não é possível identificar o contorno desta imagem.",
+  "Can't read this image's shape. Try uploading it.": "Não é possível reconhecer o formato desta imagem. Tente enviá-la.",
+  "No transparency — treating white as transparent": "Sem transparência — tratar o branco como transparente"
 }

@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "Відскануйте QR-код або штрих-код",
   "Search this barcode online": "Здійснити пошук за цим штрих-кодом в Інтернеті",
   "Upload QR Code or Barcode Image": "Завантажити зображення QR-коду або штрих-коду",
-  "my": "бірманська"
+  "my": "бірманська",
+  "About \"Conform to shape\"": "Про функцію «Пристосувати до форми»",
+  "Clear a rectangle": "Очистити прямокутник",
+  "Conform to shape": "Пристосуватися до форми",
+  "Logo display": "Відображення логотипу",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Найкраще працює з логотипом із прозорим фоном (у форматі PNG або SVG). У зображеннях без прозорого фону білі ділянки розглядаються як прозорі.",
+  "Can't read this image's shape.": "Не вдається розпізнати форму цього зображення.",
+  "Can't read this image's shape. Try uploading it.": "Не вдається розпізнати форму цього зображення. Спробуйте завантажити його.",
+  "No transparency — treating white as transparent": "Відсутність прозорості — білий колір розглядається як прозорий"
 }

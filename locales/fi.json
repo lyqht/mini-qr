@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "Skannaa QR-koodi tai viivakoodi",
   "Search this barcode online": "Hae tämä viivakoodi verkosta",
   "Upload QR Code or Barcode Image": "Lataa QR-koodin tai viivakoodin kuva",
-  "my": "burmalainen"
+  "my": "burmalainen",
+  "About \"Conform to shape\"": "Tietoja toiminnosta ”Mukauta muotoon”",
+  "Clear a rectangle": "Tyhjennä suorakulmio",
+  "Conform to shape": "Mukautuu muotoon",
+  "Logo display": "Logon näyttö",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Toimii parhaiten logon kanssa, jonka tausta on läpinäkyvä (PNG tai SVG). Jos kuvassa ei ole läpinäkyvää taustaa, valkoiset alueet käsitellään läpinäkyvinä.",
+  "Can't read this image's shape.": "Tämän kuvan muotoa ei voi tunnistaa.",
+  "Can't read this image's shape. Try uploading it.": "Tämän kuvan muotoa ei voida tunnistaa. Yritä ladata se uudelleen.",
+  "No transparency — treating white as transparent": "Ei läpinäkyvyyttä — valkoisen käsittely läpinäkyvänä"
 }

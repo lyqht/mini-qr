@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "Сканирайте QR код или баркод",
   "Search this barcode online": "Потърси този баркод онлайн",
   "Upload QR Code or Barcode Image": "Качи изображение на QR код или баркод",
-  "my": "бирмански"
+  "my": "бирмански",
+  "About \"Conform to shape\"": "За функцията „Приспособяване към формата“",
+  "Clear a rectangle": "Изчисти правоъгълник",
+  "Conform to shape": "Да се приспособи към формата",
+  "Logo display": "Показване на логото",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Работи най-добре с лого с прозрачен фон (PNG или SVG). При изображения без такъв белите области се третират като прозрачни.",
+  "Can't read this image's shape.": "Не мога да разчета формата на тази картинка.",
+  "Can't read this image's shape. Try uploading it.": "Не мога да разпозная формата на тази картинка. Опитайте да я качите.",
+  "No transparency — treating white as transparent": "Липса на прозрачност — бялото се третира като прозрачно"
 }

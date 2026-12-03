@@ -390,5 +390,13 @@
   "Scan a QR Code or Barcode": "Poskenirajte QR-kodo ali črtno kodo",
   "Search this barcode online": "Poišči to črtno kodo na spletu",
   "Upload QR Code or Barcode Image": "Naloži sliko QR-kode ali črtne kode",
-  "my": "burmanski"
+  "my": "burmanski",
+  "About \"Conform to shape\"": "O funkciji »Prilagodi obliki«",
+  "Clear a rectangle": "Izbriši pravokotnik",
+  "Conform to shape": "Prilagodi se obliki",
+  "Logo display": "Prikaz logotipa",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Najbolje deluje z logotipom s prozornim ozadjem (PNG ali SVG). Pri slikah brez prozornega ozadja se bela območja obravnavajo kot prozorna.",
+  "Can't read this image's shape.": "Oblike te slike ni mogoče prepoznati.",
+  "Can't read this image's shape. Try uploading it.": "Oblike te slike ni mogoče prepoznati. Poskusite jo naložiti.",
+  "No transparency — treating white as transparent": "Ni prosojnosti — bela barva se obravnava kot prosojna"
 }

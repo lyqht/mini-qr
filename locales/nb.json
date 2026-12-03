@@ -390,5 +390,13 @@
   "Scan a QR Code or Barcode": "Skann en QR-kode eller strekkode",
   "Search this barcode online": "Søk etter denne strekkoden på nettet",
   "Upload QR Code or Barcode Image": "Last opp et bilde av en QR-kode eller strekkode",
-  "my": "burmesisk"
+  "my": "burmesisk",
+  "About \"Conform to shape\"": "Om «Tilpass til form»",
+  "Clear a rectangle": "Tøm et rektangel",
+  "Conform to shape": "Tilpasse seg formen",
+  "Logo display": "Visning av logo",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Fungerer best med et logo med gjennomsiktig bakgrunn (PNG eller SVG). For bilder uten slik bakgrunn blir hvite områder behandlet som gjennomsiktige.",
+  "Can't read this image's shape.": "Kan ikke gjenkjenne formen på dette bildet.",
+  "Can't read this image's shape. Try uploading it.": "Det går ikke an å gjenkjenne formen på dette bildet. Prøv å laste det opp.",
+  "No transparency — treating white as transparent": "Ingen gjennomsiktighet — hvitt behandles som gjennomsiktig"
 }

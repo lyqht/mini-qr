@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "امسح رمز QR أو الرمز الشريطي ضوئيًّا",
   "Search this barcode online": "ابحث عن هذا الرمز الشريطي عبر الإنترنت",
   "Upload QR Code or Barcode Image": "تحميل صورة رمز الاستجابة السريعة (QR) أو الرمز الشريطي",
-  "my": "البورمية"
+  "my": "البورمية",
+  "About \"Conform to shape\"": "حول ميزة «التكيف مع الشكل»",
+  "Clear a rectangle": "مسح مستطيل",
+  "Conform to shape": "يتناسب مع الشكل",
+  "Logo display": "عرض الشعار",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "يعمل بشكل أفضل مع الشعار الذي يحتوي على خلفية شفافة (PNG أو SVG). أما بالنسبة للصور التي لا تحتوي على خلفية شفافة، فتُعامل المساحات البيضاء على أنها شفافة.",
+  "Can't read this image's shape.": "لا يمكن قراءة شكل هذه الصورة.",
+  "Can't read this image's shape. Try uploading it.": "يتعذر التعرف على شكل هذه الصورة. حاول تحميلها.",
+  "No transparency — treating white as transparent": "عدم الشفافية — اعتبار اللون الأبيض شفافًا"
 }

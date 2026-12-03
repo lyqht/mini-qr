@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "QRコードまたはバーコードをスキャンしてください",
   "Search this barcode online": "このバーコードをオンラインで検索する",
   "Upload QR Code or Barcode Image": "QRコードまたはバーコードの画像をアップロードする",
-  "my": "ビルマ語"
+  "my": "ビルマ語",
+  "About \"Conform to shape\"": "「形状に合わせる」について",
+  "Clear a rectangle": "長方形を消去する",
+  "Conform to shape": "形状に合わせる",
+  "Logo display": "ロゴの表示",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "背景が透明なロゴ（PNGまたはSVG形式）で最も効果的に機能します。背景が透明でない画像の場合、白い部分は透明として扱われます。",
+  "Can't read this image's shape.": "この画像の形状が判別できません。",
+  "Can't read this image's shape. Try uploading it.": "この画像の形状を読み取れません。画像をアップロードしてみてください。",
+  "No transparency — treating white as transparent": "透明性なし — 白を透明として扱う"
 }

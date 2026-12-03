@@ -385,5 +385,13 @@
   "Scan a QR Code or Barcode": "Skanna en QR-kod eller streckkod",
   "Search this barcode online": "Sök efter denna streckkod online",
   "Upload QR Code or Barcode Image": "Ladda upp en bild av en QR-kod eller streckkod",
-  "my": "burmesiska"
+  "my": "burmesiska",
+  "About \"Conform to shape\"": "Om ”Anpassa efter form”",
+  "Clear a rectangle": "Rensa en rektangel",
+  "Conform to shape": "Anpassa efter formen",
+  "Logo display": "Visning av logotyp",
+  "Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.": "Fungerar bäst med en logotyp som har en genomskinlig bakgrund (PNG eller SVG). För bilder utan sådan bakgrund behandlas vita områden som genomskinliga.",
+  "Can't read this image's shape.": "Det går inte att avläsa bildens form.",
+  "Can't read this image's shape. Try uploading it.": "Det går inte att avläsa bildens form. Försök ladda upp den.",
+  "No transparency — treating white as transparent": "Ingen transparens – vitt betraktas som transparent"
 }
