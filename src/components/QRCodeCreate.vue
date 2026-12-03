@@ -277,6 +277,7 @@ const LOGO_CLEAR_MODES: { value: LogoClearMode; id: string; label: string }[] = 
   { value: 'shape', id: 'shape', label: 'Conform to shape' }
 ]
 const logoClearMode = ref<LogoClearMode>(true)
+const logoShapeInfoLabel = computed(() => t('About "Conform to shape"'))
 
 watch(
   () => props.initialData,
@@ -2745,7 +2746,7 @@ const updateDataFromModal = (newData: string) => {
                           id="logo-shape-info"
                           type="button"
                           class="icon-button ml-1 flex items-center"
-                          :aria-label="t('About Conform to shape')"
+                          :aria-label="logoShapeInfoLabel"
                         >
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
