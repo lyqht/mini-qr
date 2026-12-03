@@ -13,9 +13,8 @@ const { BinaryBitmap, HybridBinarizer, QRCodeReader, RGBLuminanceSource } = zxin
 
 // imageOptions.hideBackgroundDots, as the "Clear logo space" options show it.
 const MODES = [
-  { value: false, label: 'None' },
-  { value: true, label: 'Rectangle' },
-  { value: 'shape', label: 'Shape' }
+  { value: true, id: 'rectangle', label: 'Clear a rectangle' },
+  { value: 'shape', id: 'shape', label: 'Conform to shape' }
 ] as const
 
 // An opaque logo: a blue disc with a white cross, on a white square. With
@@ -80,7 +79,7 @@ async function loadConfigFile(page: Page, options: ConfigOptions) {
   await (await fileChooserPromise).setFiles(file)
 }
 
-const modeRadio = (page: Page, label: string) => page.locator(`#logo-clear-mode-${label}`)
+const modeRadio = (page: Page, id: string) => page.locator(`#logo-clear-mode-${id}`)
 
 async function download(page: Page, button: string): Promise<Buffer> {
   const downloadPromise = page.waitForEvent('download')
@@ -184,31 +183,30 @@ test.describe('Clear logo space', () => {
         page
       }) => {
         // Start from a different mode, so the load has something to change.
-        const other = mode.value === false ? true : false
-        await loadConfigFile(page, { hideBackgroundDots: other })
-        await expect(modeRadio(page, other ? 'Rectangle' : 'None')).toBeChecked()
+        const other = MODES.find((m) => m !== mode)!
+        await loadConfigFile(page, { hideBackgroundDots: other.value })
+        await expect(modeRadio(page, other.id)).toBeChecked()
 
         await loadConfigFile(page, { hideBackgroundDots: mode.value })
-        await expect(modeRadio(page, mode.label)).toBeChecked()
+        await expect(modeRadio(page, mode.id)).toBeChecked()
       })
     }
 
-    test('selects Rectangle for a value it does not offer, or none', async ({ page }) => {
+    test('selects Clear a rectangle for a value it does not offer, or none', async ({ page }) => {
       const cases: [string, ConfigOptions][] = [
+        ['false', { hideBackgroundDots: false }],
         ['"foo"', { hideBackgroundDots: 'foo' }],
         ['1', { hideBackgroundDots: 1 }],
         ['null', { hideBackgroundDots: null }],
         ['no hideBackgroundDots', { omitHideBackgroundDots: true }]
       ]
       for (const [name, options] of cases) {
-        await loadConfigFile(page, { hideBackgroundDots: false })
-        await expect(modeRadio(page, 'None'), `before ${name}`).toBeChecked()
+        await loadConfigFile(page, { hideBackgroundDots: 'shape' })
+        await expect(modeRadio(page, 'shape'), `before ${name}`).toBeChecked()
 
         await loadConfigFile(page, options)
-        await expect(modeRadio(page, 'Rectangle'), name).toBeChecked()
-        for (const label of ['None', 'Shape']) {
-          await expect(modeRadio(page, label), name).not.toBeChecked()
-        }
+        await expect(modeRadio(page, 'rectangle'), name).toBeChecked()
+        await expect(modeRadio(page, 'shape'), name).not.toBeChecked()
       }
     })
 
@@ -220,10 +218,10 @@ test.describe('Clear logo space', () => {
         )
         await page.reload()
       }
+      await restore({ hideBackgroundDots: 'shape' })
+      await expect(modeRadio(page, 'shape')).toBeChecked()
       await restore({ hideBackgroundDots: false })
-      await expect(modeRadio(page, 'None')).toBeChecked()
-      await restore({ hideBackgroundDots: 'foo' })
-      await expect(modeRadio(page, 'Rectangle')).toBeChecked()
+      await expect(modeRadio(page, 'rectangle')).toBeChecked()
     })
   })
 
@@ -238,7 +236,7 @@ test.describe('Clear logo space', () => {
 
     async function loadShape(page: Page) {
       await loadConfigFile(page, { hideBackgroundDots: 'shape', background: TINT })
-      await expect(modeRadio(page, 'Shape')).toBeChecked()
+      await expect(modeRadio(page, 'shape')).toBeChecked()
       // Shape has read the logo and made its copy.
       await expect(page.getByText(NO_TRANSPARENCY_HINT)).toBeVisible()
     }
@@ -276,7 +274,7 @@ test.describe('Clear logo space', () => {
       })
 
       await loadConfigFile(page, { hideBackgroundDots: true, background: TINT })
-      await expect(modeRadio(page, 'Rectangle')).toBeChecked()
+      await expect(modeRadio(page, 'rectangle')).toBeChecked()
       await page.waitForTimeout(800) // Let the preview settle
       const rectangle = await draw()
       await loadShape(page)
@@ -308,9 +306,9 @@ test.describe('Clear logo space', () => {
       await expect.poll(copyWidth).toBe(1000)
 
       // A size chosen while another mode is in use counts too.
-      await modeRadio(page, 'Rectangle').click()
+      await modeRadio(page, 'rectangle').click()
       await page.locator('#width').fill('1200')
-      await modeRadio(page, 'Shape').click()
+      await modeRadio(page, 'shape').click()
       await expect(page.getByText(NO_TRANSPARENCY_HINT)).toBeVisible()
       await expect.poll(copyWidth).toBe(600)
     })
@@ -389,7 +387,7 @@ test.describe('Clear logo space', () => {
       await page.locator('#image-url').pressSequentially(REMOTE_LOGO, { delay: 40 })
 
       await expect(page.getByText(NO_TRANSPARENCY_HINT)).toBeVisible()
-      await expect(modeRadio(page, 'Shape')).toBeChecked()
+      await expect(modeRadio(page, 'shape')).toBeChecked()
       expect(await storedMode(page)).toBe('shape')
     })
 
@@ -401,12 +399,12 @@ test.describe('Clear logo space', () => {
       await loadConfigFile(page, { image: REMOTE_LOGO, hideBackgroundDots: 'shape' })
 
       await expect(page.getByText(UNREADABLE_REMOTE_HINT, { exact: true })).toBeVisible()
-      await expect(modeRadio(page, 'Shape')).toBeChecked()
-      await expect(modeRadio(page, 'Shape')).toBeEnabled()
+      await expect(modeRadio(page, 'shape')).toBeChecked()
+      await expect(modeRadio(page, 'shape')).toBeEnabled()
       expect(await storedMode(page)).toBe('shape')
 
       readable = true
-      await modeRadio(page, 'Shape').click()
+      await modeRadio(page, 'shape').click()
       await expect(page.getByText(NO_TRANSPARENCY_HINT)).toBeVisible()
       await expect(page.getByText(UNREADABLE_HINT)).toBeHidden()
     })
@@ -418,11 +416,11 @@ test.describe('Clear logo space', () => {
       await expect(page.getByText(UNREADABLE_REMOTE_HINT, { exact: true })).toBeVisible()
 
       // The hint is about Shape only.
-      await modeRadio(page, 'None').click()
+      await modeRadio(page, 'rectangle').click()
       await expect(page.getByText(UNREADABLE_HINT)).toBeHidden()
 
       readable = true
-      await modeRadio(page, 'Shape').click()
+      await modeRadio(page, 'shape').click()
       await expect(page.getByText(NO_TRANSPARENCY_HINT)).toBeVisible()
     })
 
@@ -440,13 +438,13 @@ test.describe('Clear logo space', () => {
         })
       })
       await loadConfigFile(page, { image: REMOTE_LOGO, hideBackgroundDots: 'shape' })
-      await expect(modeRadio(page, 'Shape')).toBeChecked()
-      await modeRadio(page, 'None').click()
+      await expect(modeRadio(page, 'shape')).toBeChecked()
+      await modeRadio(page, 'rectangle').click()
 
       answer()
       await page.waitForTimeout(500) // Let the failed read arrive
-      await expect(modeRadio(page, 'None')).toBeChecked()
-      expect(await storedMode(page)).toBe(false)
+      await expect(modeRadio(page, 'rectangle')).toBeChecked()
+      expect(await storedMode(page)).toBe(true)
     })
 
     test('reads an Iconify logo from the address it is drawn from', async ({ page }) => {
@@ -466,7 +464,7 @@ test.describe('Clear logo space', () => {
         hideBackgroundDots: 'shape'
       })
       await expect(page.getByText(UNREADABLE_HINT, { exact: true })).toBeVisible()
-      await expect(modeRadio(page, 'Shape')).toBeChecked()
+      await expect(modeRadio(page, 'shape')).toBeChecked()
     })
   })
 
@@ -492,7 +490,7 @@ test.describe('Clear logo space', () => {
                 hideBackgroundDots: mode.value
               })
               await expect(page.locator('#data')).toHaveValue(data)
-              await expect(modeRadio(page, mode.label)).toBeChecked()
+              await expect(modeRadio(page, mode.id)).toBeChecked()
               if (mode.value === 'shape') {
                 // Shape follows the logo once its pixels are read. The logo is
                 // opaque, so its white is treated as transparent.

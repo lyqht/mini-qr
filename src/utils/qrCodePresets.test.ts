@@ -123,14 +123,14 @@ describe('isValidQRCodeConfig', () => {
 
 describe('readHideBackgroundDots', () => {
   it('keeps each mode the editor offers', () => {
-    expect(readHideBackgroundDots(false)).toBe(false)
     expect(readHideBackgroundDots(true)).toBe(true)
     expect(readHideBackgroundDots('shape')).toBe('shape')
   })
 
   it('reads anything else, or nothing, as the default: clear the bounding box', () => {
     // 'wrap' was a mode in development builds of this option.
-    for (const value of ['foo', 1, 0, null, undefined, '', 'false', 'wrap', {}]) {
+    // false, no clearing, has no option in the editor.
+    for (const value of [false, 'foo', 1, 0, null, undefined, '', 'false', 'wrap', {}]) {
       expect(readHideBackgroundDots(value), JSON.stringify(value)).toBe(true)
     }
   })

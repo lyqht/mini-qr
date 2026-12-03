@@ -13,7 +13,7 @@ import {
   AccordionTrigger
 } from '@/components/ui/accordion'
 import { Combobox } from '@/components/ui/Combobox'
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import QRSimpleFieldsCustomizer from '@/components/QRSimpleFieldsCustomizer.vue'
 import {
   Drawer,
@@ -270,12 +270,11 @@ const showMarginHint = ref(false)
 const imageMargin = ref()
 const imageSize = ref<number | undefined>()
 // How the dots behind the logo are cleared (imageOptions.hideBackgroundDots):
-// not at all, by its bounding box, or by its shape.
-type LogoClearMode = boolean | 'shape'
-const LOGO_CLEAR_MODES: { value: LogoClearMode; label: string }[] = [
-  { value: false, label: 'None' },
-  { value: true, label: 'Rectangle' },
-  { value: 'shape', label: 'Shape' }
+// by its bounding box, or by its shape.
+type LogoClearMode = true | 'shape'
+const LOGO_CLEAR_MODES: { value: LogoClearMode; id: string; label: string }[] = [
+  { value: true, id: 'rectangle', label: 'Clear a rectangle' },
+  { value: 'shape', id: 'shape', label: 'Conform to shape' }
 ]
 const logoClearMode = ref<LogoClearMode>(true)
 
@@ -2723,17 +2722,56 @@ const updateDataFromModal = (newData: string) => {
                 />
               </div>
               <fieldset class="field-reveal" v-show="isFieldVisible('logoImage') && !!image">
-                <legend class="mb-1 block text-sm">{{ t('Clear logo space') }}</legend>
-                <div class="flex flex-row items-center gap-4">
-                  <div class="radio" v-for="mode in LOGO_CLEAR_MODES" :key="mode.label">
-                    <input
-                      :id="'logo-clear-mode-' + mode.label"
-                      type="radio"
-                      :value="mode.value"
-                      v-model="logoClearMode"
-                      @click="retryLogoShape(mode.value)"
-                    />
-                    <label :for="'logo-clear-mode-' + mode.label">{{ t(mode.label) }}</label>
+                <legend class="mb-1 block text-sm">{{ t('Logo display') }}</legend>
+                <div class="flex flex-row flex-wrap items-center gap-4">
+                  <div
+                    class="flex flex-row items-center"
+                    v-for="mode in LOGO_CLEAR_MODES"
+                    :key="mode.id"
+                  >
+                    <div class="radio">
+                      <input
+                        :id="'logo-clear-mode-' + mode.id"
+                        type="radio"
+                        :value="mode.value"
+                        v-model="logoClearMode"
+                        @click="retryLogoShape(mode.value)"
+                      />
+                      <label :for="'logo-clear-mode-' + mode.id">{{ t(mode.label) }}</label>
+                    </div>
+                    <Popover v-if="mode.value === 'shape'">
+                      <PopoverTrigger as-child>
+                        <button
+                          id="logo-shape-info"
+                          type="button"
+                          class="icon-button ml-1 flex items-center"
+                          :aria-label="t('About Conform to shape')"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M12 16v-4M12 8h.01" />
+                          </svg>
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent class="w-64 p-3 text-sm" side="bottom" align="start">
+                        {{
+                          t(
+                            'Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.'
+                          )
+                        }}
+                      </PopoverContent>
+                    </Popover>
                   </div>
                 </div>
                 <p v-if="logoClearHint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
