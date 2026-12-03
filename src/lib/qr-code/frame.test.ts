@@ -240,10 +240,16 @@ describe('caption wrapping', () => {
   })
 
   it('wraps Chinese, Japanese and Korean text, which has no spaces', () => {
-    const chinese = '扫描此二维码打开项目页面了解更多关于这个应用的信息和功能'
-    const wrapped = lines(framed('bottom', chinese).svg)
-    expect(wrapped.length).toBeGreaterThan(1)
-    expect(wrapped.join('')).toBe(chinese)
+    const samples = [
+      '扫描此二维码打开项目页面了解更多关于这个应用的信息和功能',
+      'このQRコードをスキャンしてプロジェクトページを開き詳細を確認してください',
+      '이QR코드를스캔하여프로젝트페이지를열고자세한정보를확인해보세요'
+    ]
+    for (const text of samples) {
+      const wrapped = lines(framed('bottom', text).svg)
+      expect(wrapped.length).toBeGreaterThan(1)
+      expect(wrapped.join('')).toBe(text)
+    }
   })
 
   it('keeps closing punctuation off the start of a line', () => {
@@ -253,6 +259,31 @@ describe('caption wrapping', () => {
         expect(line, `at ${width}px`).not.toMatch(/^[。、]/)
       }
     }
+    // Closing curly quotes stay attached to the preceding CJK character.
+    expect(lines(framed('right', '你好“世界”再见', 60).svg)).toEqual(['你好“世', '界”再见'])
+    expect(lines(framed('right', '你好‘世界’再见', 60).svg)).toEqual(['你好‘世', '界’再见'])
+  })
+
+  it('keeps opening punctuation off the end of a line, including before Latin text', () => {
+    expect(lines(framed('right', '扫描（QR）码', 60).svg)).toEqual(['扫描', '（QR）码'])
+    expect(lines(framed('right', '扫描「2026」年', 50).svg)).toEqual(['扫描', '「2026」', '年'])
+    expect(lines(framed('right', '扫描“QR”码', 40).svg)).toEqual(['扫描', '“QR”', '码'])
+    const text = '扫描此二维码「打开项目页面」了解更多「关于这个应用」的信息'
+    for (const width of [80, 100, 120, 150, 180, 200]) {
+      for (const line of lines(framed('right', text, width).svg)) {
+        expect(line, `at ${width}px`).not.toMatch(/[（「“]$/)
+      }
+    }
+  })
+
+  it('wraps after CJK punctuation between Latin tokens without splitting English contractions', () => {
+    expect(lines(framed('right', 'PNG、JPG、SVG', 90).svg)).toEqual(['PNG、JPG、', 'SVG'])
+    expect(lines(framed('right', 'PNG？」JPG', 60).svg)).toEqual(['PNG？」', 'JPG'])
+    expect(lines(framed('right', 'don’t', 40).svg)).toEqual(['don’t'])
+  })
+
+  it('does not fuse CJK and Latin across a space after opening punctuation', () => {
+    expect(lines(framed('right', '「 你abcde', 50).svg)).toEqual(['「 你', 'abcde'])
   })
 })
 

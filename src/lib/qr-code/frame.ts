@@ -283,21 +283,33 @@ function breakablePieces(paragraph: string): { text: string; spaceBefore: boolea
       spaceBefore = false
     }
     for (const char of word) {
+      if (NO_LINE_START.test(char)) {
+        // Keep closing punctuation and small kana with what precedes it.
+        if (!run && pieces.length > 0 && !spaceBefore) {
+          pieces[pieces.length - 1].text += char
+        } else {
+          run += char
+          // Flush after CJK closing punctuation so following Latin (e.g.
+          // "PNG、JPG、SVG") can wrap after it; keep non-CJK quotes like "’"
+          // in the run so contractions like "don’t" stay whole.
+          if (CJK.test(char)) flush()
+        }
+        continue
+      }
+      if (run && NO_LINE_END.test(run.at(-1)!)) {
+        // Opening punctuation stays in `run` so whatever follows (CJK or
+        // Latin) stays on the same line with it.
+        run += char
+        if (CJK.test(char) && !NO_LINE_END.test(char)) flush()
+        continue
+      }
       if (!CJK.test(char)) {
         run += char
         continue
       }
-      const previous = run ? run.at(-1)! : pieces.at(-1)?.text.at(-1)
-      if (NO_LINE_START.test(char) || (previous !== undefined && NO_LINE_END.test(previous))) {
-        // Keep it on the same line as what comes before it.
-        if (run) run += char
-        else if (pieces.length > 0 && !spaceBefore) pieces[pieces.length - 1].text += char
-        else run = char
-        continue
-      }
       flush()
       run = char
-      flush()
+      if (!NO_LINE_END.test(char)) flush()
     }
     flush()
   }
