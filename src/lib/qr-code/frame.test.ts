@@ -290,6 +290,49 @@ describe('caption wrapping', () => {
     expect(lines(framed('right', '你好 。再见', 20).svg)).toEqual(['你', '好 。', '再', '见'])
     expect(lines(framed('right', '「 你好', 20).svg)).toEqual(['「 你', '好'])
   })
+
+  it('sets direction="rtl" for RTL captions based on the first strong character', () => {
+    const rtlSamples = [
+      'امسح رمز QR الآن!',
+      'סרוק קוד QR!',
+      'برای اطلاعات بیشتر اسکن کنید',
+      '2026 امسح الرمز!',
+      '👋 مرحبا',
+      '\u200fQR 2026'
+    ]
+    for (const text of rtlSamples) {
+      expect(framed('bottom', text).svg, text).toContain('direction="rtl"')
+    }
+
+    const ltrSamples = ['Scan me', 'QR امسح', '12345!', '\u200eمرحبا', '扫描二维码']
+    for (const text of ltrSamples) {
+      expect(framed('bottom', text).svg, text).not.toContain('direction="rtl"')
+    }
+  })
+
+  it('wraps RTL captions on word boundaries without splitting Persian ZWNJ or Hebrew gershayim', () => {
+    const arabic = 'امسح رمز QR لفتح صفحة المشروع ومعرفة المزيد!'
+    const wrappedArabic = lines(framed('right', arabic, 140).svg)
+    expect(wrappedArabic.length).toBeGreaterThan(1)
+    expect(wrappedArabic.join(' ')).toBe(arabic)
+
+    const persian = 'می‌خواهم کتاب‌ها را بخوانم'
+    const wrappedPersian = lines(framed('right', persian, 100).svg)
+    expect(wrappedPersian.join(' ')).toBe(persian)
+    expect(wrappedPersian.some((line) => line.includes('می‌خواهم'))).toBe(true)
+
+    const hebrew = 'סרוק קוד צה”ל עכשיו'
+    const wrappedHebrew = lines(framed('right', hebrew, 80).svg)
+    expect(wrappedHebrew.join(' ')).toBe(hebrew)
+    expect(wrappedHebrew.some((line) => line.includes('צה”ל'))).toBe(true)
+  })
+
+  it('does not count zero-width combining marks toward headless line width', () => {
+    // 5 base letters + 5 combining marks: headless width should equal 5 letters (54px),
+    // not 10 (108px), so both words fit a 120px column on one line.
+    const vocalized = 'مَرْحَبًا شُكْرًا'
+    expect(lines(framed('right', vocalized, 120).svg)).toEqual([vocalized])
+  })
 })
 
 describe('laying the frame out like the preview', () => {
@@ -361,6 +404,19 @@ describe('laying the frame out like the preview', () => {
     expect(lines[1].x).toBeCloseTo(columnLeft + 81)
   })
 
+  it('overflows an over-long RTL word from the right edge of its column', () => {
+    const columnLeft = 2 + 12 + 200 + 16
+    const columnRight = columnLeft + 100
+    const longRtl = 'ا'.repeat(15)
+    const lines = tspans(
+      framed({ textPosition: 'right', captionWidth: 100, text: `مرحبا ${longRtl}` }).svg
+    )
+    expect(lines.map((line) => line.text)).toEqual(['مرحبا', longRtl])
+    expect(lines[0].x).toBe(columnLeft + 50)
+    // 15 characters are 162 wide: centred on that width from the column's right edge.
+    expect(lines[1].x).toBeCloseTo(columnRight - 81)
+  })
+
   it('draws no caption line for a caption without text', () => {
     const { svg, height } = framed({ text: '  ' })
     expect(tspans(svg)).toEqual([])
@@ -410,7 +466,11 @@ describe('measuring the caption with the browser', () => {
   // These tests run without a browser, so they hand frame.ts a canvas of their
   // own. It keeps its canvas for good, hence a fresh copy of it per test.
   type Metrics = Record<string, number>
-  async function withCanvas(context: { font?: string; measureText(text: string): Metrics }) {
+  async function withCanvas(context: {
+    font?: string
+    direction?: string
+    measureText(text: string): Metrics
+  }) {
     vi.resetModules()
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) })
     const { renderFramed } = await import('./frame')
@@ -485,5 +545,22 @@ describe('measuring the caption with the browser', () => {
     expect(lines('Wide')).toBe(3)
     expect(lines('!not a font')).toBe(lines('sans-serif'))
     expect(lines('sans-serif')).toBe(1)
+  })
+
+  it('sets canvas direction to match RTL and LTR captions when measuring', async () => {
+    const directions: (string | undefined)[] = []
+    const ctx = {
+      direction: 'ltr' as string | undefined,
+      measureText(text: string) {
+        directions.push(ctx.direction)
+        return { width: text.length * 10, fontBoundingBoxAscent: 17, fontBoundingBoxDescent: 5 }
+      }
+    }
+    const framed = await withCanvas(ctx)
+    framed({ text: 'امسح الرمز!' })
+    expect(directions.every((d) => d === 'rtl')).toBe(true)
+    directions.length = 0
+    framed({ text: 'Scan me' })
+    expect(directions.every((d) => d === 'ltr')).toBe(true)
   })
 })

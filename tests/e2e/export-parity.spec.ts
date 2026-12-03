@@ -521,6 +521,15 @@ test.describe('Export matches the preview', () => {
       text: '扫描此二维码打开项目页面，了解更多关于这个应用的信息。'
     })
   )
+  // Arabic with embedded Latin and trailing punctuation exercises RTL base
+  // direction (dir="auto" in the preview, direction="rtl" in SVG/Canvas).
+  parityTest(
+    'lays out an Arabic RTL caption with embedded Latin and punctuation',
+    toConfig(BASE_QR, {
+      ...BASE_FRAME,
+      text: 'امسح رمز QR لفتح صفحة المشروع ومعرفة المزيد!'
+    })
+  )
   // Large enough for the comparison to tell the font from its fallback.
   parityTest(
     'draws the caption in a web font',

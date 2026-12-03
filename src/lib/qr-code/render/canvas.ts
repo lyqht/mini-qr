@@ -22,6 +22,7 @@ interface CaptionOverlay {
   fontFamily: string
   fontSize: number
   fill: string
+  direction: 'ltr' | 'rtl'
   lines: { text: string; x: number; y: number }[]
 }
 
@@ -132,6 +133,7 @@ function drawCaption(
   ctx.font = `${caption.fontSize}px sans-serif`
   ctx.font = `${caption.fontSize}px ${caption.fontFamily}`
   ctx.fillStyle = caption.fill
+  ctx.direction = caption.direction
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   for (const line of caption.lines) ctx.fillText(line.text, line.x, line.y)
@@ -230,6 +232,7 @@ function extractCaptionOverlay(svg: string): { svg: string; caption: CaptionOver
         fontFamily: unescapeXml(readAttr(attrs, 'font-family') || 'sans-serif'),
         fontSize: parseNumberAttr(attrs, 'font-size', 16),
         fill: unescapeXml(readAttr(attrs, 'fill') || '#000000'),
+        direction: readAttr(attrs, 'direction') === 'rtl' ? 'rtl' : 'ltr',
         lines
       }
     }

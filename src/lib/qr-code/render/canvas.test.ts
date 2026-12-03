@@ -269,5 +269,31 @@ describe('rasterizeSvg', () => {
       expect(darkPixels(image, 58, 0, 68, 100)).toBeGreaterThan(0)
       expect(darkPixels(image, 132, 0, 142, 100)).toBeGreaterThan(0)
     })
+
+    it('draws an RTL caption with right-to-left base direction', async () => {
+      // Under LTR, "HH" sits on the left and trailing "!" on the right.
+      // Under RTL, UAX #9 puts the trailing neutral run ("      !") on the
+      // left and "HH" on the right — using ASCII glyphs so the test does not
+      // depend on an installed Arabic/Hebrew font.
+      const line = '<tspan x="50" y="20">HH      !</tspan>'
+      const ltr = await pixelsOf(
+        await rasterizeSvg({
+          svgString: captioned(line),
+          width: 200,
+          height: 100,
+          mimeType: 'image/png'
+        })
+      )
+      const rtl = await pixelsOf(
+        await rasterizeSvg({
+          svgString: captioned(line, `${CAPTION} ${FONT} direction="rtl"`),
+          width: 200,
+          height: 100,
+          mimeType: 'image/png'
+        })
+      )
+      expect(darkPixels(ltr, 0, 0, 100, 50)).toBeGreaterThan(darkPixels(ltr, 100, 0, 200, 50) * 2)
+      expect(darkPixels(rtl, 100, 0, 200, 50)).toBeGreaterThan(darkPixels(rtl, 0, 0, 100, 50) * 2)
+    })
   })
 })

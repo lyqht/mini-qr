@@ -41,7 +41,8 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
   const f: Required<FrameConfig> = { ...DEFAULT_FRAME, ...config.frame }
   const isSide = f.textPosition === 'left' || f.textPosition === 'right'
   const captionWidth = f.captionWidth > 0 ? f.captionWidth : size
-  const measure = (text: string) => measureText(text, f.fontFamily, f.fontSize)
+  const direction = detectTextDirection(f.text)
+  const measure = (text: string) => measureText(text, f.fontFamily, f.fontSize, direction)
   // Wrap the caption the same way the preview (QRCodeFrame.vue) does: side
   // captions render in a fixed-width column (captionWidth px, defaulting to
   // the QR size), top/bottom captions wrap within the QR width. Without
@@ -164,16 +165,17 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
       `fill="none" stroke="${escapeAttr(f.borderColor)}" stroke-width="${f.borderWidth}"/>`
   }
 
+  const dirAttr = direction === 'rtl' ? ' direction="rtl"' : ''
   const textNode =
     `<text class="${FRAME_CAPTION_CLASS}" x="${textX}" y="${textY}" ` +
     `font-family="${escapeAttr(f.fontFamily)}" font-size="${f.fontSize}" ` +
-    `fill="${escapeAttr(f.textColor)}" text-anchor="${textAnchor}">` +
+    `fill="${escapeAttr(f.textColor)}" text-anchor="${textAnchor}"${dirAttr}>` +
     lines
       .map((line, i) => {
         // A word too wide for the column isn't centred: like CSS, it starts
-        // at the column's edge and overflows on the far side.
+        // at the column's start edge and overflows on the far side.
         const overflow = Math.max(0, measure(line).width - wrapWidth)
-        const x = textX + overflow / 2
+        const x = direction === 'rtl' ? textX - overflow / 2 : textX + overflow / 2
         // An absolute y per line: a dy on an empty line would be ignored.
         return `<tspan x="${x}" y="${textY + i * lineHeight}">${escapeText(line)}</tspan>`
       })
@@ -330,6 +332,23 @@ function breakablePieces(paragraph: string): { text: string; spaceBefore: boolea
   }, [])
 }
 
+const RTL_SCRIPT =
+  /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}]/u
+const LETTER = /\p{L}/u
+
+/**
+ * Resolve a caption's base direction the way HTML `dir="auto"` does (UAX #9
+ * rules P2/P3): scan for the first strong directional character.
+ */
+function detectTextDirection(text: string): 'ltr' | 'rtl' {
+  for (const char of text) {
+    if (char === '\u200f' || char === '\u061c') return 'rtl'
+    if (char === '\u200e') return 'ltr'
+    if (LETTER.test(char)) return RTL_SCRIPT.test(char) ? 'rtl' : 'ltr'
+  }
+  return 'ltr'
+}
+
 let measuringContext: CanvasRenderingContext2D | null | undefined
 
 /**
@@ -339,9 +358,15 @@ let measuringContext: CanvasRenderingContext2D | null | undefined
  * anything the browser doesn't report, it estimates 0.6 em per character in
  * a font 1.2 em tall — fine for layout sizing.
  */
-function measureText(text: string, fontFamily: string, fontSize: number) {
+function measureText(
+  text: string,
+  fontFamily: string,
+  fontSize: number,
+  direction: 'ltr' | 'rtl' = 'ltr'
+) {
+  // Combining marks (e.g. Arabic harakat, Hebrew niqqud) have zero advance width.
   const estimate = {
-    width: text.length * fontSize * 0.6,
+    width: text.replace(/\p{M}/gu, '').length * fontSize * 0.6,
     ascent: fontSize,
     descent: fontSize * 0.2
   }
@@ -354,6 +379,7 @@ function measureText(text: string, fontFamily: string, fontSize: number) {
   // previous caption in place: start from one that always parses.
   measuringContext.font = `${fontSize}px sans-serif`
   measuringContext.font = `${fontSize}px ${fontFamily}`
+  measuringContext.direction = direction
   const metrics = measuringContext.measureText(text)
   // Layout uses a font's height in whole pixels. Browsers that don't report
   // the font's own height yet fall back to the height of this text.

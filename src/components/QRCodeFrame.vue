@@ -37,6 +37,7 @@ withDefaults(defineProps<Props>(), {
 
 <template>
   <div
+    dir="ltr"
     :class="[
       'w-fit',
       textPosition === 'left' || textPosition === 'right' ? 'flex-row' : 'flex-col',
@@ -66,6 +67,7 @@ withDefaults(defineProps<Props>(), {
   >
     <slot name="qr-code"></slot>
     <p
+      dir="auto"
       :style="{
         color: frameStyle.textColor,
         fontFamily: frameStyle.fontFamily || PREVIEW_FRAME_FONT_FAMILY,
