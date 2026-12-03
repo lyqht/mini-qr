@@ -33,6 +33,17 @@ describe('rasterizeSvg', () => {
     expect(blob.size).toBeGreaterThan(0)
   })
 
+  it('rounds a fractional size to whole pixels rather than dropping the fraction', async () => {
+    const blob = await rasterizeSvg({
+      svgString: SIMPLE_SVG,
+      width: 230.6,
+      height: 115.4,
+      mimeType: 'image/png'
+    })
+    const bitmap = await createImageBitmap(blob)
+    expect([bitmap.width, bitmap.height]).toEqual([231, 115])
+  })
+
   it('returns a JPEG blob with image/jpeg mime and white background applied', async () => {
     const blob = await rasterizeSvg({
       svgString: SIMPLE_SVG,
@@ -257,6 +268,32 @@ describe('rasterizeSvg', () => {
       expect(darkPixels(image, 60, 16, 140, 40)).toBeGreaterThan(100)
       expect(darkPixels(image, 58, 0, 68, 100)).toBeGreaterThan(0)
       expect(darkPixels(image, 132, 0, 142, 100)).toBeGreaterThan(0)
+    })
+
+    it('draws an RTL caption with right-to-left base direction', async () => {
+      // Under LTR, "HH" sits on the left and trailing "!" on the right.
+      // Under RTL, UAX #9 puts the trailing neutral run ("      !") on the
+      // left and "HH" on the right — using ASCII glyphs so the test does not
+      // depend on an installed Arabic/Hebrew font.
+      const line = '<tspan x="50" y="20">HH      !</tspan>'
+      const ltr = await pixelsOf(
+        await rasterizeSvg({
+          svgString: captioned(line),
+          width: 200,
+          height: 100,
+          mimeType: 'image/png'
+        })
+      )
+      const rtl = await pixelsOf(
+        await rasterizeSvg({
+          svgString: captioned(line, `${CAPTION} ${FONT} direction="rtl"`),
+          width: 200,
+          height: 100,
+          mimeType: 'image/png'
+        })
+      )
+      expect(darkPixels(ltr, 0, 0, 100, 50)).toBeGreaterThan(darkPixels(ltr, 100, 0, 200, 50) * 2)
+      expect(darkPixels(rtl, 100, 0, 200, 50)).toBeGreaterThan(darkPixels(rtl, 0, 0, 100, 50) * 2)
     })
   })
 })

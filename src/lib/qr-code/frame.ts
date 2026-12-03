@@ -41,7 +41,8 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
   const f: Required<FrameConfig> = { ...DEFAULT_FRAME, ...config.frame }
   const isSide = f.textPosition === 'left' || f.textPosition === 'right'
   const captionWidth = f.captionWidth > 0 ? f.captionWidth : size
-  const measure = (text: string) => measureText(text, f.fontFamily, f.fontSize)
+  const direction = detectTextDirection(f.text)
+  const measure = (text: string) => measureText(text, f.fontFamily, f.fontSize, direction)
   // Wrap the caption the same way the preview (QRCodeFrame.vue) does: side
   // captions render in a fixed-width column (captionWidth px, defaulting to
   // the QR size), top/bottom captions wrap within the QR width. Without
@@ -164,16 +165,17 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
       `fill="none" stroke="${escapeAttr(f.borderColor)}" stroke-width="${f.borderWidth}"/>`
   }
 
+  const dirAttr = direction === 'rtl' ? ' direction="rtl"' : ''
   const textNode =
     `<text class="${FRAME_CAPTION_CLASS}" x="${textX}" y="${textY}" ` +
     `font-family="${escapeAttr(f.fontFamily)}" font-size="${f.fontSize}" ` +
-    `fill="${escapeAttr(f.textColor)}" text-anchor="${textAnchor}">` +
+    `fill="${escapeAttr(f.textColor)}" text-anchor="${textAnchor}"${dirAttr}>` +
     lines
       .map((line, i) => {
         // A word too wide for the column isn't centred: like CSS, it starts
-        // at the column's edge and overflows on the far side.
+        // at the column's start edge and overflows on the far side.
         const overflow = Math.max(0, measure(line).width - wrapWidth)
-        const x = textX + overflow / 2
+        const x = direction === 'rtl' ? textX - overflow / 2 : textX + overflow / 2
         // An absolute y per line: a dy on an empty line would be ignored.
         return `<tspan x="${x}" y="${textY + i * lineHeight}">${escapeText(line)}</tspan>`
       })
@@ -225,27 +227,29 @@ function liftImage(fragment: string, dx: number, dy: number): { fragment: string
 }
 
 /**
- * Greedy word-wrap. Explicit newlines are preserved (including blank lines);
- * a single word wider than the column gets its own line rather than being
- * broken mid-word — matching how the preview's CSS column treats unbreakable
- * words. A caption without any text has no lines at all, like an empty
- * paragraph in the preview.
+ * Greedy word-wrap, following the preview's CSS (`white-space: pre-line`):
+ * line breaks (\n, \r\n or \r) are kept, including blank lines, and runs of
+ * spaces and tabs become one space. A line can break at a space, and between
+ * the characters of Chinese, Japanese and Korean text, which has no spaces. A
+ * single word wider than the column gets its own line rather than being broken
+ * mid-word, as the preview's CSS column does. A caption without any text has no
+ * lines at all, like an empty paragraph in the preview.
  */
 function wrapLines(text: string, maxWidth: number, widthOf: (text: string) => number): string[] {
   if (text.trim() === '') return []
   const out: string[] = []
-  for (const paragraph of text.split('\n')) {
-    const words = paragraph.split(' ').filter((w) => w.length > 0)
-    if (words.length === 0) {
+  for (const paragraph of text.split(/\r\n?|\n/)) {
+    const pieces = breakablePieces(paragraph)
+    if (pieces.length === 0) {
       out.push('')
       continue
     }
     let line = ''
-    for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word
+    for (const { text: piece, spaceBefore } of pieces) {
+      const candidate = line ? `${line}${spaceBefore ? ' ' : ''}${piece}` : piece
       if (line && widthOf(candidate) > maxWidth) {
         out.push(line)
-        line = word
+        line = piece
       } else {
         line = candidate
       }
@@ -253,6 +257,96 @@ function wrapLines(text: string, maxWidth: number, widthOf: (text: string) => nu
     out.push(line)
   }
   return out
+}
+
+// Characters a line can break before or after without a space: Chinese,
+// Japanese and Korean text, and their punctuation.
+const CJK =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/u
+// CJK punctuation a line mustn't start with, or end with.
+const NO_LINE_START =
+  /^[、。，．：；！？）」』】〕〉》〙〗〟’”ー々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ]$/u
+const NO_LINE_END = /^[（「『【〔〈《〘〖〝‘“]$/u
+
+/**
+ * The pieces of a paragraph a line can break between, in order. `spaceBefore`
+ * is whether a space separates a piece from the one before it.
+ */
+function breakablePieces(paragraph: string): { text: string; spaceBefore: boolean }[] {
+  const pieces: { text: string; spaceBefore: boolean }[] = []
+  for (const word of paragraph.split(/[ \t]+/)) {
+    if (word === '') continue
+    let spaceBefore = pieces.length > 0
+    let run = ''
+    const flush = () => {
+      if (!run) return
+      pieces.push({ text: run, spaceBefore })
+      run = ''
+      spaceBefore = false
+    }
+    for (const char of word) {
+      if (NO_LINE_START.test(char)) {
+        // Keep closing punctuation and small kana with what precedes it.
+        if (!run && pieces.length > 0 && !spaceBefore) {
+          pieces[pieces.length - 1].text += char
+        } else {
+          run += char
+          // Flush after CJK closing punctuation so following Latin (e.g.
+          // "PNG、JPG、SVG") can wrap after it; keep non-CJK quotes like "’"
+          // in the run so contractions like "don’t" stay whole.
+          if (CJK.test(char)) flush()
+        }
+        continue
+      }
+      if (run && NO_LINE_END.test(run.at(-1)!)) {
+        // Opening punctuation stays in `run` so whatever follows (CJK or
+        // Latin) stays on the same line with it.
+        run += char
+        if (CJK.test(char) && !NO_LINE_END.test(char)) flush()
+        continue
+      }
+      if (!CJK.test(char)) {
+        run += char
+        continue
+      }
+      flush()
+      run = char
+      if (!NO_LINE_END.test(char)) flush()
+    }
+    flush()
+  }
+  // A space doesn't let a line start with closing punctuation or end with
+  // opening punctuation either, so join those pieces across it.
+  return pieces.reduce<{ text: string; spaceBefore: boolean }[]>((joined, piece) => {
+    const previous = joined.at(-1)
+    if (
+      previous &&
+      piece.spaceBefore &&
+      (NO_LINE_START.test([...piece.text][0]) || NO_LINE_END.test([...previous.text].at(-1)!))
+    ) {
+      previous.text += ` ${piece.text}`
+    } else {
+      joined.push(piece)
+    }
+    return joined
+  }, [])
+}
+
+const RTL_SCRIPT =
+  /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}]/u
+const LETTER = /\p{L}/u
+
+/**
+ * Resolve a caption's base direction the way HTML `dir="auto"` does (UAX #9
+ * rules P2/P3): scan for the first strong directional character.
+ */
+function detectTextDirection(text: string): 'ltr' | 'rtl' {
+  for (const char of text) {
+    if (char === '\u200f' || char === '\u061c') return 'rtl'
+    if (char === '\u200e') return 'ltr'
+    if (LETTER.test(char)) return RTL_SCRIPT.test(char) ? 'rtl' : 'ltr'
+  }
+  return 'ltr'
 }
 
 let measuringContext: CanvasRenderingContext2D | null | undefined
@@ -264,9 +358,15 @@ let measuringContext: CanvasRenderingContext2D | null | undefined
  * anything the browser doesn't report, it estimates 0.6 em per character in
  * a font 1.2 em tall — fine for layout sizing.
  */
-function measureText(text: string, fontFamily: string, fontSize: number) {
+function measureText(
+  text: string,
+  fontFamily: string,
+  fontSize: number,
+  direction: 'ltr' | 'rtl' = 'ltr'
+) {
+  // Combining marks (e.g. Arabic harakat, Hebrew niqqud) have zero advance width.
   const estimate = {
-    width: text.length * fontSize * 0.6,
+    width: text.replace(/\p{M}/gu, '').length * fontSize * 0.6,
     ascent: fontSize,
     descent: fontSize * 0.2
   }
@@ -279,6 +379,7 @@ function measureText(text: string, fontFamily: string, fontSize: number) {
   // previous caption in place: start from one that always parses.
   measuringContext.font = `${fontSize}px sans-serif`
   measuringContext.font = `${fontSize}px ${fontFamily}`
+  measuringContext.direction = direction
   const metrics = measuringContext.measureText(text)
   // Layout uses a font's height in whole pixels. Browsers that don't report
   // the font's own height yet fall back to the height of this text.
