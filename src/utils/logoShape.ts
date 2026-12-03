@@ -1,5 +1,5 @@
 /**
- * What the Shape mode of "Clear logo space" needs to know about a logo.
+ * What the "Conform to shape" option of "Logo display" needs to know about a logo.
  * `mask` marks its opaque pixels (see ImageConfig.mask). `keyedImage` is set
  * only for a logo with no transparency of its own: a copy with its near-white
  * pixels made transparent, to draw instead of the original so its white box

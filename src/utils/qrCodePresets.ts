@@ -434,11 +434,12 @@ export function isSafeImageUrl(value: string): boolean {
 /**
  * How a loaded config or preset clears the dots behind its logo
  * (imageOptions.hideBackgroundDots). Configs come from files, local storage and
- * env presets, so this can hold anything: a value the editor doesn't offer
- * falls back to the default, clearing the logo's bounding box.
+ * env presets, so this can hold anything: a value the editor doesn't offer,
+ * including `false` (no clearing), falls back to the default, clearing the
+ * logo's bounding box.
  */
-export function readHideBackgroundDots(value: unknown): boolean | 'shape' {
-  return value === false || value === 'shape' ? value : true
+export function readHideBackgroundDots(value: unknown): true | 'shape' {
+  return value === 'shape' ? value : true
 }
 
 export function isValidQRCodeConfig(value: unknown): boolean {
