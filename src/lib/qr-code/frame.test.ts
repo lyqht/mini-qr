@@ -285,6 +285,11 @@ describe('caption wrapping', () => {
   it('does not fuse CJK and Latin across a space after opening punctuation', () => {
     expect(lines(framed('right', '「 你abcde', 50).svg)).toEqual(['「 你', 'abcde'])
   })
+
+  it('keeps punctuation attached across a space', () => {
+    expect(lines(framed('right', '你好 。再见', 20).svg)).toEqual(['你', '好 。', '再', '见'])
+    expect(lines(framed('right', '「 你好', 20).svg)).toEqual(['「 你', '好'])
+  })
 })
 
 describe('laying the frame out like the preview', () => {

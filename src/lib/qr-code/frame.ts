@@ -313,7 +313,21 @@ function breakablePieces(paragraph: string): { text: string; spaceBefore: boolea
     }
     flush()
   }
-  return pieces
+  // A space doesn't let a line start with closing punctuation or end with
+  // opening punctuation either, so join those pieces across it.
+  return pieces.reduce<{ text: string; spaceBefore: boolean }[]>((joined, piece) => {
+    const previous = joined.at(-1)
+    if (
+      previous &&
+      piece.spaceBefore &&
+      (NO_LINE_START.test([...piece.text][0]) || NO_LINE_END.test([...previous.text].at(-1)!))
+    ) {
+      previous.text += ` ${piece.text}`
+    } else {
+      joined.push(piece)
+    }
+    return joined
+  }, [])
 }
 
 let measuringContext: CanvasRenderingContext2D | null | undefined
