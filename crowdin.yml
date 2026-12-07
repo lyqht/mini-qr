@@ -1,6 +1,12 @@
 base_path: .
 preserve_hierarchy: true
 
+# Crowdin's default commit message ends with [ci skip], so GitHub ran no
+# workflows on its l10n_main pushes and the Translation review job never
+# cleaned the export. Replacing the default message drops the tag.
+commit_message: 'New translations %original_file_name% (%language%)'
+append_commit_message: false
+
 files:
   - source: /locales/en.json
     translation: /locales/%two_letters_code%.json
