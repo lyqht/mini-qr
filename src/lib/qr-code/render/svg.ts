@@ -3,6 +3,7 @@ import { buildMatrix } from '../matrix'
 import { buildDotsPath } from './dots'
 import { buildCornerDotsPath, buildCornerSquaresPath } from './corners'
 import { computeImagePlacement, resolveEffectiveErrorCorrectionLevel } from './image'
+import { buildShapeFill, layoutShape } from './shapes'
 
 export interface RenderedQR {
   svg: string
@@ -17,7 +18,8 @@ const XLINK_NS = 'http://www.w3.org/1999/xlink'
 /**
  * Build the QR portion of an SVG (matrix + corners + logo) at viewBox
  * `0 0 size size`. Returned as a fragment string so the caller can either
- * wrap it in a frame or emit as a standalone SVG.
+ * wrap it in a frame or emit as a standalone SVG. With a shape, the code is
+ * drawn inside it and the rest of the shape is filled with decoy dots.
  */
 export function renderQrFragment(config: ResolvedQRCodeConfig): {
   fragment: string
@@ -29,9 +31,13 @@ export function renderQrFragment(config: ResolvedQRCodeConfig): {
     config.errorCorrectionLevel
   )
   const { matrix, count } = buildMatrix(config.data, effectiveEcLevel)
-  const totalModules = count + 2 * config.margin
+  const layout = layoutShape(config.shape, count)
+  const totalModules = (layout ? layout.gridSize : count) + 2 * config.margin
   const moduleSize = config.size / totalModules
   const offset = config.margin * moduleSize
+  // The code's top-left corner: in a shape, where the layout put it.
+  const codeX = layout ? offset + layout.codeCol * moduleSize : offset
+  const codeY = layout ? offset + layout.codeRow * moduleSize : offset
 
   const parts: string[] = []
 
@@ -48,17 +54,35 @@ export function renderQrFragment(config: ResolvedQRCodeConfig): {
         image: config.image,
         count,
         moduleSize,
-        offset,
+        offset: codeX,
+        offsetY: codeY,
         totalSize: config.size,
         errorCorrectionLevel: effectiveEcLevel
       })
     : undefined
 
+  if (layout) {
+    const fillPath = buildDotsPath({
+      matrix: buildShapeFill(layout, matrix, count),
+      count: layout.gridSize,
+      moduleSize,
+      offset,
+      shape: config.dots.shape,
+      skipFinders: false
+    })
+    if (fillPath) {
+      parts.push(
+        `<path class="qr-shape-fill" fill-rule="evenodd" fill="${escapeAttr(config.dots.color)}" d="${fillPath}"/>`
+      )
+    }
+  }
+
   const dotsPath = buildDotsPath({
     matrix,
     count,
     moduleSize,
-    offset,
+    offset: codeX,
+    offsetY: codeY,
     shape: config.dots.shape,
     hideCell: placement?.hidesCell
   })
@@ -71,7 +95,8 @@ export function renderQrFragment(config: ResolvedQRCodeConfig): {
   const cornerSquaresPath = buildCornerSquaresPath({
     count,
     moduleSize,
-    offset,
+    offset: codeX,
+    offsetY: codeY,
     shape: config.cornerSquares.shape
   })
   if (cornerSquaresPath) {
@@ -85,7 +110,8 @@ export function renderQrFragment(config: ResolvedQRCodeConfig): {
   const cornerDotsPath = buildCornerDotsPath({
     count,
     moduleSize,
-    offset,
+    offset: codeX,
+    offsetY: codeY,
     shape: config.cornerDots.shape
   })
   if (cornerDotsPath) {

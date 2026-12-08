@@ -1,5 +1,13 @@
-import type { CornerDotType, CornerSquareType, DotType, Options } from './legacy-types'
-import type { CornerDotShape, CornerSquareShape, DotShape, ECLevel, QRCodeConfig } from './types'
+import type { CornerDotType, CornerSquareType, DotType, Options, ShapeType } from './legacy-types'
+import type {
+  CornerDotShape,
+  CornerSquareShape,
+  DotShape,
+  ECLevel,
+  QRCodeConfig,
+  QRShape,
+  QRShapeName
+} from './types'
 
 const DOT_SHAPE_FALLBACK: DotShape = 'square'
 const CORNER_SQUARE_FALLBACK: CornerSquareShape = 'extra-rounded'
@@ -21,6 +29,7 @@ const CORNER_SQUARE_SHAPES = new Set<CornerSquareShape>([
   'dot'
 ])
 const CORNER_DOT_SHAPES = new Set<CornerDotShape>(['square', 'rounded', 'dot'])
+const QR_SHAPES = new Set<QRShapeName>(['square', 'circle', 'heart', 'triangle'])
 
 const ICONIFY_COLON_URL = /^(https:\/\/api\.iconify\.design\/)([a-z0-9-]+):([a-z0-9-]+\.svg)/i
 
@@ -45,6 +54,15 @@ function clampCornerDotShape(value: CornerDotType | undefined): CornerDotShape {
   return CORNER_DOT_SHAPES.has(value as CornerDotShape)
     ? (value as CornerDotShape)
     : CORNER_DOT_FALLBACK
+}
+
+/**
+ * 'custom' is the mask read from its image, or a square while there is none.
+ * Always a concrete shape, so an update back to square isn't skipped.
+ */
+function clampShape(value: ShapeType | undefined, mask: string[] | undefined): QRShape {
+  if (value === 'custom') return mask?.length ? { mask } : 'square'
+  return QR_SHAPES.has(value as QRShapeName) ? (value as QRShapeName) : 'square'
 }
 
 /**
@@ -78,6 +96,7 @@ export function fromLegacyOptions(legacy: Options): QRCodeConfig {
     size,
     margin: legacy.margin,
     errorCorrectionLevel: ec,
+    shape: clampShape(legacy.shape, legacy.shapeOptions?.mask),
     dots: legacy.dotsOptions
       ? {
           shape: clampDotShape(legacy.dotsOptions.type),

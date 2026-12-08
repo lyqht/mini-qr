@@ -28,6 +28,7 @@ describe('simple mode field registry', () => {
         'margin',
         'imageMargin',
         'imageSize',
+        'qrShape',
         'dotsType',
         'cornersSquareType',
         'cornersDotType',

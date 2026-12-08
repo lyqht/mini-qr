@@ -20,21 +20,6 @@ So consumers can `npm install @lyqht/mini-qr-lib` and pull in the renderer witho
 
 The library is already DOM-agnostic except for `createQRCode` (which calls `DOMParser`) and `render/canvas.ts` (which uses `Image` + `<canvas>`). Pure SVG-string output (`buildSvgExportString`, `renderQrFragment`) is already SSR-safe.
 
-### Custom QR shapes — circle / triangle / heart / arbitrary path — [#257](https://github.com/lyqht/mini-qr/issues/257)
-
-**Effort: 3–4 days for the polished version.**
-
-QR codes are mandatorily square at the spec level (three finder patterns at the corners), so this is a *visual* shape mask, not a re-shaped matrix.
-
-- Add a `shapeMask` field to `QRCodeConfig`: `'circle' | 'rounded-square' | 'heart' | 'triangle' | 'star' | { svgPath: string }`
-- Built-in shape SVG path definitions live under `render/shapes.ts` (new file)
-- Plumb the mask through `render/svg.ts` either as a `<clipPath>` wrapping the QR fragment (simplest, half-clipped edges) or — preferred — by extending the existing `hideCell(r, c)` predicate in `render/dots.ts` so cells whose centre falls outside the shape are skipped entirely (clean edges, smaller paths)
-- **Scannability guard**: hiding cells eats into error-correction budget. A circle inscribed in the square hides ~21 % of cells; at EC level H (~30 % tolerance) it scans, at L it doesn't. Auto-bump EC to H when a shape mask is set, or compute the fraction of dark modules hidden and refuse / warn if it exceeds the level's capacity (reuse the `EC_FACTOR` table from `render/image.ts`)
-- Storybook stories under `src/lib/qr-code/stories/shape-mask.stories.ts`, one per built-in shape plus a custom-path example
-- Playwright e2e: scan-back round-trip per shape to lock in the scannability floor
-
-**Out of scope:** generating multiple candidate matrices with different masks and picking the one that *looks* best under the shape (what the very fanciest commercial QR vendors do — at least a week of work on its own).
-
 ### Migrate `QRCodeFrame.vue` to the library's frame primitive
 
 **Effort: 1–2 days.**

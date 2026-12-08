@@ -50,3 +50,15 @@ describe('mergeConfig', () => {
     expect(merged.image?.sizeRatio).toBe(0.5)
   })
 })
+
+describe('mergeConfig shape', () => {
+  it('keeps the current shape when partial omits it', () => {
+    expect(mergeConfig(makeCurrent({ shape: 'heart' }), { data: 'new' }).shape).toBe('heart')
+  })
+
+  it('sets the shape partial gives, and back to a square', () => {
+    const current = makeCurrent({ shape: 'circle' })
+    expect(mergeConfig(current, { shape: 'triangle' }).shape).toBe('triangle')
+    expect(mergeConfig(current, { shape: 'square' }).shape).toBe('square')
+  })
+})
