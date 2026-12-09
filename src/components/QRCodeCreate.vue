@@ -43,7 +43,14 @@ import { downloadBlob } from '@/utils/download'
 import { parseCSV, validateCSVData, type CSVParsingResult } from '@/utils/csv'
 import { generateBatchExportFilename, processCsvDataForBatch } from '@/utils/csvBatchProcessing'
 import { getNumericCSSValue } from '@/utils/formatting'
-import { isSvgLogo, readLogoShape, type LogoShape } from '@/utils/logoShape'
+import {
+  isSvgLogo,
+  readImageShape,
+  readLogoShape,
+  shrinkShapeImage,
+  type ImageShape,
+  type LogoShape
+} from '@/utils/logoShape'
 import FitScaleBox from '@/components/FitScaleBox.vue'
 import {
   allFramePresets,
@@ -60,6 +67,7 @@ import {
   defaultPreset,
   isValidQRCodeConfig,
   readHideBackgroundDots,
+  readQrShape,
   type Preset
 } from '@/utils/qrCodePresets'
 import {
@@ -94,8 +102,10 @@ import QRDataTooLongNotice from '@/components/QRDataTooLongNotice.vue'
 import {
   buildMatrix,
   fixIconifyUrl,
+  layoutShape,
   MAX_DATA_BYTES,
   measureQRCapacity,
+  prepareShape,
   PREVIEW_FRAME_FONT_SIZE,
   PREVIEW_QR_SIZE as PREVIEW_QRCODE_DIM_UNIT,
   resolveEffectiveErrorCorrectionLevel,
@@ -103,7 +113,9 @@ import {
   type CornerSquareType,
   type DotType,
   type ErrorCorrectionLevel,
-  type Options as StyledQRCodeProps
+  type Options as StyledQRCodeProps,
+  type QRShape,
+  type ShapeType
 } from '@/lib/qr-code'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import 'vue-i18n'
@@ -278,6 +290,20 @@ const LOGO_CLEAR_MODES: { value: LogoClearMode; id: string; label: string }[] = 
 ]
 const logoClearMode = ref<LogoClearMode>(true)
 const logoShapeInfoLabel = computed(() => t('About "Conform to shape"'))
+// The outline of the whole code (Options.shape). A custom one is read from an
+// image (shapeOptions.image).
+const QR_SHAPES: { value: ShapeType; label: string }[] = [
+  { value: 'square', label: 'Square' },
+  { value: 'circle', label: 'Circle' },
+  { value: 'heart', label: 'Heart' },
+  { value: 'triangle', label: 'Triangle' },
+  { value: 'custom', label: 'Custom' }
+]
+const qrShape = ref<ShapeType>('square')
+const shapeImage = ref('')
+const savedShape = computed<ShapeType>(() =>
+  qrShape.value === 'custom' && !shapeImage.value ? 'square' : qrShape.value
+)
 
 watch(
   () => props.initialData,
@@ -378,8 +404,47 @@ const qrCodeProps = computed<StyledQRCodeProps>(() => ({
   cornersSquareOptions: cornersSquareOptions.value,
   cornersDotOptions: cornersDotOptions.value,
   imageOptions: imageOptions.value,
-  qrOptions: qrOptions.value
+  qrOptions: qrOptions.value,
+  // Only set for a shape, so a square code's saved config stays as it was. A
+  // custom shape without an image is drawn as a square, and saved as one.
+  ...(savedShape.value !== 'square' ? { shape: savedShape.value } : {}),
+  ...(savedShape.value === 'custom' ? { shapeOptions: { image: shapeImage.value } } : {})
 }))
+
+// A custom shape follows its image's pixels: undefined = not read yet, null =
+// unreadable. Until it is read the code is drawn as a square.
+const customShape = ref<ImageShape | null>()
+const usesCustomShape = computed(() => qrShape.value === 'custom' && shapeImage.value !== '')
+async function loadCustomShape() {
+  const src = shapeImage.value
+  const shape = await readImageShape(fixIconifyUrl(src))
+  if (shapeImage.value === src) customShape.value = shape
+}
+watch(shapeImage, (src) => {
+  customShape.value = undefined
+  if (src) loadCustomShape()
+})
+// A failed read isn't final: choosing Custom reads the image again.
+function retryCustomShape(shape: ShapeType) {
+  if (shape === 'custom' && customShape.value === null) loadCustomShape()
+}
+// The shape as the library draws it.
+const drawnShape = computed<QRShape>(() => {
+  if (qrShape.value !== 'custom') return qrShape.value
+  return customShape.value ? { mask: customShape.value.mask } : 'square'
+})
+const customShapeHint = computed(() => {
+  if (!usesCustomShape.value || customShape.value === undefined) return ''
+  if (customShape.value === null) {
+    return shapeImage.value.startsWith('data:')
+      ? t("Can't read this image's shape.")
+      : t("Can't read this image's shape. Try uploading it.")
+  }
+  if (!prepareShape(drawnShape.value)) {
+    return t('This shape leaves too little room for the QR code.')
+  }
+  return customShape.value.keyed ? t('No transparency — treating white as transparent') : ''
+})
 
 // Shape follows the logo's pixels. Those are read once Shape is in use:
 // undefined = not read yet, null = unreadable. Shape stays the chosen (and
@@ -435,13 +500,19 @@ const logoClearHint = computed(() => {
 // What gets drawn: qrCodeProps plus what Shape derives from the logo.
 // Derived data stays out of qrCodeProps so it never ends up in a saved config.
 const renderedQRCodeProps = computed<StyledQRCodeProps>(() => {
+  let props = qrCodeProps.value
   const shape = usesLogoShape.value ? logoShape.value : undefined
-  if (!shape) return qrCodeProps.value
-  return {
-    ...qrCodeProps.value,
-    image: shape.keyedImage ?? qrCodeProps.value.image,
-    imageOptions: { ...qrCodeProps.value.imageOptions, mask: shape.mask }
+  if (shape) {
+    props = {
+      ...props,
+      image: shape.keyedImage ?? props.image,
+      imageOptions: { ...props.imageOptions, mask: shape.mask }
+    }
   }
+  if (usesCustomShape.value && customShape.value) {
+    props = { ...props, shapeOptions: { ...props.shapeOptions, mask: customShape.value.mask } }
+  }
+  return props
 })
 
 function randomizeStyleSettings() {
@@ -472,6 +543,19 @@ function randomizeStyleSettings() {
 
 function uploadImage() {
   console.debug('Uploading image')
+  pickImageFile((dataUrl) => {
+    image.value = dataUrl
+  })
+}
+
+function uploadShapeImage() {
+  pickImageFile(async (dataUrl) => {
+    shapeImage.value = await shrinkShapeImage(dataUrl)
+  })
+}
+
+/** Lets the user pick an image file, and hands it over as a data URL. */
+function pickImageFile(onLoad: (dataUrl: string) => void) {
   const imageInput = document.createElement('input')
   imageInput.type = 'file'
   imageInput.accept = 'image/*'
@@ -482,8 +566,7 @@ function uploadImage() {
       const reader = new FileReader()
       reader.onload = (event: ProgressEvent<FileReader>) => {
         const target = event.target as FileReader
-        const result = target.result as string
-        image.value = result
+        onLoad(target.result as string)
       }
       reader.readAsDataURL(file)
     }
@@ -606,11 +689,16 @@ const dataTooLongAnnouncement = computed(() =>
 )
 
 const exportQuietZoneModules = computed(() => Math.max(0, Number(margin.value) || 0))
+// Modules across the export: the code's, or its shape's grid, plus the margin.
+function exportModules(count: number) {
+  const across = layoutShape(drawnShape.value, count)?.gridSize ?? count
+  return across + 2 * exportQuietZoneModules.value
+}
 const exportPxPerModule = computed(() => {
   const count = qrCapacity.value.moduleCount
   const size = Math.min(Number(width.value) || 0, Number(height.value) || 0)
   if (!count || !size) return null
-  return size / (count + 2 * exportQuietZoneModules.value)
+  return size / exportModules(count)
 })
 const isExportSizeTooSmall = computed(
   () =>
@@ -619,7 +707,7 @@ const isExportSizeTooSmall = computed(
     exportPxPerModule.value < MIN_PX_PER_MODULE
 )
 const recommendedExportSize = computed(() => {
-  const modules = (qrCapacity.value.moduleCount ?? 0) + 2 * exportQuietZoneModules.value
+  const modules = exportModules(qrCapacity.value.moduleCount ?? 0)
   return Math.ceil((RECOMMENDED_PX_PER_MODULE * modules) / 100) * 100
 })
 //#endregion
@@ -799,6 +887,8 @@ function applySelectedPresetToState() {
   imageMargin.value = preset.imageOptions.margin
   imageSize.value = preset.imageOptions.imageSize
   logoClearMode.value = readHideBackgroundDots(preset.imageOptions.hideBackgroundDots)
+  qrShape.value = readQrShape(preset.shape, preset.shapeOptions?.image)
+  shapeImage.value = qrShape.value === 'custom' ? (preset.shapeOptions?.image ?? '') : ''
   dotsOptionsColor.value = preset.dotsOptions.color
   dotsOptionsType.value = preset.dotsOptions.type
   cornersSquareOptionsColor.value = preset.cornersSquareOptions.color
@@ -2897,7 +2987,9 @@ const updateDataFromModal = (newData: string) => {
                   <label for="margin">
                     {{ t('Margin (modules)') }}
                   </label>
-                  <Popover :open="showMarginHint">
+                  <!-- The quiet-zone tip is about the space around the code itself;
+                       with a shape, the margin goes around the whole shape. -->
+                  <Popover :open="showMarginHint && qrShape === 'square'">
                     <PopoverAnchor as-child>
                       <input
                         class="text-input"
@@ -2960,6 +3052,114 @@ const updateDataFromModal = (newData: string) => {
                   </p>
                 </div>
               </div>
+              <fieldset
+                id="qr-shape-settings"
+                class="field-reveal mb-4"
+                v-show="isFieldVisible('qrShape')"
+              >
+                <legend class="mb-1 block text-sm">{{ t('QR code shape') }}</legend>
+                <div class="flex flex-row flex-wrap items-center gap-4">
+                  <div
+                    class="flex flex-row items-center"
+                    v-for="option in QR_SHAPES"
+                    :key="option.value"
+                  >
+                    <div class="radio">
+                      <input
+                        :id="'qr-shape-' + option.value"
+                        type="radio"
+                        :value="option.value"
+                        v-model="qrShape"
+                        @click="retryCustomShape(option.value)"
+                      />
+                      <label :for="'qr-shape-' + option.value">{{ t(option.label) }}</label>
+                    </div>
+                    <Popover v-if="option.value === 'custom'">
+                      <PopoverTrigger as-child>
+                        <button
+                          id="custom-shape-info"
+                          type="button"
+                          class="icon-button ml-1 flex items-center"
+                          :aria-label="t('About custom shapes')"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M12 16v-4M12 8h.01" />
+                          </svg>
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent class="w-64 p-3 text-sm" side="bottom" align="start">
+                        {{
+                          t(
+                            'Use an image of the shape, ideally a silhouette with a transparent background. For images without one, white areas are treated as transparent. The QR code goes in the largest square that fits.'
+                          )
+                        }}
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                </div>
+                <div v-if="qrShape === 'custom'" class="mt-3 w-full">
+                  <div class="mb-2 flex flex-row items-center gap-2">
+                    <label for="shape-image-url">
+                      {{ t('Shape image URL') }}
+                    </label>
+                    <button
+                      id="upload-shape-image"
+                      type="button"
+                      class="icon-button flex flex-row items-center"
+                      @click="uploadShapeImage"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                      >
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                        >
+                          <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+                          <path
+                            d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zm-5-10v6"
+                          />
+                          <path d="M9.5 13.5L12 11l2.5 2.5" />
+                        </g>
+                      </svg>
+                      <span>{{ t('Upload image') }}</span>
+                    </button>
+                  </div>
+                  <textarea
+                    name="shape-image-url"
+                    class="text-input"
+                    id="shape-image-url"
+                    rows="1"
+                    :placeholder="t('Shape image URL')"
+                    v-model="shapeImage"
+                  />
+                  <p
+                    v-if="customShapeHint"
+                    id="custom-shape-hint"
+                    class="mt-1 text-xs text-gray-500 dark:text-gray-400"
+                  >
+                    {{ customShapeHint }}
+                  </p>
+                </div>
+              </fieldset>
               <div
                 id="dots-squares-settings"
                 class="field-reveal mb-4 flex w-full flex-col flex-wrap gap-6 md:flex-row"

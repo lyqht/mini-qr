@@ -6,7 +6,7 @@ import SpDigitalConfig from '@/assets/presets/spdigital.json'
 import GovtechStackCommunityConfig from '@/assets/presets/govtech_stack.json'
 import Hackomania2025Config from '@/assets/presets/hackomania2025.json'
 import PlainConfig from '@/assets/presets/plain.json'
-import type { DrawType, Options as StyledQRCodeProps } from '@/lib/qr-code'
+import type { DrawType, Options as StyledQRCodeProps, ShapeType } from '@/lib/qr-code'
 
 export interface CustomStyleProps {
   borderRadius?: string
@@ -20,9 +20,10 @@ export type PresetAttributes = {
 
 export type Preset = Omit<
   Required<StyledQRCodeProps>,
-  'shape' | 'qrOptions' | 'nodeCanvas' | 'jsdom'
+  'shape' | 'shapeOptions' | 'qrOptions' | 'nodeCanvas' | 'jsdom'
 > &
-  PresetAttributes
+  PresetAttributes &
+  Pick<StyledQRCodeProps, 'shape' | 'shapeOptions'>
 
 const defaultPresetOptions = {
   backgroundOptions: {
@@ -442,6 +443,19 @@ export function readHideBackgroundDots(value: unknown): true | 'shape' {
   return value === 'shape' ? value : true
 }
 
+const SHAPE_TYPES: readonly ShapeType[] = ['square', 'circle', 'heart', 'triangle', 'custom']
+
+/**
+ * The shape a loaded config or preset draws (`shape`, with
+ * `shapeOptions.image` for a custom one). Like readHideBackgroundDots, it can
+ * hold anything: a shape the editor doesn't offer, or a custom shape without
+ * an image, is a square.
+ */
+export function readQrShape(shape: unknown, image?: unknown): ShapeType {
+  if (shape === 'custom') return typeof image === 'string' && image !== '' ? 'custom' : 'square'
+  return SHAPE_TYPES.includes(shape as ShapeType) ? (shape as ShapeType) : 'square'
+}
+
 export function isValidQRCodeConfig(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false
   const c = value as Record<string, unknown>
@@ -449,6 +463,13 @@ export function isValidQRCodeConfig(value: unknown): boolean {
   const props = c.props as Record<string, unknown>
   if (props.image != null && (typeof props.image !== 'string' || !isSafeImageUrl(props.image))) {
     return false
+  }
+  if (props.shapeOptions != null) {
+    if (typeof props.shapeOptions !== 'object') return false
+    const shapeImage = (props.shapeOptions as Record<string, unknown>).image
+    if (shapeImage != null && (typeof shapeImage !== 'string' || !isSafeImageUrl(shapeImage))) {
+      return false
+    }
   }
   if (!c.style || typeof c.style !== 'object') return false
   const style = c.style as Record<string, unknown>

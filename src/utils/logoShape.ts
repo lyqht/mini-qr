@@ -23,6 +23,13 @@ const MASK_MAX = 48
 const ALPHA_THRESHOLD = 8
 // Red, green and blue all at or above this (0–255) count as white.
 const WHITE_THRESHOLD = 240
+// Longest edge a custom QR shape is read at, and stored at when uploaded: only
+// its outline is used.
+const SHAPE_MAX = 256
+// Alpha above this (0–255) is inside a custom shape: a pixel at least half
+// covered. The logo's lower threshold would count every anti-aliased edge
+// pixel and fatten the outline.
+const SHAPE_ALPHA_THRESHOLD = 127
 
 /**
  * Makes the near-white pixels of a fully opaque image transparent, in place.
@@ -84,6 +91,20 @@ export function isSvgLogo(src: string): boolean {
   return SVG_SOURCE.test(src)
 }
 
+/** Draws an image at `scale` of its natural size on a new canvas. */
+function drawScaled(
+  img: HTMLImageElement,
+  scale: number
+): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+  return { canvas, ctx }
+}
+
 /**
  * Reads the logo's shape from its pixels, in the viewer's browser. Resolves
  * null when they can't be read: the image doesn't load, or it is on another
@@ -98,12 +119,9 @@ export async function readLogoShape(src: string, svgSize: number): Promise<LogoS
   if (!img) return null
   const longest = Math.max(img.naturalWidth, img.naturalHeight)
   const scale = isSvgLogo(src) ? svgSize / longest : Math.min(1, RASTER_MAX / longest)
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
-  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+  const drawn = drawScaled(img, scale)
+  if (!drawn) return null
+  const { canvas, ctx } = drawn
   try {
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
     const keyed = keyOutWhite(imageData.data)
@@ -114,5 +132,66 @@ export async function readLogoShape(src: string, svgSize: number): Promise<LogoS
     }
   } catch {
     return null
+  }
+}
+
+/**
+ * A custom QR shape read from an image: `mask` marks the pixels inside it (see
+ * QRShape), `keyed` that the image had no transparency, so its white was taken
+ * as the outside.
+ */
+export interface ImageShape {
+  mask: string[]
+  keyed: boolean
+}
+
+/**
+ * Reads a custom QR shape from an image, in the viewer's browser: its opaque
+ * pixels, or its non-white ones if it has no transparency. The image is drawn
+ * SHAPE_MAX pixels on its longest edge, so the browser's scaling averages the
+ * edge pixels, and a pixel at least half covered is inside. Resolves null when
+ * the pixels can't be read, as readLogoShape does.
+ */
+export async function readImageShape(src: string): Promise<ImageShape | null> {
+  const img = await loadImage(src)
+  if (!img) return null
+  const drawn = drawScaled(img, SHAPE_MAX / Math.max(img.naturalWidth, img.naturalHeight))
+  if (!drawn) return null
+  const { canvas, ctx } = drawn
+  try {
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    const keyed = keyOutWhite(data)
+    const mask = Array.from({ length: canvas.height }, (_, y) => {
+      let row = ''
+      for (let x = 0; x < canvas.width; x++) {
+        row += data[(y * canvas.width + x) * 4 + 3] > SHAPE_ALPHA_THRESHOLD ? '1' : '0'
+      }
+      return row
+    })
+    // An image with nothing inside has no shape to read.
+    return mask.some((row) => row.includes('1')) ? { mask, keyed } : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * An uploaded custom-shape image, made small enough to keep in a saved config:
+ * a raster image is redrawn as a PNG SHAPE_MAX pixels on its longest edge (only
+ * its outline is used); an SVG, or an image that can't be redrawn, is kept as
+ * it is.
+ */
+export async function shrinkShapeImage(src: string): Promise<string> {
+  if (isSvgLogo(src)) return src
+  const img = await loadImage(src)
+  if (!img) return src
+  const longest = Math.max(img.naturalWidth, img.naturalHeight)
+  if (longest <= SHAPE_MAX) return src
+  const drawn = drawScaled(img, SHAPE_MAX / longest)
+  if (!drawn) return src
+  try {
+    return drawn.canvas.toDataURL('image/png')
+  } catch {
+    return src
   }
 }

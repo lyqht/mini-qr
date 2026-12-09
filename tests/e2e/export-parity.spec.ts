@@ -158,12 +158,13 @@ type FrameCase = Omit<Case<typeof FRAME_OPTIONS>, 'text' | 'fontFamily'> & {
   fontFamily: string
 }
 
-function toConfig(qr: QrCase, frame?: FrameCase) {
+function toConfig(qr: QrCase, frame?: FrameCase, shape?: string) {
   const [width, height] = qr.size.split('x').map(Number)
   const dark = frame?.colors === 'dark'
   return {
     props: {
       data: qr.data,
+      ...(shape && { shape }),
       image: LOGOS[qr.logo],
       width,
       height,
@@ -534,5 +535,11 @@ test.describe('Export matches the preview', () => {
   parityTest(
     'draws the caption in a web font',
     toConfig(BASE_QR, { ...BASE_FRAME, fontSize: '32px', fontFamily: "'Pacifico', cursive" })
+  )
+  // A shape draws a smaller code with decoys around it.
+  parityTest('draws the code in a heart', toConfig(BASE_QR, undefined, 'heart'))
+  parityTest(
+    'draws the code in a triangle, in a frame',
+    toConfig({ ...BASE_QR, dots: 'dots', margin: 4 }, BASE_FRAME, 'triangle')
   )
 })

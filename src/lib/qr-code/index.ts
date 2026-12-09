@@ -3,6 +3,7 @@ export { renderQrFragment, wrapAsSvg } from './render/svg'
 export { renderFramed } from './frame'
 export { buildMatrix, measureQRCapacity, MAX_DATA_BYTES } from './matrix'
 export { resolveEffectiveErrorCorrectionLevel } from './render/image'
+export { layoutShape, prepareShape } from './render/shapes'
 export { rasterizeSvg } from './render/canvas'
 export { fixIconifyUrl, fromLegacyOptions } from './legacy-adapter'
 export { buildSvgExportString } from './svg-export'
@@ -29,6 +30,8 @@ export type {
   FrameConfig,
   ImageConfig,
   QRCodeConfig,
+  QRShape,
+  QRShapeName,
   QRCodeInstance,
   RasterOptions,
   ResolvedQRCodeConfig,

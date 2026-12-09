@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { isSvgLogo, keyOutWhite, opaqueMask, readLogoShape } from './logoShape'
+import {
+  isSvgLogo,
+  keyOutWhite,
+  opaqueMask,
+  readImageShape,
+  readLogoShape,
+  shrinkShapeImage
+} from './logoShape'
 
 /** RGBA pixels from rows of characters, one pixel each, via a colour legend. */
 function pixels(rows: string[], legend: Record<string, [number, number, number, number]>) {
@@ -48,6 +55,31 @@ describe('keyOutWhite', () => {
   })
 })
 
+/** The RGBA pixels of an image, at its natural size. */
+async function pixelsOf(src: string) {
+  const img = new Image()
+  img.src = src
+  await img.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = img.naturalWidth
+  canvas.height = img.naturalHeight
+  const ctx = canvas.getContext('2d')!
+  ctx.drawImage(img, 0, 0)
+  return ctx.getImageData(0, 0, canvas.width, canvas.height)
+}
+
+/** A PNG data URL of a `size` × `size` opaque image: white left, dark right. */
+function halvesPng(size: number) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, size, size)
+  ctx.fillStyle = '#111827'
+  ctx.fillRect(size / 2, 0, size / 2, size)
+  return canvas.toDataURL('image/png')
+}
+
 describe('readLogoShape', () => {
   // Opaque: white on the left half, blue on the right. With a viewBox and no
   // size of its own, the browser gives it a small natural size.
@@ -58,31 +90,6 @@ describe('readLogoShape', () => {
         "<rect width='100' height='100' fill='#ffffff'/>" +
         "<rect x='50' width='50' height='100' fill='#1d4ed8'/></svg>"
     )
-
-  /** The RGBA pixels of an image, at its natural size. */
-  async function pixelsOf(src: string) {
-    const img = new Image()
-    img.src = src
-    await img.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = img.naturalWidth
-    canvas.height = img.naturalHeight
-    const ctx = canvas.getContext('2d')!
-    ctx.drawImage(img, 0, 0)
-    return ctx.getImageData(0, 0, canvas.width, canvas.height)
-  }
-
-  /** A PNG data URL of a `size` × `size` opaque image: white left, dark right. */
-  function halvesPng(size: number) {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = size
-    const ctx = canvas.getContext('2d')!
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, size, size)
-    ctx.fillStyle = '#111827'
-    ctx.fillRect(size / 2, 0, size / 2, size)
-    return canvas.toDataURL('image/png')
-  }
 
   it('reads the mask of an opaque logo with its white keyed out', async () => {
     const shape = await readLogoShape(HALVES_SVG, 600)
@@ -138,5 +145,49 @@ describe('readLogoShape', () => {
 
   it("resolves null for an image that doesn't load", async () => {
     expect(await readLogoShape('data:image/png;base64,AAAA', 600)).toBeNull()
+  })
+})
+
+describe('readImageShape', () => {
+  const svg = (body: string) =>
+    'data:image/svg+xml,' +
+    encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 50'>${body}</svg>`)
+
+  it('reads the opaque pixels of an image with transparency, at 256 on its longest edge', async () => {
+    const shape = await readImageShape(svg("<rect width='50' height='50'/>"))
+    expect(shape?.keyed).toBe(false)
+    expect(shape?.mask).toHaveLength(128)
+    expect(shape?.mask[0]).toBe('1'.repeat(128) + '0'.repeat(128))
+  })
+
+  it('takes the white of an image without transparency as the outside', async () => {
+    const shape = await readImageShape(halvesPng(256))
+    expect(shape?.keyed).toBe(true)
+    expect(shape?.mask[0]).toBe('0'.repeat(128) + '1'.repeat(128))
+  })
+
+  it('reads an SVG drawn at 256, its anti-aliased edge no fatter than the shape', async () => {
+    const shape = await readImageShape(svg("<circle cx='50' cy='25' r='20'/>"))
+    const area = Math.PI * (0.2 * 256) ** 2
+    const inside = shape!.mask.join('').replace(/0/g, '').length
+    expect(Math.abs(inside - area) / area).toBeLessThan(0.02)
+  })
+
+  it("resolves null for an image that doesn't load", async () => {
+    expect(await readImageShape('data:image/png;base64,AAAA')).toBeNull()
+  })
+})
+
+describe('shrinkShapeImage', () => {
+  it('redraws a large raster image at 256 on its longest edge', async () => {
+    const { width, height } = await pixelsOf(await shrinkShapeImage(halvesPng(1024)))
+    expect([width, height]).toEqual([256, 256])
+  })
+
+  it('keeps a small image, an SVG and an image that does not load as they are', async () => {
+    const vector = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"
+    for (const src of [halvesPng(64), vector, 'data:image/png;base64,AAAA']) {
+      expect(await shrinkShapeImage(src)).toBe(src)
+    }
   })
 })

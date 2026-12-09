@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { renderQrFragment, wrapAsSvg } from './svg'
 import { buildMatrix } from '../matrix'
-import { DEFAULT_CONFIG, type ResolvedQRCodeConfig } from '../types'
+import { layoutShape } from './shapes'
+import { DEFAULT_CONFIG, type QRShape, type ResolvedQRCodeConfig } from '../types'
 
 function baseConfig(overrides: Partial<ResolvedQRCodeConfig> = {}): ResolvedQRCodeConfig {
   return {
@@ -105,5 +106,60 @@ describe('renderQrFragment + wrapAsSvg', () => {
     const zero = renderQrFragment(baseConfig({ margin: 0 }))
     const four = renderQrFragment(baseConfig({ margin: 4 }))
     expect(zero.fragment).not.toBe(four.fragment)
+  })
+})
+
+describe('renderQrFragment with a shape', () => {
+  /** The cells a `square`-dot path draws, given where its grid starts. */
+  function cellsOf(fragment: string, cls: string, x0: number, y0: number, size: number) {
+    const d = new RegExp(`class="${cls}"[^>]* d="([^"]*)"`).exec(fragment)?.[1] ?? ''
+    return [...d.matchAll(/M([-\d.e]+) ([-\d.e]+)h/g)]
+      .map(
+        ([, x, y]) =>
+          `${Math.round((Number(y) - y0) / size)},${Math.round((Number(x) - x0) / size)}`
+      )
+      .sort()
+  }
+
+  it('renders a square exactly as no shape at all', () => {
+    expect(renderQrFragment(baseConfig({ shape: 'square', margin: 2 })).fragment).toBe(
+      renderQrFragment(baseConfig({ margin: 2 })).fragment
+    )
+  })
+
+  it('draws decoys only with a shape', () => {
+    expect(renderQrFragment(baseConfig()).fragment).not.toContain('qr-shape-fill')
+    const shapes: QRShape[] = ['circle', 'heart', 'triangle', { mask: ['111', '111', '111'] }]
+    for (const shape of shapes) {
+      expect(renderQrFragment(baseConfig({ shape })).fragment).toContain('class="qr-shape-fill"')
+    }
+  })
+
+  for (const shape of ['circle', 'heart', 'triangle'] as const) {
+    it(`draws the same code inside the ${shape}, only smaller`, () => {
+      const plain = baseConfig({ margin: 1 })
+      const shaped = baseConfig({ margin: 1, shape })
+      const { count } = buildMatrix(plain.data, plain.errorCorrectionLevel)
+      const layout = layoutShape(shape, count)!
+      const plainSize = 200 / (count + 2)
+      const shapedSize = 200 / (layout.gridSize + 2)
+      const shapedCells = cellsOf(
+        renderQrFragment(shaped).fragment,
+        'qr-dots',
+        (1 + layout.codeCol) * shapedSize,
+        (1 + layout.codeRow) * shapedSize,
+        shapedSize
+      )
+      expect(shapedCells.length).toBeGreaterThan(0)
+      expect(shapedCells).toEqual(
+        cellsOf(renderQrFragment(plain).fragment, 'qr-dots', plainSize, plainSize, plainSize)
+      )
+    })
+  }
+
+  it('draws a shape it falls back on as a square', () => {
+    expect(renderQrFragment(baseConfig({ shape: { mask: ['0'] } })).fragment).toBe(
+      renderQrFragment(baseConfig()).fragment
+    )
   })
 })
