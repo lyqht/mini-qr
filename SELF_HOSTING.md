@@ -290,3 +290,11 @@ The app saves the last design in the browser's local storage, including the data
 ## Customization Example
 
 An example of a self-hosted website with a modified MiniQR app with specific language and preset: https://qrcode.outils.restosducoeur.org/
+
+## Community Guides
+
+Step-by-step guides written by the community. They are not maintained by this project, so some details may be out of date.
+
+- [How to Install Mini QR on Your Synology NAS](https://mariushosting.com/how-to-install-mini-qr-on-your-synology-nas/) by Marius Hosting
+- [Installer Mini QR Code Generator avec Docker](https://belginux.com/installer-mini-qr-code-generator-avec-docker/) by belginux (French)
+- [Générer des codes QR depuis son NAS Synology avec Mini QR](https://www.computasys.com/generer-des-codes-qr-depuis-son-nas-synology-avec-mini-qr/) by ComputaSYS (French)
