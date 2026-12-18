@@ -176,6 +176,7 @@ We would only re-implement if we needed features the library doesn't expose — 
 Everything _after_ the matrix:
 
 - [`render/svg.ts`](src/lib/qr-code/render/svg.ts), [`render/dots.ts`](src/lib/qr-code/render/dots.ts), [`render/corners.ts`](src/lib/qr-code/render/corners.ts), [`render/neighbors.ts`](src/lib/qr-code/render/neighbors.ts), [`render/image.ts`](src/lib/qr-code/render/image.ts) — emit one aggregated `<path>` per element class. This is what makes the SVG export real vector instead of a base64 raster.
+- [`render/shapes.ts`](src/lib/qr-code/render/shapes.ts) — lays the code out in a circle, heart, triangle or custom mask, and picks the decoy dots around it.
 - [`render/canvas.ts`](src/lib/qr-code/render/canvas.ts) — rasterises the generated SVG to PNG / JPG via `<canvas>`.
 - [`frame.ts`](src/lib/qr-code/frame.ts) — composes a frame (border + caption) around the QR.
 - [`legacy-adapter.ts`](src/lib/qr-code/legacy-adapter.ts) + [`legacy-types.ts`](src/lib/qr-code/legacy-types.ts) — drop-in for the old `qr-code-styling` types so the preset JSON shape and saved-config storage format stay byte-stable.
