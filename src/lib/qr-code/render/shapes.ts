@@ -103,7 +103,8 @@ function rasterize(inside: (u: number, v: number) => boolean): Mask {
 
 function maskFromRows(rows: string[]): Mask {
   const height = rows.length
-  const width = Math.max(0, ...rows.map((row) => row.length))
+  let width = 0
+  for (const row of rows) width = Math.max(width, row.length)
   const cells = new Uint8Array(width * height)
   for (let y = 0; y < height; y++) {
     const row = rows[y]
@@ -194,6 +195,24 @@ function largestSquare(mask: Mask): { x: number; y: number; size: number } {
 }
 
 /**
+ * Cells across what a code of `count` modules is drawn on: its shape's grid
+ * (ShapeLayout.gridSize), or `count` for a plain square. Unlike layoutShape it
+ * looks at no cell, so it is cheap to call on every edit.
+ */
+export function shapeGridSize(shape: QRShape | undefined, count: number): number {
+  const prepared = prepareShape(shape)
+  return prepared ? gridSizeIn(prepared, count) : count
+}
+
+function gridSizeIn(prepared: PreparedShape, count: number): number {
+  // One module of room more than the code needs absorbs the rounding of its
+  // position to whole cells, so it stays inside the square. An even difference
+  // keeps a centred code exactly centred.
+  const gridSize = Math.ceil((count + 1) / prepared.squareSide)
+  return (gridSize - count) % 2 ? gridSize + 1 : gridSize
+}
+
+/**
  * Lays a code of `count` modules out in its shape: centred on the largest
  * square inside the shape, on a grid just large enough for it to fit there.
  * Null when the code is drawn as a plain square.
@@ -201,11 +220,7 @@ function largestSquare(mask: Mask): { x: number; y: number; size: number } {
 export function layoutShape(shape: QRShape | undefined, count: number): ShapeLayout | null {
   const prepared = prepareShape(shape)
   if (!prepared) return null
-  // One module of room more than the code needs absorbs the rounding of its
-  // position to whole cells, so it stays inside the square. An even difference
-  // keeps a centred code exactly centred.
-  let gridSize = Math.ceil((count + 1) / prepared.squareSide)
-  if ((gridSize - count) % 2) gridSize++
+  const gridSize = gridSizeIn(prepared, count)
   const place = (centre: number) =>
     Math.min(gridSize - count, Math.max(0, Math.round(centre * gridSize - count / 2)))
   // A cell is in the shape when at least half of it is, going by 4 × 4 samples.

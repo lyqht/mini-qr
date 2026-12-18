@@ -45,6 +45,7 @@ import { generateBatchExportFilename, processCsvDataForBatch } from '@/utils/csv
 import { getNumericCSSValue } from '@/utils/formatting'
 import {
   isSvgLogo,
+  labelImageDataUrl,
   readImageShape,
   readLogoShape,
   shrinkShapeImage,
@@ -65,6 +66,7 @@ import {
 import {
   allQrCodePresets,
   defaultPreset,
+  isSafeImageUrl,
   isValidQRCodeConfig,
   readHideBackgroundDots,
   readQrShape,
@@ -102,13 +104,13 @@ import QRDataTooLongNotice from '@/components/QRDataTooLongNotice.vue'
 import {
   buildMatrix,
   fixIconifyUrl,
-  layoutShape,
   MAX_DATA_BYTES,
   measureQRCapacity,
   prepareShape,
   PREVIEW_FRAME_FONT_SIZE,
   PREVIEW_QR_SIZE as PREVIEW_QRCODE_DIM_UNIT,
   resolveEffectiveErrorCorrectionLevel,
+  shapeGridSize,
   type CornerDotType,
   type CornerSquareType,
   type DotType,
@@ -301,8 +303,14 @@ const QR_SHAPES: { value: ShapeType; label: string }[] = [
 ]
 const qrShape = ref<ShapeType>('square')
 const shapeImage = ref('')
+// Custom reads its image only once the address is complete and safe. Until
+// then the code is drawn, and saved, as a square: a half-typed address
+// ("data:") would fail isValidQRCodeConfig, and with it the whole saved config.
+const usesCustomShape = computed(
+  () => qrShape.value === 'custom' && shapeImage.value !== '' && isSafeImageUrl(shapeImage.value)
+)
 const savedShape = computed<ShapeType>(() =>
-  qrShape.value === 'custom' && !shapeImage.value ? 'square' : qrShape.value
+  qrShape.value === 'custom' && !usesCustomShape.value ? 'square' : qrShape.value
 )
 
 watch(
@@ -411,36 +419,56 @@ const qrCodeProps = computed<StyledQRCodeProps>(() => ({
   ...(savedShape.value === 'custom' ? { shapeOptions: { image: shapeImage.value } } : {})
 }))
 
-// A custom shape follows its image's pixels: undefined = not read yet, null =
-// unreadable. Until it is read the code is drawn as a square.
+// A custom shape follows its image's pixels. Those are read once Custom is in
+// use: undefined = not read yet, null = unreadable. Until they are read the code
+// is drawn as a square. A failed read isn't final: one runs each time Custom is
+// chosen.
 const customShape = ref<ImageShape | null>()
-const usesCustomShape = computed(() => qrShape.value === 'custom' && shapeImage.value !== '')
 async function loadCustomShape() {
   const src = shapeImage.value
   const shape = await readImageShape(fixIconifyUrl(src))
   if (shapeImage.value === src) customShape.value = shape
 }
-watch(shapeImage, (src) => {
-  customShape.value = undefined
-  if (src) loadCustomShape()
+// A new web address is read once it has stayed the same for a moment, so typing
+// one doesn't read it at every keystroke: the same wait as the data's
+// (dataDebounceTimer). A data: URL comes whole, from an upload or a paste, and
+// is read at once.
+const SHAPE_URL_DEBOUNCE_MS = 500
+let customShapeTimer: ReturnType<typeof setTimeout> | undefined
+watch([shapeImage, usesCustomShape], ([src, usesShape], previous) => {
+  const isNewImage = src !== previous?.[0]
+  if (isNewImage) customShape.value = undefined
+  clearTimeout(customShapeTimer)
+  if (!usesShape || customShape.value) return
+  if (isNewImage && !src.startsWith('data:')) {
+    customShapeTimer = setTimeout(loadCustomShape, SHAPE_URL_DEBOUNCE_MS)
+  } else {
+    loadCustomShape()
+  }
 })
-// A failed read isn't final: choosing Custom reads the image again.
+// Choosing Custom again when it is already chosen changes nothing to watch.
 function retryCustomShape(shape: ShapeType) {
-  if (shape === 'custom' && customShape.value === null) loadCustomShape()
+  if (shape === 'custom' && usesCustomShape.value && customShape.value === null) {
+    loadCustomShape()
+  }
 }
 // The shape as the library draws it.
 const drawnShape = computed<QRShape>(() => {
   if (qrShape.value !== 'custom') return qrShape.value
   return customShape.value ? { mask: customShape.value.mask } : 'square'
 })
+// A custom shape without a usable image is drawn as a plain square too.
+const isDrawnAsSquare = computed(() => prepareShape(drawnShape.value) === null)
 const customShapeHint = computed(() => {
-  if (!usesCustomShape.value || customShape.value === undefined) return ''
-  if (customShape.value === null) {
+  if (qrShape.value !== 'custom' || !shapeImage.value) return ''
+  // An address it won't read (not an image, or half-typed) is as good as unreadable.
+  if (!usesCustomShape.value || customShape.value === null) {
     return shapeImage.value.startsWith('data:')
       ? t("Can't read this image's shape.")
       : t("Can't read this image's shape. Try uploading it.")
   }
-  if (!prepareShape(drawnShape.value)) {
+  if (customShape.value === undefined) return ''
+  if (isDrawnAsSquare.value) {
     return t('This shape leaves too little room for the QR code.')
   }
   return customShape.value.keyed ? t('No transparency — treating white as transparent') : ''
@@ -554,22 +582,24 @@ function uploadShapeImage() {
   })
 }
 
-/** Lets the user pick an image file, and hands it over as a data URL. */
+/**
+ * Lets the user pick an image file, and hands it over as a data URL labelled
+ * with its image type, also for a file without an extension.
+ */
 function pickImageFile(onLoad: (dataUrl: string) => void) {
   const imageInput = document.createElement('input')
   imageInput.type = 'file'
   imageInput.accept = 'image/*'
   imageInput.onchange = (event: Event) => {
     const target = event.target as HTMLInputElement
-    if (target.files) {
-      const file = target.files[0]
-      const reader = new FileReader()
-      reader.onload = (event: ProgressEvent<FileReader>) => {
-        const target = event.target as FileReader
-        onLoad(target.result as string)
-      }
-      reader.readAsDataURL(file)
+    const file = target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (event: ProgressEvent<FileReader>) => {
+      const target = event.target as FileReader
+      onLoad(labelImageDataUrl(target.result as string))
     }
+    reader.readAsDataURL(file)
   }
   imageInput.click()
 }
@@ -691,8 +721,7 @@ const dataTooLongAnnouncement = computed(() =>
 const exportQuietZoneModules = computed(() => Math.max(0, Number(margin.value) || 0))
 // Modules across the export: the code's, or its shape's grid, plus the margin.
 function exportModules(count: number) {
-  const across = layoutShape(drawnShape.value, count)?.gridSize ?? count
-  return across + 2 * exportQuietZoneModules.value
+  return shapeGridSize(drawnShape.value, count) + 2 * exportQuietZoneModules.value
 }
 const exportPxPerModule = computed(() => {
   const count = qrCapacity.value.moduleCount
@@ -707,8 +736,9 @@ const isExportSizeTooSmall = computed(
     exportPxPerModule.value < MIN_PX_PER_MODULE
 )
 const recommendedExportSize = computed(() => {
-  const modules = exportModules(qrCapacity.value.moduleCount ?? 0)
-  return Math.ceil((RECOMMENDED_PX_PER_MODULE * modules) / 100) * 100
+  const count = qrCapacity.value.moduleCount
+  if (!count) return null
+  return Math.ceil((RECOMMENDED_PX_PER_MODULE * exportModules(count)) / 100) * 100
 })
 //#endregion
 
@@ -771,20 +801,9 @@ function toFrameStyle(style: Partial<FrameStyle>): FrameStyle {
 }
 
 function uploadFrameBackgroundImage() {
-  const imageInput = document.createElement('input')
-  imageInput.type = 'file'
-  imageInput.accept = 'image/*'
-  imageInput.onchange = (event: Event) => {
-    const target = event.target as HTMLInputElement
-    const file = target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      frameStyle.value = { ...frameStyle.value, backgroundImage: reader.result as string }
-    }
-    reader.readAsDataURL(file)
-  }
-  imageInput.click()
+  pickImageFile((dataUrl) => {
+    frameStyle.value = { ...frameStyle.value, backgroundImage: dataUrl }
+  })
 }
 
 function removeFrameBackgroundImage() {
@@ -2989,7 +3008,7 @@ const updateDataFromModal = (newData: string) => {
                   </label>
                   <!-- The quiet-zone tip is about the space around the code itself;
                        with a shape, the margin goes around the whole shape. -->
-                  <Popover :open="showMarginHint && qrShape === 'square'">
+                  <Popover :open="showMarginHint && isDrawnAsSquare">
                     <PopoverAnchor as-child>
                       <input
                         class="text-input"
@@ -3149,16 +3168,20 @@ const updateDataFromModal = (newData: string) => {
                     id="shape-image-url"
                     rows="1"
                     :placeholder="t('Shape image URL')"
-                    v-model="shapeImage"
+                    v-model.trim="shapeImage"
+                    aria-describedby="custom-shape-hint"
                   />
-                  <p
-                    v-if="customShapeHint"
-                    id="custom-shape-hint"
-                    class="mt-1 text-xs text-gray-500 dark:text-gray-400"
-                  >
-                    {{ customShapeHint }}
-                  </p>
                 </div>
+                <!-- Shown, empty, whatever the shape: screen readers announce a
+                     hint only when it changes in a region already on screen. -->
+                <p
+                  id="custom-shape-hint"
+                  aria-live="polite"
+                  class="text-xs text-gray-500 dark:text-gray-400"
+                  :class="{ 'mt-1': customShapeHint }"
+                >
+                  {{ customShapeHint }}
+                </p>
               </fieldset>
               <div
                 id="dots-squares-settings"

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   isSvgLogo,
   keyOutWhite,
+  labelImageDataUrl,
   opaqueMask,
   readImageShape,
   readLogoShape,
@@ -188,6 +189,33 @@ describe('shrinkShapeImage', () => {
     const vector = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"
     for (const src of [halvesPng(64), vector, 'data:image/png;base64,AAAA']) {
       expect(await shrinkShapeImage(src)).toBe(src)
+    }
+  })
+})
+
+describe('labelImageDataUrl', () => {
+  const untyped = (bytes: string) => 'data:application/octet-stream;base64,' + window.btoa(bytes)
+
+  it('labels an upload without an image type by its first bytes', () => {
+    for (const [bytes, type] of [
+      ['\x89PNG\r\n\x1a\n\0\0\0\rIHDR', 'image/png'],
+      ['\xff\xd8\xff\xe0\0\x10JFIF', 'image/jpeg'],
+      ['GIF89a\x01\0\x01\0', 'image/gif'],
+      ['RIFF\x24\0\0\0WEBPVP8 ', 'image/webp'],
+      ['\0\0\0\x1cftypavif\0\0\0\0', 'image/avif'],
+      ["<?xml version='1.0'?><svg xmlns='http://www.w3.org/2000/svg'/>", 'image/svg+xml'],
+      ["\xef\xbb\xbf\n\n  <svg xmlns='http://www.w3.org/2000/svg'/>", 'image/svg+xml']
+    ]) {
+      expect(labelImageDataUrl(untyped(bytes)), type).toBe(
+        `data:${type};base64,${window.btoa(bytes)}`
+      )
+    }
+  })
+
+  it('keeps a data URL that already names an image type, or holds no image', () => {
+    const typed = 'data:image/png;base64,' + window.btoa('GIF89a')
+    for (const src of [typed, untyped('plain text'), 'data:,<svg/>']) {
+      expect(labelImageDataUrl(src)).toBe(src)
     }
   })
 })

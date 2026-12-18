@@ -118,7 +118,7 @@ export function mergeConfig(
     size: partial.size ?? current.size,
     margin: partial.margin ?? current.margin,
     errorCorrectionLevel: partial.errorCorrectionLevel ?? current.errorCorrectionLevel,
-    shape: partial.shape ?? current.shape,
+    shape: 'shape' in partial ? partial.shape : current.shape,
     dots: partial.dots ? { ...current.dots, ...partial.dots } : current.dots,
     cornerSquares: partial.cornerSquares
       ? { ...current.cornerSquares, ...partial.cornerSquares }

@@ -130,6 +130,26 @@ test.describe('QR Code Creation and Management', () => {
       fs.rmSync(ownTempDir, { recursive: true, force: true })
     })
 
+    test('keeps the saved config when the logo is uploaded from a file without an extension', async ({
+      page
+    }) => {
+      const png = await sharp({
+        create: { width: 64, height: 64, channels: 4, background: '#e11d48' }
+      })
+        .png()
+        .toBuffer()
+      await page.locator('#dots-color').fill('#222222')
+      const fileChooserPromise = page.waitForEvent('filechooser')
+      await page.locator('label[for="image-url"] + button').click()
+      // A file picker gives a file without an extension no type.
+      await (await fileChooserPromise).setFiles({ name: 'logo', mimeType: '', buffer: png })
+      await expect(page.locator('#image-url')).toHaveValue(/^data:image\/png;base64,/)
+
+      await page.reload()
+      await expect(page.locator('#dots-color')).toHaveValue('#222222')
+      await expect(page.locator('#image-url')).toHaveValue(/^data:image\/png;base64,/)
+    })
+
     test('should save and load QR config with a frame via file', async ({ page }) => {
       await page.locator('#data').fill(testDataWithFrame)
       await openFrameSettings(page)

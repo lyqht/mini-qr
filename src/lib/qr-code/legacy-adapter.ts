@@ -56,10 +56,7 @@ function clampCornerDotShape(value: CornerDotType | undefined): CornerDotShape {
     : CORNER_DOT_FALLBACK
 }
 
-/**
- * 'custom' is the mask read from its image, or a square while there is none.
- * Always a concrete shape, so an update back to square isn't skipped.
- */
+/** 'custom' is the mask read from its image, or a square while there is none. */
 function clampShape(value: ShapeType | undefined, mask: string[] | undefined): QRShape {
   if (value === 'custom') return mask?.length ? { mask } : 'square'
   return QR_SHAPES.has(value as QRShapeName) ? (value as QRShapeName) : 'square'

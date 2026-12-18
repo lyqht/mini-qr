@@ -195,3 +195,35 @@ export async function shrinkShapeImage(src: string): Promise<string> {
     return src
   }
 }
+
+// Enough of a file's start to tell its image type: the longest signature below
+// ends at byte 12, and an SVG's "<" may come after a byte-order mark and some
+// blank lines.
+const IMAGE_HEAD_BYTES = 64
+
+/**
+ * The data URL of an uploaded image, labelled with its image type. The browser
+ * types a file by its extension, so one without reads as
+ * data:application/octet-stream, which a saved config doesn't accept
+ * (isSafeImageUrl): its first bytes tell its type instead. A data URL that
+ * already names an image type, or whose bytes match none, is kept as it is.
+ */
+export function labelImageDataUrl(dataUrl: string): string {
+  const header = /^data:([^,]*);base64,/i.exec(dataUrl)
+  if (!header || /^image\//i.test(header[1])) return dataUrl
+  const base64 = dataUrl.slice(header[0].length)
+  const type = imageTypeOf(window.atob(base64.slice(0, Math.ceil(IMAGE_HEAD_BYTES / 3) * 4)))
+  return type ? `data:${type};base64,${base64}` : dataUrl
+}
+
+/** The image type a file's first bytes (as a binary string) say it has, or null. */
+function imageTypeOf(head: string): string | null {
+  if (head.startsWith('\x89PNG')) return 'image/png'
+  if (head.startsWith('\xff\xd8\xff')) return 'image/jpeg'
+  if (head.startsWith('GIF8')) return 'image/gif'
+  if (head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP') return 'image/webp'
+  if (/^ftypavi[fs]$/.test(head.slice(4, 12))) return 'image/avif'
+  // The one text format: an SVG starts with "<" (<svg, <?xml or a comment).
+  if (/^(\xef\xbb\xbf)?\s*</.test(head)) return 'image/svg+xml'
+  return null
+}

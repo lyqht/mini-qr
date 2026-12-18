@@ -3,6 +3,7 @@ import {
   buildShapeFill,
   layoutShape,
   prepareShape,
+  shapeGridSize,
   type PreparedShape,
   type ShapeLayout
 } from './shapes'
@@ -155,6 +156,7 @@ describe('layoutShape', () => {
         const { gridSize, codeRow, codeCol, inShape } = layout(shape, count)
         const label = `${name}, version ${version}`
         expect((gridSize - count) % 2, label).toBe(0)
+        expect(shapeGridSize(shape, count), label).toBe(gridSize)
         // The code's corners lie inside the shape (just inside them, to stay off the edge).
         const e = 1e-9
         for (const [r, c] of [
@@ -181,6 +183,12 @@ describe('layoutShape', () => {
       }
     })
   }
+
+  it("gives a code drawn as a plain square its own size as the grid's", () => {
+    expect(shapeGridSize('square', 21)).toBe(21)
+    expect(shapeGridSize(undefined, 21)).toBe(21)
+    expect(shapeGridSize({ mask: mask(31, 10, () => true) }, 21)).toBe(21)
+  })
 
   it('centres the code in a circle exactly', () => {
     for (const count of [21, 25, 57, 177]) {

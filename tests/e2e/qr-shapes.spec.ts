@@ -35,6 +35,7 @@ const OPAQUE_LOGO = svgUrl(
 )
 
 const TOO_LITTLE_ROOM_HINT = 'This shape leaves too little room for the QR code.'
+const CANT_READ_REMOTE_HINT = "Can't read this image's shape. Try uploading it."
 const NO_TRANSPARENCY_HINT = 'No transparency — treating white as transparent'
 
 // A config file as the app saves it.
@@ -92,6 +93,26 @@ async function isCornerBlank(image: Buffer): Promise<boolean> {
   return true
 }
 
+// BLOB on another site, which lets the app read it only once `readable` is set.
+const REMOTE_SHAPE = 'https://shapes.test/blob.svg'
+async function serveRemoteShape(page: Page) {
+  const site = { readable: false, requests: 0 }
+  await page.route(
+    (url) => url.hostname === 'shapes.test',
+    (route) => {
+      site.requests++
+      return route.fulfill({
+        contentType: 'image/svg+xml',
+        body: BLOB,
+        headers: site.readable
+          ? { 'access-control-allow-origin': '*' }
+          : { 'access-control-allow-origin': 'https://elsewhere.test' }
+      })
+    }
+  )
+  return site
+}
+
 const shapeRadio = (page: Page, shape: string) => page.locator(`#qr-shape-${shape}`)
 const decoys = (page: Page) => page.locator('#element-to-export path.qr-shape-fill')
 
@@ -135,8 +156,9 @@ test.describe('QR code shapes', () => {
       const props = (await savedConfig(page)).props
       expect(props).not.toHaveProperty('shape')
       expect(props).not.toHaveProperty('shapeOptions')
-      // Custom without an image is drawn as a square, and saved as one.
+      // Custom without an image (spaces don't count) is drawn as a square, and saved as one.
       await shapeRadio(page, 'custom').check()
+      await page.locator('#shape-image-url').fill('  ')
       const customProps = (await savedConfig(page)).props
       expect(customProps).not.toHaveProperty('shape')
       expect(customProps).not.toHaveProperty('shapeOptions')
@@ -160,6 +182,20 @@ test.describe('QR code shapes', () => {
         (await page.evaluate(() => localStorage.getItem('qrCodeConfig'))) ?? 'null'
       )
       expect(stored.props.shapeOptions).toEqual({ image: STAR_OUTLINE })
+    })
+
+    test('saves a half-typed image address as a square, so the rest of the config still loads', async ({
+      page
+    }) => {
+      await page.locator('#dots-color').fill('#222222')
+      await shapeRadio(page, 'custom').check()
+      await page.locator('#shape-image-url').fill('data:')
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('qrCodeConfig')))
+        .toContain('#222222')
+      await page.reload()
+      await expect(page.locator('#dots-color')).toHaveValue('#222222')
+      await expect(shapeRadio(page, 'square')).toBeChecked()
     })
 
     test('stores an uploaded image small, as only its outline is used', async ({ page }) => {
@@ -189,30 +225,50 @@ test.describe('QR code shapes', () => {
     test('draws a square for an image it cannot read, and reads it when Custom is clicked again', async ({
       page
     }) => {
-      const remote = 'https://shapes.test/blob.svg'
-      let readable = false
-      await page.route(
-        (url) => url.hostname === 'shapes.test',
-        (route) =>
-          route.fulfill({
-            contentType: 'image/svg+xml',
-            body: BLOB,
-            headers: readable
-              ? { 'access-control-allow-origin': '*' }
-              : { 'access-control-allow-origin': 'https://elsewhere.test' }
-          })
-      )
+      const site = await serveRemoteShape(page)
       await shapeRadio(page, 'custom').check()
-      await page.locator('#shape-image-url').fill(remote)
-      await expect(page.locator('#custom-shape-hint')).toHaveText(
-        "Can't read this image's shape. Try uploading it."
-      )
+      await page.locator('#shape-image-url').fill(REMOTE_SHAPE)
+      await expect(page.locator('#custom-shape-hint')).toHaveText(CANT_READ_REMOTE_HINT)
       await expect(decoys(page)).toHaveCount(0)
 
-      readable = true
+      site.readable = true
       await shapeRadio(page, 'custom').click()
       await expect(decoys(page)).toHaveCount(1)
-      await expect(page.locator('#custom-shape-hint')).toHaveCount(0)
+      await expect(page.locator('#custom-shape-hint')).toBeEmpty()
+    })
+
+    test('reads an image it could not read again when a config chooses Custom again', async ({
+      page
+    }) => {
+      const site = await serveRemoteShape(page)
+      await shapeRadio(page, 'custom').check()
+      await page.locator('#shape-image-url').fill(REMOTE_SHAPE)
+      await expect(page.locator('#custom-shape-hint')).toHaveText(CANT_READ_REMOTE_HINT)
+      await shapeRadio(page, 'square').check()
+
+      site.readable = true
+      await loadConfigFile(page, { shape: 'custom', shapeOptions: { image: REMOTE_SHAPE } })
+      await expect(decoys(page)).toHaveCount(1)
+      await expect(page.locator('#custom-shape-hint')).toBeEmpty()
+    })
+
+    test('reads a typed address once typing pauses, not at every keystroke', async ({ page }) => {
+      const site = await serveRemoteShape(page)
+      site.readable = true
+      await shapeRadio(page, 'custom').check()
+      await page.locator('#shape-image-url').pressSequentially(REMOTE_SHAPE)
+      await expect(decoys(page)).toHaveCount(1)
+      expect(site.requests).toBe(1)
+    })
+
+    test("draws a square for an address that doesn't say it is an image, and says why", async ({
+      page
+    }) => {
+      await shapeRadio(page, 'custom').check()
+      await page.locator('#shape-image-url').fill(blobPng.replace('data:image/png', 'data:'))
+      await expect(page.locator('#custom-shape-hint')).toHaveText("Can't read this image's shape.")
+      await expect(decoys(page)).toHaveCount(0)
+      expect((await savedConfig(page)).props).not.toHaveProperty('shape')
     })
 
     test('says when it takes the white of an image as the outside', async ({ page }) => {
@@ -343,7 +399,9 @@ test.describe('QR code shapes', () => {
     await expect(page.locator('#export-size-warning')).toBeVisible()
   })
 
-  test('shows the quiet-zone tip on the margin only for a square code', async ({ page }) => {
+  test('shows the quiet-zone tip on the margin only for a code drawn as a square', async ({
+    page
+  }) => {
     const tip = page.getByText(/^Suggested: 4 modules/)
     await page.locator('#margin').focus()
     await expect(tip).toBeVisible()
@@ -352,5 +410,12 @@ test.describe('QR code shapes', () => {
     await shapeRadio(page, 'circle').check()
     await page.locator('#margin').focus()
     await expect(tip).toHaveCount(0)
+    await page.locator('#margin').blur()
+    // A custom shape it can't use is drawn as a square.
+    await shapeRadio(page, 'custom').check()
+    await page.locator('#shape-image-url').fill(THIN_BAR)
+    await expect(page.locator('#custom-shape-hint')).toHaveText(TOO_LITTLE_ROOM_HINT)
+    await page.locator('#margin').focus()
+    await expect(tip).toBeVisible()
   })
 })

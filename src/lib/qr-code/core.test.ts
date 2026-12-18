@@ -61,4 +61,8 @@ describe('mergeConfig shape', () => {
     expect(mergeConfig(current, { shape: 'triangle' }).shape).toBe('triangle')
     expect(mergeConfig(current, { shape: 'square' }).shape).toBe('square')
   })
+
+  it('goes back to a square when partial sets the shape to undefined', () => {
+    expect(mergeConfig(makeCurrent({ shape: 'heart' }), { shape: undefined }).shape).toBeUndefined()
+  })
 })
