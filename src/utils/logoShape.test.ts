@@ -195,26 +195,36 @@ describe('shrinkShapeImage', () => {
 
 describe('labelImageDataUrl', () => {
   const untyped = (bytes: string) => 'data:application/octet-stream;base64,' + window.btoa(bytes)
+  const png = '\x89PNG\r\n\x1a\n\0\0\0\rIHDR'
 
   it('labels an upload without an image type by its first bytes', () => {
     for (const [bytes, type] of [
-      ['\x89PNG\r\n\x1a\n\0\0\0\rIHDR', 'image/png'],
+      [png, 'image/png'],
       ['\xff\xd8\xff\xe0\0\x10JFIF', 'image/jpeg'],
       ['GIF89a\x01\0\x01\0', 'image/gif'],
       ['RIFF\x24\0\0\0WEBPVP8 ', 'image/webp'],
-      ['\0\0\0\x1cftypavif\0\0\0\0', 'image/avif'],
-      ["<?xml version='1.0'?><svg xmlns='http://www.w3.org/2000/svg'/>", 'image/svg+xml'],
-      ["\xef\xbb\xbf\n\n  <svg xmlns='http://www.w3.org/2000/svg'/>", 'image/svg+xml']
+      ['\0\0\0\x1cftypavif\0\0\0\0', 'image/avif']
     ]) {
       expect(labelImageDataUrl(untyped(bytes)), type).toBe(
         `data:${type};base64,${window.btoa(bytes)}`
       )
     }
+    // A file the browser can't type at all, in case one says so with no type.
+    expect(labelImageDataUrl('data:;base64,' + window.btoa(png))).toBe(
+      'data:image/png;base64,' + window.btoa(png)
+    )
   })
 
-  it('keeps a data URL that already names an image type, or holds no image', () => {
-    const typed = 'data:image/png;base64,' + window.btoa('GIF89a')
-    for (const src of [typed, untyped('plain text'), 'data:,<svg/>']) {
+  it('keeps any other data URL as it is: typed, not a raster image, or not base64', () => {
+    const svg = "<svg xmlns='http://www.w3.org/2000/svg'/>"
+    for (const src of [
+      'data:image/png;base64,' + window.btoa('GIF89a'),
+      'data:text/html;base64,' + window.btoa(png),
+      untyped('plain text'),
+      untyped(svg),
+      'data:application/octet-stream;base64,not*base64',
+      'data:,' + svg
+    ]) {
       expect(labelImageDataUrl(src)).toBe(src)
     }
   })
