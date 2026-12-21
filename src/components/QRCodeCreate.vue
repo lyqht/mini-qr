@@ -2160,17 +2160,6 @@ const updateDataFromModal = (newData: string) => {
                   </svg>
                 </button>
               </div>
-              <p
-                v-if="!isDrawnAsSquare && !showFrame"
-                id="shape-export-note"
-                class="w-full max-w-xs text-center text-xs text-gray-600 [contain:inline-size] dark:text-gray-400"
-              >
-                {{
-                  t(
-                    'PNG and SVG are transparent outside the shape. JPG has no transparency, so it is white there.'
-                  )
-                }}
-              </p>
             </div>
           </section>
 
@@ -3006,20 +2995,6 @@ const updateDataFromModal = (newData: string) => {
                   :class="{ 'mt-1': customShapeHint }"
                 >
                   {{ customShapeHint }}
-                </p>
-                <p
-                  v-if="!isDrawnAsSquare"
-                  id="shape-background-note"
-                  class="mt-1 text-xs text-gray-600 dark:text-gray-400"
-                >
-                  {{ t('Exports are transparent outside the shape.') }}
-                  <template v-if="!includeBackground">
-                    {{
-                      t(
-                        'With no background, phones can only read the code on a page that contrasts with its dots, such as a light page for dark dots.'
-                      )
-                    }}
-                  </template>
                 </p>
               </fieldset>
               <div

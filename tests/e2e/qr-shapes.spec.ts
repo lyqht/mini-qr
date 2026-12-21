@@ -438,26 +438,6 @@ test.describe('QR code shapes', () => {
       await shapeRadio(page, 'square').check()
       await expect(page.locator('#border-radius')).toBeVisible()
     })
-
-    test('says that exports are transparent around a shape, and JPG is white there', async ({
-      page
-    }) => {
-      const notes = page.locator('#shape-background-note, #shape-export-note')
-      await expect(notes).toHaveCount(0)
-      await shapeRadio(page, 'circle').check()
-      const backgroundNote = page.locator('#shape-background-note')
-      await expect(backgroundNote).toHaveText('Exports are transparent outside the shape.')
-      await expect(page.locator('#shape-export-note')).toContainText('JPG')
-      // With no background, only the page is behind the dots.
-      await page.locator('#with-background').uncheck()
-      await expect(backgroundNote).toContainText('contrasts with its dots')
-      await page.locator('#with-background').check()
-      // A custom shape it can't use is drawn as a square.
-      await shapeRadio(page, 'custom').check()
-      await page.locator('#shape-image-url').fill(THIN_BAR)
-      await expect(page.locator('#custom-shape-hint')).toHaveText(TOO_LITTLE_ROOM_HINT)
-      await expect(notes).toHaveCount(0)
-    })
   })
 
   test('warns that the export is too small sooner with a shape', async ({ page }) => {
@@ -475,16 +455,10 @@ test.describe('QR code shapes', () => {
     await page.setViewportSize({ width: 1400, height: 900 })
     await loadConfigFile(page, { width: 200, height: 200 })
     const settings = page.locator('#qr-shape-settings')
-    // Where the settings start and how wide they are; a shape adds a note below them.
-    const place = async () => {
-      const { x, y, width } = (await settings.boundingBox())!
-      return { x, y, width }
-    }
-    const before = await place()
+    const before = await settings.boundingBox()
     await shapeRadio(page, 'triangle').check()
     await expect(page.locator('#export-size-warning')).toBeVisible()
-    await expect(page.locator('#shape-export-note')).toBeVisible()
-    expect(await place()).toEqual(before)
+    expect(await settings.boundingBox()).toEqual(before)
   })
 
   test('explains custom shapes on hover', async ({ page }) => {
