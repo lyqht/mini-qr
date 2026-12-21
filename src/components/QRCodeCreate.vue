@@ -3028,6 +3028,9 @@ const updateDataFromModal = (newData: string) => {
                   />
                 </div>
               </div>
+              <!-- The code is square and is exported at the smaller of Width and
+                   Height, so changing one alone wouldn't change the export: typing
+                   in either sets both. (v-model updates its own value first.) -->
               <div
                 class="field-reveal flex w-full flex-col gap-4 sm:flex-row sm:gap-8"
                 v-show="isGroupVisible(['width', 'height', 'borderRadius'])"
@@ -3042,6 +3045,7 @@ const updateDataFromModal = (newData: string) => {
                     type="number"
                     placeholder="width in pixels"
                     v-model="width"
+                    @input="height = width"
                   />
                 </div>
                 <div class="w-full sm:w-1/3" v-show="isFieldVisible('height')">
@@ -3054,6 +3058,7 @@ const updateDataFromModal = (newData: string) => {
                     type="number"
                     placeholder="height in pixels"
                     v-model="height"
+                    @input="width = height"
                   />
                 </div>
                 <div class="w-full sm:w-1/3" v-show="isFieldVisible('borderRadius')">
