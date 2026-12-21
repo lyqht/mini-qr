@@ -128,7 +128,7 @@ onUnmounted(() => {
         <DialogTrigger as-child>
           <button
             class="secondary-button absolute end-4 top-4"
-            :aria-label="t('View changelog')"
+            :aria-label="`${version} – ${t('View changelog')}`"
             :disabled="isLoadingChangelog"
             @click="markAsSeen"
           >

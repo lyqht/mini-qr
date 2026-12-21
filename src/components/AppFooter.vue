@@ -85,7 +85,7 @@ onMounted(() => {
         <DialogTrigger as-child>
           <button
             class="secondary-button relative"
-            :aria-label="t('View changelog')"
+            :aria-label="`${version} – ${t('View changelog')}`"
             :disabled="isLoading"
             @click="markAsSeen"
           >
