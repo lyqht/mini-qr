@@ -399,6 +399,26 @@ test.describe('QR code shapes', () => {
     await expect(page.locator('#export-size-warning')).toBeVisible()
   })
 
+  test("the export-size warning doesn't move the settings", async ({ page }) => {
+    // The warning is wider than the preview; it must wrap instead of widening
+    // the preview's column, which would push the whole settings column aside.
+    await page.setViewportSize({ width: 1400, height: 900 })
+    await loadConfigFile(page, { width: 200, height: 200 })
+    const settings = page.locator('#qr-shape-settings')
+    const before = await settings.boundingBox()
+    await shapeRadio(page, 'triangle').check()
+    await expect(page.locator('#export-size-warning')).toBeVisible()
+    expect(await settings.boundingBox()).toEqual(before)
+  })
+
+  test('explains custom shapes on hover', async ({ page }) => {
+    const note = page.getByText(/^Use an image of the shape/)
+    await page.locator('#custom-shape-info').hover()
+    await expect(note).toBeVisible()
+    await page.mouse.move(0, 0)
+    await expect(note).toBeHidden()
+  })
+
   test('shows the quiet-zone tip on the margin only for a code drawn as a square', async ({
     page
   }) => {
