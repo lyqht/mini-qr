@@ -278,8 +278,8 @@ watch(
   { immediate: true }
 )
 const image = ref()
+// The export size. The code is square: the saved config's height is the same.
 const width = ref()
-const height = ref()
 const margin = ref()
 const showMarginHint = ref(false)
 const imageMargin = ref()
@@ -407,7 +407,7 @@ const qrCodeProps = computed<StyledQRCodeProps>(() => ({
   data: previewData.value,
   image: image.value,
   width: width.value,
-  height: height.value,
+  height: width.value,
   margin: margin.value,
   dotsOptions: dotsOptions.value,
   cornersSquareOptions: cornersSquareOptions.value,
@@ -486,7 +486,7 @@ const logoShape = ref<LogoShape | null>()
 // code's width), and no less than the preview's.
 const svgLogoSize = computed(() => {
   if (!image.value || !isSvgLogo(image.value)) return 0
-  const exportSize = Math.max(Number(width.value) || 0, Number(height.value) || 0)
+  const exportSize = Number(width.value) || 0
   return Math.max(exportSize / 2, PREVIEW_QRCODE_DIM_UNIT)
 })
 async function loadLogoShape() {
@@ -726,7 +726,7 @@ function exportModules(count: number) {
 }
 const exportPxPerModule = computed(() => {
   const count = qrCapacity.value.moduleCount
-  const size = Math.min(Number(width.value) || 0, Number(height.value) || 0)
+  const size = Number(width.value) || 0
   if (!count || !size) return null
   return size / exportModules(count)
 })
@@ -901,8 +901,9 @@ function applySelectedPresetToState() {
   // while changing the visual style. The QR preview will show default text if empty.
 
   image.value = preset.image
-  width.value = preset.width
-  height.value = preset.height
+  // The code was always drawn at the smaller of a config's width and height.
+  const sizes = [preset.width, preset.height].filter((n) => typeof n === 'number')
+  width.value = sizes.length > 0 ? Math.min(...sizes) : preset.width
   margin.value = preset.margin
   imageMargin.value = preset.imageOptions.margin
   imageSize.value = preset.imageOptions.imageSize
@@ -1090,12 +1091,12 @@ const exportDisabledReason = computed(() =>
 
 /**
  * Calculates the dimensions for QR code export
- * The QR is square, so it is exported at the smaller of the configured width and height.
+ * The QR is square, so it is exported at the configured width on each side.
  * When frame is enabled (showFrame = true), dimensions are calculated from the actual rendered
  * element to include the frame's size, scaled by the same factor.
  */
 function getExportDimensions() {
-  const size = Math.min(width.value, height.value)
+  const size = width.value
   const el = showFrame.value ? document.getElementById('element-to-export') : null
   if (!el) {
     return { width: size, height: size }
@@ -1179,7 +1180,7 @@ function buildSvgExportInput() {
     qrBorderRadius: styledBorderRadiusFormatted.value,
     // SVG natural size: the QR's intrinsic dimensions. Frame chrome is added
     // by the lib's renderFramed primitive on top of this.
-    size: { width: width.value, height: height.value }
+    size: { width: width.value, height: width.value }
   }
 }
 
@@ -1902,12 +1903,24 @@ const updateDataFromModal = (newData: string) => {
               t(
                 'At {size}px, each square of this QR code is under {px}px wide, so it may not scan. Export at {recommended}px or larger.',
                 {
-                  size: Math.min(Number(width) || 0, Number(height) || 0),
+                  size: Number(width) || 0,
                   px: MIN_PX_PER_MODULE,
                   recommended: recommendedExportSize
                 }
               )
             }}
+          </div>
+          <!-- Next to the exports it sizes. The code is square, so one size is enough. -->
+          <div class="flex flex-row items-center gap-2" v-show="isFieldVisible('width')">
+            <label for="width" class="!self-center text-base">{{ t('Width (px)') }}</label>
+            <input
+              class="!w-28 !p-2 text-input"
+              id="width"
+              type="number"
+              min="1"
+              placeholder="200"
+              v-model="width"
+            />
           </div>
           <div class="flex flex-col items-center justify-center gap-2">
             <button
@@ -3036,39 +3049,10 @@ const updateDataFromModal = (newData: string) => {
                   />
                 </div>
               </div>
-              <!-- The code is square and is exported at the smaller of Width and
-                   Height, so changing one alone wouldn't change the export: typing
-                   in either sets both. (v-model updates its own value first.) -->
               <div
                 class="field-reveal flex w-full flex-col gap-4 sm:flex-row sm:gap-8"
-                v-show="isGroupVisible(['width', 'height', 'borderRadius'])"
+                v-show="isGroupVisible(['borderRadius'])"
               >
-                <div class="w-full sm:w-1/3" v-show="isFieldVisible('width')">
-                  <label for="width">
-                    {{ t('Width (px)') }}
-                  </label>
-                  <input
-                    class="text-input"
-                    id="width"
-                    type="number"
-                    placeholder="width in pixels"
-                    v-model="width"
-                    @input="height = width"
-                  />
-                </div>
-                <div class="w-full sm:w-1/3" v-show="isFieldVisible('height')">
-                  <label for="height">
-                    {{ t('Height (px)') }}
-                  </label>
-                  <input
-                    class="text-input"
-                    id="height"
-                    type="number"
-                    placeholder="height in pixels"
-                    v-model="height"
-                    @input="width = height"
-                  />
-                </div>
                 <div class="w-full sm:w-1/3" v-show="isFieldVisible('borderRadius')">
                   <label for="border-radius">
                     {{ t('Border radius (px)') }}

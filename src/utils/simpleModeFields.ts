@@ -37,7 +37,6 @@ export const SIMPLE_MODE_FIELD_GROUPS: SimpleFieldGroup[] = [
       { key: 'cornersSquareColor', labelKey: 'Corners Square color' },
       { key: 'cornersDotColor', labelKey: 'Corners Dot color' },
       { key: 'width', labelKey: 'Width (px)' },
-      { key: 'height', labelKey: 'Height (px)' },
       { key: 'borderRadius', labelKey: 'Border radius (px)' },
       { key: 'margin', labelKey: 'Margin (modules)' },
       { key: 'imageMargin', labelKey: 'Image margin (px)' },

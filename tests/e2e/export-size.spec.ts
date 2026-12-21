@@ -15,22 +15,42 @@ test.describe('Export size', () => {
     await expect(page.locator('#download-qr-image-button-png')).toBeEnabled()
   })
 
-  // The code is square and exported at the smaller of Width and Height, so
-  // each field on its own has to change the export.
-  for (const field of ['width', 'height']) {
-    test(`changing ${field} alone changes the exported image`, async ({ page }) => {
-      await page.locator(`#${field}`).fill('500')
-      await expect(page.locator('#width')).toHaveValue('500')
-      await expect(page.locator('#height')).toHaveValue('500')
+  // The code is square, so one setting sizes it: Width, next to the exports.
+  test('Width sets the size of every export', async ({ page }) => {
+    await expect(page.locator('#height')).toHaveCount(0)
+    await page.locator('#width').fill('500')
 
-      const png = await download(page, '#download-qr-image-button-png')
-      expect(await sizeOf(png)).toEqual({ width: 500, height: 500 })
-      const jpg = await download(page, '#download-qr-image-button-jpg')
-      expect(await sizeOf(jpg)).toEqual({ width: 500, height: 500 })
-      const svg = (await download(page, '#download-qr-image-button-svg')).toString('utf8')
-      expect(svg).toMatch(/^<svg\b[^>]*? width="500" height="500"/)
+    const png = await download(page, '#download-qr-image-button-png')
+    expect(await sizeOf(png)).toEqual({ width: 500, height: 500 })
+    const jpg = await download(page, '#download-qr-image-button-jpg')
+    expect(await sizeOf(jpg)).toEqual({ width: 500, height: 500 })
+    const svg = (await download(page, '#download-qr-image-button-svg')).toString('utf8')
+    expect(svg).toMatch(/^<svg\b[^>]*? width="500" height="500"/)
+
+    // A saved config keeps a height, the same as the width, for older versions.
+    const config = JSON.parse((await download(page, '#save-qr-code-config-button')).toString())
+    expect(config.props).toMatchObject({ width: 500, height: 500 })
+  })
+
+  test('a config with a different height loads at the smaller size, as it was drawn', async ({
+    page
+  }) => {
+    const config = JSON.parse((await download(page, '#save-qr-code-config-button')).toString())
+    config.props.width = 600
+    config.props.height = 300
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.locator('#load-qr-code-config-button').click()
+    await (
+      await fileChooserPromise
+    ).setFiles({
+      name: 'config.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(config))
     })
-  }
+    await expect(page.locator('#width')).toHaveValue('300')
+    const png = await download(page, '#download-qr-image-button-png')
+    expect(await sizeOf(png)).toEqual({ width: 300, height: 300 })
+  })
 })
 
 test.describe('Radio buttons', () => {
