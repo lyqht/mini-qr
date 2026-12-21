@@ -413,6 +413,9 @@ test.describe('QR code shapes', () => {
 
   test('explains custom shapes on hover', async ({ page }) => {
     const note = page.getByText(/^Use an image of the shape/)
+    await expect(
+      page.locator('.radio', { has: shapeRadio(page, 'custom') }).locator('#custom-shape-info')
+    ).toBeVisible()
     await page.locator('#custom-shape-info').hover()
     await expect(note).toBeVisible()
     await page.mouse.move(0, 0)
