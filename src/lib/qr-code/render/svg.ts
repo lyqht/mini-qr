@@ -3,7 +3,7 @@ import { buildMatrix } from '../matrix'
 import { buildDotsPath } from './dots'
 import { buildCornerDotsPath, buildCornerSquaresPath } from './corners'
 import { computeImagePlacement, resolveEffectiveErrorCorrectionLevel } from './image'
-import { buildShapeFill, layoutShape } from './shapes'
+import { buildShapeFill, layoutShape, shapeOutlinePath } from './shapes'
 
 export interface RenderedQR {
   svg: string
@@ -42,11 +42,25 @@ export function renderQrFragment(config: ResolvedQRCodeConfig): {
   const parts: string[] = []
 
   if (config.background.color && config.background.color !== 'transparent') {
-    parts.push(
-      `<rect class="qr-bg" x="0" y="0" width="${config.size}" height="${config.size}" fill="${escapeAttr(
-        config.background.color
-      )}"/>`
-    )
+    const fill = escapeAttr(config.background.color)
+    if (layout) {
+      // A shaped code's background is the shape, the margin around it included,
+      // so the code exports as the shape and the rest stays transparent. The
+      // margin is a stroke as wide as it on both sides of the outline: round
+      // joins keep it the same distance from the shape all the way round. It
+      // is at least half a module, as the dots along the edge reach that far
+      // past the outline.
+      const outline = shapeOutlinePath(config.shape, offset, offset, layout.gridSize * moduleSize)
+      const strokeWidth = Math.max(2 * offset, moduleSize)
+      parts.push(
+        `<path class="qr-bg" fill="${fill}" stroke="${fill}" stroke-width="${strokeWidth}" ` +
+          `stroke-linejoin="round" d="${outline}"/>`
+      )
+    } else {
+      parts.push(
+        `<rect class="qr-bg" x="0" y="0" width="${config.size}" height="${config.size}" fill="${fill}"/>`
+      )
+    }
   }
 
   const placement = config.image

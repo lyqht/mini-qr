@@ -364,10 +364,13 @@ const cornersDotOptions = computed(() => ({
   color: cornersDotOptionsColor.value,
   type: cornersDotOptionsType.value
 }))
-const style = computed(() => ({
-  borderRadius: styledBorderRadiusFormatted.value,
-  background: styleBackground.value
-}))
+// A shaped code draws its background itself, in its shape (see
+// renderedQRCodeProps), and has no corners to round.
+const style = computed(() =>
+  isDrawnAsSquare.value
+    ? { borderRadius: styledBorderRadiusFormatted.value, background: styleBackground.value }
+    : { borderRadius: '0px', background: 'transparent' }
+)
 const imageAspectRatio = ref<number | undefined>()
 watch(
   image,
@@ -540,6 +543,9 @@ const renderedQRCodeProps = computed<StyledQRCodeProps>(() => {
   }
   if (usesCustomShape.value && customShape.value) {
     props = { ...props, shapeOptions: { ...props.shapeOptions, mask: customShape.value.mask } }
+  }
+  if (!isDrawnAsSquare.value) {
+    props = { ...props, backgroundOptions: { color: styleBackground.value ?? 'transparent' } }
   }
   return props
 })
@@ -1185,7 +1191,12 @@ function buildSvgExportInput() {
 }
 
 function buildImageExportInput() {
-  const jpgBackground = styleBackground.value === 'transparent' ? '#ffffff' : styleBackground.value
+  // JPG has no transparency: white where the image would be transparent,
+  // outside a shape too.
+  const jpgBackground =
+    styleBackground.value === 'transparent' || !isDrawnAsSquare.value
+      ? '#ffffff'
+      : styleBackground.value
   return {
     ...buildSvgExportInput(),
     // PNG/JPG final raster output dimensions — include any frame chrome
@@ -2149,6 +2160,17 @@ const updateDataFromModal = (newData: string) => {
                   </svg>
                 </button>
               </div>
+              <p
+                v-if="!isDrawnAsSquare && !showFrame"
+                id="shape-export-note"
+                class="w-full max-w-xs text-center text-xs text-gray-600 [contain:inline-size] dark:text-gray-400"
+              >
+                {{
+                  t(
+                    'PNG and SVG are transparent outside the shape. JPG has no transparency, so it is white there.'
+                  )
+                }}
+              </p>
             </div>
           </section>
 
@@ -2985,6 +3007,20 @@ const updateDataFromModal = (newData: string) => {
                 >
                   {{ customShapeHint }}
                 </p>
+                <p
+                  v-if="!isDrawnAsSquare"
+                  id="shape-background-note"
+                  class="mt-1 text-xs text-gray-600 dark:text-gray-400"
+                >
+                  {{ t('Exports are transparent outside the shape.') }}
+                  <template v-if="!includeBackground">
+                    {{
+                      t(
+                        'With no background, phones can only read the code on a page that contrasts with its dots, such as a light page for dark dots.'
+                      )
+                    }}
+                  </template>
+                </p>
               </fieldset>
               <div
                 class="field-reveal flex flex-row items-center gap-2"
@@ -3057,7 +3093,7 @@ const updateDataFromModal = (newData: string) => {
               </div>
               <div
                 class="field-reveal flex w-full flex-col gap-4 sm:flex-row sm:gap-8"
-                v-show="isGroupVisible(['borderRadius'])"
+                v-show="isGroupVisible(['borderRadius']) && isDrawnAsSquare"
               >
                 <div class="w-full sm:w-1/3" v-show="isFieldVisible('borderRadius')">
                   <label for="border-radius">

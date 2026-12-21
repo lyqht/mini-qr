@@ -157,6 +157,26 @@ describe('renderQrFragment with a shape', () => {
     })
   }
 
+  it('fills only the shape and its margin with the background', () => {
+    const config = baseConfig({ shape: 'heart', margin: 2, background: { color: '#ff0000' } })
+    const { fragment } = renderQrFragment(config)
+    expect(fragment).not.toContain('<rect class="qr-bg"')
+    const bg = /<path class="qr-bg"[^>]*>/.exec(fragment)?.[0] ?? ''
+    expect(bg).toContain('fill="#ff0000"')
+    // The margin is a stroke reaching that far out from the outline.
+    const { count } = buildMatrix(config.data, config.errorCorrectionLevel)
+    const moduleSize = 200 / (layoutShape('heart', count)!.gridSize + 4)
+    expect(Number(/stroke-width="([\d.]+)"/.exec(bg)?.[1])).toBeCloseTo(4 * moduleSize)
+  })
+
+  it("keeps a shape's background under the dots along its edge, with no margin", () => {
+    const config = baseConfig({ shape: 'circle', background: { color: '#ff0000' } })
+    const { count } = buildMatrix(config.data, config.errorCorrectionLevel)
+    const moduleSize = 200 / layoutShape('circle', count)!.gridSize
+    const bg = /<path class="qr-bg"[^>]*>/.exec(renderQrFragment(config).fragment)?.[0] ?? ''
+    expect(Number(/stroke-width="([\d.]+)"/.exec(bg)?.[1])).toBeCloseTo(moduleSize)
+  })
+
   it('draws a shape it falls back on as a square', () => {
     expect(renderQrFragment(baseConfig({ shape: { mask: ['0'] } })).fragment).toBe(
       renderQrFragment(baseConfig()).fragment
