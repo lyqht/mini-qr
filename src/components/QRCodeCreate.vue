@@ -2861,7 +2861,10 @@ const updateDataFromModal = (newData: string) => {
                     v-for="mode in LOGO_CLEAR_MODES"
                     :key="mode.id"
                   >
-                    <div class="radio">
+                    <div
+                      class="radio"
+                      :class="{ '!grid-cols-[1em_auto_auto]': mode.value === 'shape' }"
+                    >
                       <input
                         :id="'logo-clear-mode-' + mode.id"
                         type="radio"
@@ -2871,18 +2874,18 @@ const updateDataFromModal = (newData: string) => {
                         @click="retryLogoShape(mode.value)"
                       />
                       <label :for="'logo-clear-mode-' + mode.id">{{ t(mode.label) }}</label>
+                      <InfoPopover
+                        v-if="mode.value === 'shape'"
+                        id="logo-shape-info"
+                        :label="logoShapeInfoLabel"
+                      >
+                        {{
+                          t(
+                            'Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.'
+                          )
+                        }}
+                      </InfoPopover>
                     </div>
-                    <InfoPopover
-                      v-if="mode.value === 'shape'"
-                      id="logo-shape-info"
-                      :label="logoShapeInfoLabel"
-                    >
-                      {{
-                        t(
-                          'Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.'
-                        )
-                      }}
-                    </InfoPopover>
                   </div>
                 </div>
                 <p v-if="logoClearHint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -2901,7 +2904,10 @@ const updateDataFromModal = (newData: string) => {
                     v-for="option in QR_SHAPES"
                     :key="option.value"
                   >
-                    <div class="radio">
+                    <div
+                      class="radio"
+                      :class="{ '!grid-cols-[1em_auto_auto]': option.value === 'custom' }"
+                    >
                       <input
                         :id="'qr-shape-' + option.value"
                         type="radio"
@@ -2911,18 +2917,18 @@ const updateDataFromModal = (newData: string) => {
                         @click="retryCustomShape(option.value)"
                       />
                       <label :for="'qr-shape-' + option.value">{{ t(option.label) }}</label>
+                      <InfoPopover
+                        v-if="option.value === 'custom'"
+                        id="custom-shape-info"
+                        :label="t('About custom shapes')"
+                      >
+                        {{
+                          t(
+                            'Use an image of the shape, ideally a silhouette with a transparent background. For images without one, white areas are treated as transparent. The QR code goes in the largest square that fits.'
+                          )
+                        }}
+                      </InfoPopover>
                     </div>
-                    <InfoPopover
-                      v-if="option.value === 'custom'"
-                      id="custom-shape-info"
-                      :label="t('About custom shapes')"
-                    >
-                      {{
-                        t(
-                          'Use an image of the shape, ideally a silhouette with a transparent background. For images without one, white areas are treated as transparent. The QR code goes in the largest square that fits.'
-                        )
-                      }}
-                    </InfoPopover>
                   </div>
                 </div>
                 <div v-if="qrShape === 'custom'" class="mt-3 w-full">

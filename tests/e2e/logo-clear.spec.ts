@@ -105,6 +105,10 @@ test.describe('Clear logo space', () => {
 
   test('explains Conform to shape on hover, and on click for touch screens', async ({ page }) => {
     const note = page.getByText(/^Works best with a logo that has a transparent background/)
+    // The icon is part of its option, inside the outline the option gets when selected.
+    await expect(
+      page.locator('.radio', { has: modeRadio(page, 'shape') }).locator('#logo-shape-info')
+    ).toBeVisible()
     await page.locator('#logo-shape-info').hover()
     await expect(note).toBeVisible()
     // A click while hovering doesn't close what hovering opened.
