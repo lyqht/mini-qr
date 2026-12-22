@@ -42,6 +42,7 @@ export const SIMPLE_MODE_FIELD_GROUPS: SimpleFieldGroup[] = [
       { key: 'margin', labelKey: 'Margin (modules)' },
       { key: 'imageMargin', labelKey: 'Image margin (px)' },
       { key: 'imageSize', labelKey: 'Image size (ratio)' },
+      { key: 'qrShape', labelKey: 'QR code shape' },
       { key: 'dotsType', labelKey: 'Dots type' },
       { key: 'cornersSquareType', labelKey: 'Corners Square type' },
       { key: 'cornersDotType', labelKey: 'Corners Dot type' },

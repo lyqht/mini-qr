@@ -6,24 +6,33 @@ export interface DotsRenderArgs {
   count: number
   moduleSize: number
   offset: number
+  /** Vertical offset, where it differs from `offset` (then the horizontal one). */
+  offsetY?: number
   shape: DotShape
   hideCell?: (r: number, c: number) => boolean
+  /**
+   * Leave the three finder-pattern corners to corners.ts (the default). Off for
+   * a grid that isn't a QR code, like a shape's decoys.
+   */
+  skipFinders?: boolean
 }
 
 /**
  * Aggregate every dark body cell into a single SVG `path d` string. Caller
- * wraps the result in `<path fill="..." />`. Finder regions are skipped.
+ * wraps the result in `<path fill="..." />`. Finder regions are skipped unless
+ * `skipFinders` is false.
  */
 export function buildDotsPath(args: DotsRenderArgs): string {
-  const { matrix, count, moduleSize, offset, shape, hideCell } = args
+  const { matrix, count, moduleSize, offset, shape, hideCell, skipFinders = true } = args
+  const offsetY = args.offsetY ?? offset
   const parts: string[] = []
   for (let r = 0; r < count; r++) {
     for (let c = 0; c < count; c++) {
       if (!matrix[r][c]) continue
-      if (isFinderRegion(r, c, count)) continue
+      if (skipFinders && isFinderRegion(r, c, count)) continue
       if (hideCell && hideCell(r, c)) continue
       const x = offset + c * moduleSize
-      const y = offset + r * moduleSize
+      const y = offsetY + r * moduleSize
       parts.push(cellPath(shape, x, y, moduleSize, r, c, matrix, count))
     }
   }
