@@ -243,7 +243,7 @@ A JSON array of frame preset objects. Each preset defines the style and optional
 - `text`, `position`, `fontSize` and `fontFamily` are optional. `position` is `top`, `bottom`, `left` or `right`.
 - To use a Google font, copy its `fontFamily` value from `FONT_OPTIONS` in [`src/utils/framePresets.ts`](./src/utils/framePresets.ts). Any other font only shows if it is installed on the visitor's device.
 
-`FRAME_PRESETS` replaces the whole built-in list. To start with a built-in frame instead, set `FRAME_PRESET` to its name, e.g. `Menu Frame`.
+`FRAME_PRESETS` replaces the whole built-in list. To preselect a built-in frame instead, set `FRAME_PRESET` to its name, e.g. `Menu Frame`. It shows once the visitor turns on **Add frame**.
 
 ## Deployment Scenarios
 
