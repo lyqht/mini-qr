@@ -241,6 +241,10 @@ async function showConfig(page: Page, config: Config, backdrop: Rgb) {
   await expect
     .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('qrCodeConfig')!).props.data))
     .toBe(config.props.data)
+  // Leaving the field switches to the level suggested for the data, so pick the
+  // config's own level again.
+  await page.locator('#data').blur()
+  await page.locator(`#errorCorrectionLevel-${config.props.qrOptions.errorCorrectionLevel}`).check()
   // A web font for the caption is fetched once the caption uses it. Without
   // it the preview and the export would agree on a fallback font, and the
   // test would pass without testing the font.

@@ -214,6 +214,8 @@ A preset can also set the shape of the whole code:
 - `custom` takes its outline from `shapeOptions.image`: an `http(s)` URL, a same-origin path (e.g. a mounted file) or a `data:image/...` URI. If you serve the app at a sub-path, include it in a same-origin path. An image on another site only works if that site allows it (CORS). Use a solid shape on a transparent background, with room for a square in the middle.
 - `margin` is in modules, the small squares of the code. With a shape, it goes around the whole shape.
 
+A preset's `qrOptions.errorCorrectionLevel` is only where a visitor starts: once they enter data, the app switches to the level it suggests for that data, and they can pick another.
+
 `PRESETS` replaces the whole built-in list, and the dice button next to it picks from your presets only.
 
 ### Frame Presets (`VITE_FRAME_PRESETS`)

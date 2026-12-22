@@ -4,7 +4,8 @@ import jsQR from 'jsqr'
 // A CommonJS package: Node's ES module loader only sees its default export.
 import zxing from '@zxing/library'
 
-const { BinaryBitmap, HybridBinarizer, QRCodeReader, RGBLuminanceSource } = zxing
+const { BinaryBitmap, HybridBinarizer, QRCodeReader, ResultMetadataType, RGBLuminanceSource } =
+  zxing
 
 /**
  * Reads a PNG with jsQR and with ZXing; null for a decoder that finds nothing.
@@ -35,4 +36,16 @@ export async function decode(png: Buffer): Promise<{ jsQR: string | null; zxing:
     // ZXing throws when it finds no code.
   }
   return { jsQR: fromJsQR?.data ?? null, zxing: fromZxing }
+}
+
+/** The error correction level a PNG's code was made with. */
+export async function errorCorrectionLevelOf(png: Buffer): Promise<string> {
+  const { data, info } = await sharp(png)
+    .flatten({ background: '#ffffff' })
+    .toColourspace('b-w')
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const luminance = new RGBLuminanceSource(new Uint8ClampedArray(data), info.width, info.height)
+  const result = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(luminance)))
+  return String(result.getResultMetadata().get(ResultMetadataType.ERROR_CORRECTION_LEVEL))
 }

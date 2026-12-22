@@ -705,6 +705,7 @@ watch(
       CUSTOM_LOADED_PRESET_KEYS.includes(newKey) &&
       lastCustomLoadedPreset.value
     ) {
+      isLevelChosen = false
       selectedPreset.value = lastCustomLoadedPreset.value
       return
     }
@@ -730,17 +731,26 @@ const ERROR_CORRECTION_LEVEL_LABELS: Record<ErrorCorrectionLevel, string> = {
   H: `Highest (30%)`
 }
 const recommendedErrorCorrectionLevel = computed<ErrorCorrectionLevel | null>(() => {
-  if (!data.value) return null
-  if (data.value.length <= 50) {
-    return 'H'
-  } else if (data.value.length <= 150) {
-    return 'Q'
-  } else if (data.value.length <= 500) {
-    return 'M'
-  } else {
-    return 'L'
-  }
+  const length = data.value?.length
+  if (!length) return null
+  const level = length <= 50 ? 'H' : length <= 150 ? 'Q' : length <= 500 ? 'M' : 'L'
+  // Never one that a logo would raise anyway.
+  return resolveEffectiveErrorCorrectionLevel(Boolean(image.value), level)
 })
+// Set once the level was suggested for the data or picked by the user: a preset
+// then changes the style only.
+let isLevelChosen = false
+// A level picked during a batch export is for all its rows.
+let isLevelPickedForBatch = false
+function applySuggestedLevel() {
+  if (!recommendedErrorCorrectionLevel.value || isLevelPickedForBatch) return
+  errorCorrectionLevel.value = recommendedErrorCorrectionLevel.value
+  isLevelChosen = true
+}
+function onLevelPicked() {
+  isLevelChosen = true
+  isLevelPickedForBatch = exportMode.value === ExportMode.Batch
+}
 // A logo needs a real error-correction budget to survive the hidden centre
 // area — 'L' and 'M' can leave a code unscannable once a logo is added
 // (see mini-qr#309), so the render pipeline boosts them to 'Q' whenever an
@@ -997,9 +1007,11 @@ function applySelectedPresetToState() {
   styleBorderRadius.value = getNumericCSSValue(preset.style.borderRadius as string)
   styleBackground.value = preset.style.background
   includeBackground.value = preset.style.background !== 'transparent'
-  errorCorrectionLevel.value = preset.qrOptions?.errorCorrectionLevel
-    ? preset.qrOptions.errorCorrectionLevel
-    : 'Q'
+  if (!isLevelChosen) {
+    errorCorrectionLevel.value = preset.qrOptions?.errorCorrectionLevel
+      ? preset.qrOptions.errorCorrectionLevel
+      : 'Q'
+  }
   const { frame } = preset
   if (frame) {
     applyFrameFromPreset(frame)
@@ -1323,6 +1335,7 @@ function applyQRConfig(config: QRCodeConfig, key?: string, options?: { restoreDa
     selectedPresetKey.value = key
   }
 
+  isLevelChosen = false
   selectedPreset.value = preset
 
   // Style presets deliberately never touch the user's data, but an explicitly
@@ -1605,6 +1618,7 @@ const resetData = () => {
   fileNamesFromCsv.value = []
   fontFamiliesFromCsv.value = []
   isValidCsv.value = true
+  isLevelPickedForBatch = false
   resetBatchExportProgress()
   isBatchExportSuccess.value = false
 }
@@ -1621,6 +1635,7 @@ watch(previewRowIndex, (newIndex) => {
     newIndex < dataStringsFromCsv.value.length
   ) {
     data.value = dataStringsFromCsv.value[newIndex]
+    applySuggestedLevel()
     frameText.value = frameTextsFromCsv.value[newIndex] || defaultFrameText.value
     const fontFamily = fontFamiliesFromCsv.value[newIndex]
     if (fontFamily !== undefined) {
@@ -1639,6 +1654,7 @@ const getFileFromInputEvent = (event: InputEvent) => {
 
 const onBatchInputFileUpload = (event: Event) => {
   isBatchExportSuccess.value = false
+  isLevelPickedForBatch = false
   let file: File | null = getFileFromInputEvent(event as InputEvent)
 
   // If it is not input event, then it might be a drag and drop event
@@ -1685,6 +1701,7 @@ const onBatchInputFileUpload = (event: Event) => {
     // Update the QR code preview with the first row's data
     if (batchResult.urls.length > 0) {
       data.value = batchResult.urls[0]
+      applySuggestedLevel()
       frameText.value = batchResult.frameTexts[0] || defaultFrameText.value
       const firstFontFamily = batchResult.fontFamilies[0]
       if (firstFontFamily) {
@@ -1739,6 +1756,7 @@ async function generateBatchQRCodes(format: 'png' | 'svg' | 'jpg') {
       const currentFrameText = frameTextsFromCsv.value[index]
       const currentFontFamily = fontFamiliesFromCsv.value[index]
       data.value = url
+      applySuggestedLevel()
       frameText.value = currentFrameText
       if (currentFontFamily !== undefined) {
         await onFontFamilyChange(currentFontFamily)
@@ -1785,7 +1803,7 @@ const closeDataModal = () => {
 
 const updateDataFromModal = (newData: string) => {
   data.value = newData
-  // Optionally trigger QR code regeneration here if needed
+  applySuggestedLevel()
 }
 // #endregion
 </script>
@@ -2780,6 +2798,7 @@ const updateDataFromModal = (newData: string) => {
                         <textarea
                           id="data"
                           v-model="data"
+                          @change="applySuggestedLevel"
                           :aria-invalid="isDataTooLong || undefined"
                           :aria-describedby="isDataTooLong ? 'data-too-long-error' : undefined"
                           class="me-2 grow text-input"
@@ -2992,6 +3011,7 @@ const updateDataFromModal = (newData: string) => {
                         type="radio"
                         name="error-correction-level"
                         v-model="errorCorrectionLevel"
+                        @change="onLevelPicked"
                         :value="level"
                         :aria-describedby="
                           level === recommendedErrorCorrectionLevel ? 'recommended-text' : undefined
