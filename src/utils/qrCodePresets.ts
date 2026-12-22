@@ -317,10 +317,10 @@ export const plainPreset = {
   style: PlainConfig.style
 } as Preset
 
-// Shape presets: one or more for each QR code shape. Together they also show the
-// other settings: dot and corner types, a logo, a dark or no background, a
-// margin and a frame. Those named after a thing follow how printed and on-air
-// codes of that shape are used, without any brand's logo or name.
+// Shape presets: one for each QR code shape, and for a few custom ones. Together
+// they also show the other settings: dot and corner types, a logo and a margin.
+// Each has a background, to stand out from a light and a dark page. They follow
+// how printed codes of that shape are used, without any brand's logo or name.
 
 const shapePresetOptions = {
   ...defaultPresetOptions,
@@ -350,38 +350,7 @@ const starShape = {
   }
 }
 
-const captionFrame = (text: string, textColor: string, backgroundColor: string) => ({
-  text,
-  position: 'bottom' as const,
-  style: {
-    textColor,
-    backgroundColor,
-    borderColor: textColor,
-    borderWidth: '2px',
-    borderRadius: '16px',
-    padding: '16px'
-  }
-})
-
 export const shapePresets: Preset[] = [
-  {
-    ...shapePresetOptions,
-    name: 'Blue circle',
-    shape: 'circle',
-    dotsOptions: { color: '#1e40af', type: 'dots' },
-    cornersSquareOptions: { color: '#c2410c', type: 'dot' },
-    cornersDotOptions: { color: '#c2410c', type: 'dot' },
-    style: { borderRadius: '0px', background: '#eff6ff' }
-  },
-  {
-    ...shapePresetOptions,
-    name: 'Racing circle',
-    shape: 'circle',
-    dotsOptions: { color: '#ff8000', type: 'classy-rounded' },
-    cornersSquareOptions: { color: '#ffffff', type: 'extra-rounded' },
-    cornersDotOptions: { color: '#ff8000', type: 'square' },
-    style: { borderRadius: '0px', background: '#18181b' }
-  },
   {
     ...shapePresetOptions,
     name: 'Game day circle',
@@ -395,31 +364,12 @@ export const shapePresets: Preset[] = [
   },
   {
     ...shapePresetOptions,
-    name: 'Red heart',
-    shape: 'heart',
-    dotsOptions: { color: '#be123c', type: 'extra-rounded' },
-    cornersSquareOptions: { color: '#6b21a8', type: 'extra-rounded' },
-    cornersDotOptions: { color: '#a21caf', type: 'dot' },
-    style: { borderRadius: '0px', background: '#fff1f2' }
-  },
-  {
-    ...shapePresetOptions,
     name: 'Valentine heart',
     shape: 'heart',
     dotsOptions: { color: '#9d174d', type: 'dots' },
     cornersSquareOptions: { color: '#be185d', type: 'dot' },
     cornersDotOptions: { color: '#7e22ce', type: 'dot' },
-    style: { borderRadius: '0px', background: '#ffffff' },
-    frame: captionFrame('Scan for a surprise', '#9d174d', '#fce7f3')
-  },
-  {
-    ...shapePresetOptions,
-    name: 'Green triangle',
-    shape: 'triangle',
-    dotsOptions: { color: '#166534', type: 'classy' },
-    cornersSquareOptions: { color: '#92400e', type: 'square' },
-    cornersDotOptions: { color: '#92400e', type: 'square' },
-    style: { borderRadius: '0px', background: '#f0fdf4' }
+    style: { borderRadius: '0px', background: '#ffffff' }
   },
   {
     ...shapePresetOptions,
@@ -436,21 +386,11 @@ export const shapePresets: Preset[] = [
   {
     ...shapePresetOptions,
     ...starShape,
-    name: 'Red star',
-    dotsOptions: { color: '#b91c1c', type: 'rounded' },
-    cornersSquareOptions: { color: '#5b21b6', type: 'extra-rounded' },
-    cornersDotOptions: { color: '#b45309', type: 'dot' },
-    style: { borderRadius: '0px', background: '#fffbeb' }
-  },
-  {
-    ...shapePresetOptions,
-    ...starShape,
     name: 'Review star',
     dotsOptions: { color: '#1e1b4b', type: 'square' },
     cornersSquareOptions: { color: '#1e1b4b', type: 'extra-rounded' },
     cornersDotOptions: { color: '#9a3412', type: 'dot' },
-    style: { borderRadius: '0px', background: '#fcd34d' },
-    frame: captionFrame('Rate us', '#1e1b4b', '#ffffff')
+    style: { borderRadius: '0px', background: '#fcd34d' }
   },
   {
     ...shapePresetOptions,
@@ -470,8 +410,7 @@ export const shapePresets: Preset[] = [
     dotsOptions: { color: '#115e59', type: 'square' },
     cornersSquareOptions: { color: '#6b21a8', type: 'square' },
     cornersDotOptions: { color: '#6b21a8', type: 'square' },
-    style: { borderRadius: '0px', background: '#ffffff' },
-    frame: captionFrame('Tour this home', '#115e59', '#ccfbf1')
+    style: { borderRadius: '0px', background: '#ffffff' }
   },
   {
     ...shapePresetOptions,
@@ -491,7 +430,7 @@ export const shapePresets: Preset[] = [
     dotsOptions: { color: '#0f766e', type: 'extra-rounded' },
     cornersSquareOptions: { color: '#0f172a', type: 'extra-rounded' },
     cornersDotOptions: { color: '#0f766e', type: 'dot' },
-    style: { borderRadius: '0px', background: 'transparent' }
+    style: { borderRadius: '0px', background: '#ccfbf1' }
   },
   {
     ...shapePresetOptions,

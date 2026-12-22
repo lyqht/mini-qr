@@ -59,18 +59,26 @@ describe('builtInPresets', () => {
     expect(new Set(builtInPresets.map(({ name }) => name)).size).toBe(builtInPresets.length)
   })
 
-  it('has a preset for every shape other than square', () => {
+  it('has one preset for each shape other than square, and custom ones that differ', () => {
     const shapes = shapePresets.map((p) => readQrShape(p.shape, p.shapeOptions?.image))
-    expect(new Set(shapes)).toEqual(new Set(['circle', 'heart', 'triangle', 'custom']))
+    expect(shapes.filter((shape) => shape !== 'custom')).toEqual(['circle', 'heart', 'triangle'])
+    const outlines = shapePresets.flatMap((p) => p.shapeOptions?.image ?? [])
+    expect(outlines.length).toBeGreaterThan(0)
+    expect(new Set(outlines).size).toBe(outlines.length)
+  })
+
+  it('has no frames, which have presets of their own', () => {
+    expect(builtInPresets.filter(({ frame }) => frame)).toEqual([])
   })
 
   it.each(shapePresets.map((preset) => [preset.name, preset] as const))(
     '%s is a valid config whose colours are clear against the background',
     (_name, preset) => {
-      const { style, frame, ...props } = preset
-      expect(isValidQRCodeConfig({ props, style, frame })).toBe(true)
-      // Without a background, a code is most often put on white.
-      const paper = style.background === 'transparent' ? '#ffffff' : style.background
+      const { style, ...props } = preset
+      expect(isValidQRCodeConfig({ props, style })).toBe(true)
+      // A light or dark page would show through a transparent one.
+      const paper = style.background
+      expect(paper).not.toBe('transparent')
       for (const { color } of [
         preset.dotsOptions,
         preset.cornersSquareOptions,

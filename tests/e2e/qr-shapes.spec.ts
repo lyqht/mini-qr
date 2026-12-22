@@ -516,15 +516,11 @@ test.describe('QR code shapes', () => {
     await expect(tip).toBeVisible()
   })
 
-  // One for each shape, and between them a logo, a dark or no background, a
-  // margin and a frame.
-  for (const [name, shape, frame] of [
-    ['Racing circle', 'circle'],
+  for (const [name, shape] of [
     ['Game day circle', 'circle'],
-    ['Valentine heart', 'heart', 'Scan for a surprise'],
+    ['Valentine heart', 'heart'],
     ['Safety triangle', 'triangle'],
-    ['Speech bubble', 'custom'],
-    ['Open house', 'custom', 'Tour this home']
+    ['Speech bubble', 'custom']
   ]) {
     test(`the ${name} preset draws its shape and scans at its own size`, async ({ page }) => {
       await page.locator('#data').fill(DATA)
@@ -535,36 +531,29 @@ test.describe('QR code shapes', () => {
         .click()
       await expect(shapeRadio(page, shape)).toBeChecked()
       await expect(page.locator('#export-size-warning')).toBeHidden()
-      if (frame) await expect(page.locator('#element-to-export')).toContainText(frame)
       // The new data and a custom shape's image each take a moment to load.
       await expect
         .poll(async () => {
           const png = await download(page, '#download-qr-image-button-png')
-          // A frame's own border is in the corner.
-          const isShaped = !!frame || (await isCornerBlank(png))
-          return isShaped && (await decode(png)).jsQR
+          return (await isCornerBlank(png)) && (await decode(png)).jsQR
         })
         .toBe(DATA)
     })
   }
 
-  test('a preset without a background leaves a colour to turn it back on with', async ({
+  test('a design without a background leaves a colour to turn it back on with', async ({
     page
   }) => {
-    const pick = async (name: string) => {
-      await page.getByLabel('Select QR code preset').first().click()
-      await page.getByRole('option', { name, exact: true }).click()
-    }
-    await pick('Speech bubble')
+    await loadConfigFile(page, {}, 'transparent')
     await expect(page.locator('#with-background')).not.toBeChecked()
     await page.locator('#with-background').check()
     await expect(page.locator('#background-color')).toHaveValue('#ffffff')
     // Another preset brings its own background.
-    await pick('Speech bubble')
     await page.locator('#with-background').uncheck()
-    await pick('Racing circle')
+    await page.getByLabel('Select QR code preset').first().click()
+    await page.getByRole('option', { name: 'Safety triangle', exact: true }).click()
     await expect(page.locator('#with-background')).toBeChecked()
-    await expect(page.locator('#background-color')).toHaveValue('#18181b')
+    await expect(page.locator('#background-color')).toHaveValue('#facc15')
   })
 
   test('Try example fills in the address of a shape and draws it', async ({ page }) => {
@@ -588,5 +577,21 @@ test.describe('QR code shapes', () => {
       name = await preset.innerText()
       expect((await dice.boundingBox())!.x).toBe(before!.x)
     }
+  })
+
+  test('the dice leaves the frame and the page where they are', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Frame settings' }).click()
+    await page.locator('#show-frame').check()
+    await page.locator('#frame-text').fill('Our own caption')
+    const dice = page.getByRole('button', { name: 'Randomize style' })
+    await dice.scrollIntoViewIfNeeded()
+    const before = await dice.boundingBox()
+    for (let i = 0; i < 4; i++) {
+      await dice.click()
+      expect(await dice.boundingBox()).toEqual(before)
+    }
+    await expect(page.locator('#show-frame')).toBeChecked()
+    await expect(page.locator('#frame-text')).toHaveValue('Our own caption')
   })
 })

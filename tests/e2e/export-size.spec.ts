@@ -88,3 +88,37 @@ test.describe('Radio buttons', () => {
     await expect(radio).toBeChecked()
   })
 })
+
+test('the warning waits until the width is entered', async ({ page }) => {
+  await page.goto('/')
+  const warning = page.locator('#export-size-warning')
+  const width = page.locator('#width')
+  await width.fill('20')
+  await expect(page.locator('#width')).toBeFocused()
+  await expect(warning).toHaveCount(0)
+  await width.blur()
+  await expect(warning).toContainText('At 20px')
+  // Nor does it change or go away while a new width is typed.
+  await width.fill('500')
+  await expect(warning).toContainText('At 20px')
+  await width.blur()
+  await expect(warning).toHaveCount(0)
+  // Leaving the field by pressing a button still presses that button.
+  await width.fill('20')
+  expect(await sizeOf(await download(page, '#download-qr-image-button-png'))).toEqual({
+    width: 20,
+    height: 20
+  })
+  await expect(warning).toBeVisible()
+})
+
+test('on a phone, the preview stays clear of the handle and the Export label', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const sheet = page.locator('#drawer-preview-container')
+  const code = (await sheet.locator('[role="img"]').boundingBox())!
+  const handle = (await sheet.locator('.rounded-full').first().boundingBox())!
+  const label = (await sheet.getByText('Export', { exact: true }).boundingBox())!
+  expect(code.y - (handle.y + handle.height)).toBeGreaterThanOrEqual(6)
+  expect(code.y + code.height).toBeLessThanOrEqual(label.y)
+})

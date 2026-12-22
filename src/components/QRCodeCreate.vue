@@ -100,7 +100,7 @@ import {
   type QRViewMode,
   type SimpleFieldKey
 } from '@/utils/simpleModeFields'
-import { useMediaQuery } from '@vueuse/core'
+import { useMediaQuery, useMousePressed } from '@vueuse/core'
 import JSZip from 'jszip'
 import TextExportModal from '@/components/TextExportModal.vue'
 import QRCodeErrorPlaceholder from '@/components/QRCodeErrorPlaceholder.vue'
@@ -123,7 +123,7 @@ import {
   type QRShape,
   type ShapeType
 } from '@/lib/qr-code'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import 'vue-i18n'
 import { useI18n } from 'vue-i18n'
 import { getBoolEnv, getEnv } from '@/utils/runtimeConfig'
@@ -875,6 +875,11 @@ function loadFrameFont(fontFamily?: string) {
   }
 }
 
+// Frames have their own presets, so a QR code preset leaves the frame as it is,
+// unless it (a custom preset) has one, or the one before it did.
+let isStarting = true
+let isFrameFromPreset = false
+
 function applyFrameFromPreset(frame?: QRCodeFrameConfig) {
   if (!frame) return
   showFrame.value = true
@@ -964,12 +969,14 @@ function applySelectedPresetToState() {
   const { frame } = preset
   if (frame) {
     applyFrameFromPreset(frame)
+    isFrameFromPreset = true
     const framePresetName = getEnv('VITE_FRAME_PRESET') || preset.name
     if (allFramePresets.some((p) => p.name === framePresetName)) {
       selectedFramePresetKey.value = framePresetName
     }
-  } else {
+  } else if (isStarting || isFrameFromPreset) {
     showFrame.value = false
+    isFrameFromPreset = false
   }
   nextTick(() => {
     isApplyingPresetColors = false
@@ -1276,7 +1283,10 @@ function applyQRConfig(config: QRCodeConfig, key?: string, options?: { restoreDa
     data.value = config.props.data
   }
 
-  if (config.frame) {
+  isFrameFromPreset = false
+  if (!config.frame) {
+    showFrame.value = false
+  } else {
     showFrame.value = true
     frameText.value = config.frame.text || defaultFrameText.value
     frameTextPosition.value = config.frame.position || 'bottom'
@@ -1443,6 +1453,11 @@ onMounted(() => {
   } else if (data.value.trim() === '') {
     data.value = defaultQRCodeText.value
   }
+
+  // Once the preset watchers have run.
+  nextTick(() => {
+    isStarting = false
+  })
 })
 //#endregion
 
@@ -1478,6 +1493,27 @@ function openTextExportModal() {
   isTextExportModalOpen.value = true
 }
 const exportMode = ref(ExportMode.Single)
+
+// The warning takes up space, so it only changes once the width is entered, not
+// on each key. Leaving the field by pressing a button changes it on release, so
+// that the button doesn't move away from the pointer.
+const isEditingWidth = ref(false)
+const { pressed: isPointerPressed } = useMousePressed()
+const exportSizeWarning = ref('')
+watchEffect(() => {
+  if (isEditingWidth.value || isPointerPressed.value) return
+  exportSizeWarning.value = isExportSizeTooSmall.value
+    ? t(
+        'At {size}px, each square of this QR code is under {px}px wide, so it may not scan. Export at {recommended}px or larger.',
+        {
+          size: Number(width.value) || 0,
+          px: MIN_PX_PER_MODULE,
+          recommended: recommendedExportSize.value
+        }
+      )
+    : ''
+})
+
 const dataStringsFromCsv = ref<string[]>([])
 const frameTextsFromCsv = ref<string[]>([])
 const fileNamesFromCsv = ref<string[]>([])
@@ -1733,7 +1769,7 @@ const updateDataFromModal = (newData: string) => {
             with an exact box those negative margins would pull the Export hint
             up underneath the preview.
           -->
-          <div :class="['w-full', showFrame ? 'py-1' : '-my-8']">
+          <div :class="['w-full', showFrame ? 'pb-1 pt-2' : '-mb-7 -mt-5']">
             <div
               :class="[
                 'flex items-center justify-center',
@@ -1938,21 +1974,12 @@ const updateDataFromModal = (newData: string) => {
           <!-- contain:inline-size: the warning wraps to the column instead of
                widening it, which would shift the whole settings column. -->
           <div
-            v-if="isExportSizeTooSmall"
+            v-if="exportSizeWarning"
             id="export-size-warning"
             role="status"
             class="w-full max-w-xs text-center text-sm text-amber-700 [contain:inline-size] dark:text-amber-400"
           >
-            {{
-              t(
-                'At {size}px, each square of this QR code is under {px}px wide, so it may not scan. Export at {recommended}px or larger.',
-                {
-                  size: Number(width) || 0,
-                  px: MIN_PX_PER_MODULE,
-                  recommended: recommendedExportSize
-                }
-              )
-            }}
+            {{ exportSizeWarning }}
           </div>
           <!-- Next to the exports it sizes. The code is square, so one size is enough. -->
           <div class="flex flex-row items-center gap-2" v-show="isFieldVisible('width')">
@@ -1964,6 +1991,8 @@ const updateDataFromModal = (newData: string) => {
               min="1"
               placeholder="300"
               v-model="width"
+              @focus="isEditingWidth = true"
+              @blur="isEditingWidth = false"
             />
           </div>
           <div class="flex flex-col items-center justify-center gap-2">
@@ -2040,10 +2069,10 @@ const updateDataFromModal = (newData: string) => {
           </div>
           <section
             id="export-options"
-            class="flex flex-col gap-4 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700"
+            class="mt-4 flex flex-col gap-4 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700"
           >
             <h2
-              class="mx-auto -mt-[30px] bg-white px-4 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100"
+              class="mx-auto -mt-[30px] bg-white px-4 text-zinc-900 dark:bg-background dark:text-zinc-100 md:dark:bg-zinc-900"
             >
               {{ t('Export QR code') }}
             </h2>
