@@ -250,6 +250,8 @@ Then add it to the `allQrCodePresets` array in `src/utils/qrCodePresets.ts`. New
 
 You will then see your new preset in the Presets dropdown in the website.
 
+Finally, add its name to the list in `tests/e2e/preset-exports.spec.ts`, and run `pnpm test:e2e preset-exports --update-snapshots` to save a snapshot of its export. Commit the new image along with your preset.
+
 ## Contributing Translations
 
 ### Getting Started with Crowdin
