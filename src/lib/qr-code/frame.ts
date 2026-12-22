@@ -1,4 +1,5 @@
 import { escapeAttr, escapeText, renderQrFragment, wrapAsSvg } from './render/svg'
+import { prepareShape } from './render/shapes'
 import { PREVIEW_FRAME_GAP, PREVIEW_FRAME_LINE_HEIGHT } from './preview'
 import type { FrameConfig, ResolvedQRCodeConfig } from './types'
 
@@ -191,7 +192,8 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
   // same z-order (still drawn after the QR fragment).
   const { fragment: qrInnerFragment, image: liftedImage } = liftImage(fragment, qrX, qrY)
   const qrClipId = 'qr-corner-clip'
-  const clipsQr = qrBorderRadius > 0
+  // A shaped code has no corners to round.
+  const clipsQr = qrBorderRadius > 0 && prepareShape(config.shape) === null
   const qrClipDef = clipsQr
     ? `<defs><clipPath id="${qrClipId}"><rect x="0" y="0" width="${size}" height="${size}" ` +
       `rx="${qrBorderRadius}" ry="${qrBorderRadius}"/></clipPath></defs>`

@@ -22,6 +22,11 @@ export interface PreparedShape {
   /** Centre of that square. */
   squareX: number
   squareY: number
+  /**
+   * The shape's outline: closed loops of points (u, v, u, v, …) in the same
+   * fractions, smoothed from the mask's pixel steps.
+   */
+  outline: number[][]
 }
 
 /**
@@ -135,8 +140,128 @@ function prepareMask(mask: Mask): PreparedShape | null {
     },
     squareSide,
     squareX: (square.x + square.size / 2 + offsetX) / side,
-    squareY: (square.y + square.size / 2 + offsetY) / side
+    squareY: (square.y + square.size / 2 + offsetY) / side,
+    outline: traceOutline(cells, width, height).map((loop) =>
+      loop.map((n, i) => (n + (i % 2 ? offsetY : offsetX)) / side)
+    )
   }
+}
+
+// How far a smoothed outline may stray from the mask's pixel edges, in pixels.
+// About the depth of a pixel step, so it smooths the steps away and no more.
+const OUTLINE_TOLERANCE = 1
+
+/**
+ * The boundaries of a mask's inside cells, as closed loops of corner points
+ * (x, y, x, y, …) in cells, smoothed. Each loop keeps the inside on the same
+ * side, so filling them all with the nonzero rule fills the mask.
+ */
+function traceOutline(cells: Uint8Array, width: number, height: number): number[][] {
+  const inside = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < width && y < height && cells[y * width + x] === 1
+  // Every cell edge between inside and outside, directed clockwise around the
+  // inside, keyed by its start corner. A corner two loops touch at has two.
+  const corner = (x: number, y: number) => y * (width + 1) + x
+  const next = new Map<number, number[]>()
+  const addEdge = (x1: number, y1: number, x2: number, y2: number) => {
+    const from = corner(x1, y1)
+    const list = next.get(from)
+    if (list) list.push(corner(x2, y2))
+    else next.set(from, [corner(x2, y2)])
+  }
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!inside(x, y)) continue
+      if (!inside(x, y - 1)) addEdge(x, y, x + 1, y)
+      if (!inside(x + 1, y)) addEdge(x + 1, y, x + 1, y + 1)
+      if (!inside(x, y + 1)) addEdge(x + 1, y + 1, x, y + 1)
+      if (!inside(x - 1, y)) addEdge(x, y + 1, x, y)
+    }
+  }
+  const loops: number[][] = []
+  for (const start of next.keys()) {
+    while (next.get(start)?.length) {
+      const points: number[] = []
+      let at = start
+      do {
+        points.push(at % (width + 1), Math.floor(at / (width + 1)))
+        at = next.get(at)!.pop()!
+      } while (at !== start)
+      loops.push(simplifyLoop(points, OUTLINE_TOLERANCE))
+    }
+  }
+  return loops.filter((loop) => loop.length >= 6)
+}
+
+/** A closed loop with the points that stray less than `tolerance` from it dropped (Ramer–Douglas–Peucker). */
+function simplifyLoop(points: number[], tolerance: number): number[] {
+  const n = points.length / 2
+  if (n < 4) return points
+  // Split at the point furthest from the first, so each half is an open line.
+  let far = 0
+  let farDistance = -1
+  for (let i = 1; i < n; i++) {
+    const d = (points[2 * i] - points[0]) ** 2 + (points[2 * i + 1] - points[1]) ** 2
+    if (d > farDistance) {
+      far = i
+      farDistance = d
+    }
+  }
+  const keep = new Uint8Array(n + 1)
+  keep[0] = keep[far] = keep[n] = 1
+  const x = (i: number) => points[2 * (i % n)]
+  const y = (i: number) => points[2 * (i % n) + 1]
+  const stack: [number, number][] = [
+    [0, far],
+    [far, n]
+  ]
+  while (stack.length) {
+    const [a, b] = stack.pop()!
+    const dx = x(b) - x(a)
+    const dy = y(b) - y(a)
+    const length = Math.hypot(dx, dy) || 1
+    let worst = -1
+    let worstDistance = tolerance
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs(dy * (x(i) - x(a)) - dx * (y(i) - y(a))) / length
+      if (d > worstDistance) {
+        worst = i
+        worstDistance = d
+      }
+    }
+    if (worst >= 0) {
+      keep[worst] = 1
+      stack.push([a, worst], [worst, b])
+    }
+  }
+  const out: number[] = []
+  for (let i = 0; i < n; i++) if (keep[i]) out.push(x(i), y(i))
+  return out
+}
+
+/**
+ * An SVG path of the shape's outline, fitted into the square at (`x`, `y`)
+ * with sides `side` long: where a code drawn in this shape puts its shape.
+ * Empty for a code drawn as a plain square.
+ */
+export function shapeOutlinePath(
+  shape: QRShape | undefined,
+  x: number,
+  y: number,
+  side: number
+): string {
+  const prepared = prepareShape(shape)
+  if (!prepared) return ''
+  const round = (n: number) => Math.round(n * 100) / 100
+  return prepared.outline
+    .map((loop) => {
+      let d = ''
+      for (let i = 0; i < loop.length; i += 2) {
+        d += `${i ? 'L' : 'M'}${round(x + loop[i] * side)} ${round(y + loop[i + 1] * side)}`
+      }
+      return d + 'Z'
+    })
+    .join('')
 }
 
 /** The mask cut down to the bounding box of its inside cells, or null if it has none. */
@@ -192,6 +317,25 @@ function largestSquare(mask: Mask): { x: number; y: number; size: number } {
     }
   }
   return best
+}
+
+/**
+ * Modules of room a shape's background keeps past its grid on every side: the
+ * dots along its edge reach up to half a module past the outline, and the
+ * background reaches that far too, so neither is cut off at the image's edge.
+ */
+export const SHAPE_EDGE_MODULES = 0.5
+
+/**
+ * Modules across the whole image of a code of `count` modules with `margin`
+ * modules around it: its shape's grid and the shape's edge, or the code itself
+ * for a plain square, and the margin on both sides.
+ */
+export function canvasModules(shape: QRShape | undefined, count: number, margin: number): number {
+  const prepared = prepareShape(shape)
+  return prepared
+    ? gridSizeIn(prepared, count) + 2 * (margin + SHAPE_EDGE_MODULES)
+    : count + 2 * margin
 }
 
 /**

@@ -111,7 +111,7 @@ import {
   PREVIEW_FRAME_FONT_SIZE,
   PREVIEW_QR_SIZE as PREVIEW_QRCODE_DIM_UNIT,
   resolveEffectiveErrorCorrectionLevel,
-  shapeGridSize,
+  canvasModules,
   type CornerDotType,
   type CornerSquareType,
   type DotType,
@@ -364,10 +364,13 @@ const cornersDotOptions = computed(() => ({
   color: cornersDotOptionsColor.value,
   type: cornersDotOptionsType.value
 }))
-const style = computed(() => ({
-  borderRadius: styledBorderRadiusFormatted.value,
-  background: styleBackground.value
-}))
+// A shaped code draws its background itself, in its shape (see
+// renderedQRCodeProps), and has no corners to round.
+const style = computed(() =>
+  isDrawnAsSquare.value
+    ? { borderRadius: styledBorderRadiusFormatted.value, background: styleBackground.value }
+    : { borderRadius: '0px', background: 'transparent' }
+)
 const imageAspectRatio = ref<number | undefined>()
 watch(
   image,
@@ -578,6 +581,9 @@ const renderedQRCodeProps = computed<StyledQRCodeProps>(() => {
   if (usesCustomShape.value && customShape.value) {
     props = { ...props, shapeOptions: { ...props.shapeOptions, mask: customShape.value.mask } }
   }
+  if (!isDrawnAsSquare.value) {
+    props = { ...props, backgroundOptions: { color: styleBackground.value ?? 'transparent' } }
+  }
   return props
 })
 
@@ -757,9 +763,9 @@ const dataTooLongAnnouncement = computed(() =>
 )
 
 const exportQuietZoneModules = computed(() => Math.max(0, Number(margin.value) || 0))
-// Modules across the export: the code's, or its shape's grid, plus the margin.
+// Modules across the export: the code's, or its shape's grid and edge, plus the margin.
 function exportModules(count: number) {
-  return shapeGridSize(drawnShape.value, count) + 2 * exportQuietZoneModules.value
+  return canvasModules(drawnShape.value, count, exportQuietZoneModules.value)
 }
 const exportPxPerModule = computed(() => {
   const count = qrCapacity.value.moduleCount
@@ -1222,7 +1228,12 @@ function buildSvgExportInput() {
 }
 
 function buildImageExportInput() {
-  const jpgBackground = styleBackground.value === 'transparent' ? '#ffffff' : styleBackground.value
+  // JPG has no transparency: white where the image would be transparent,
+  // outside a shape too.
+  const jpgBackground =
+    styleBackground.value === 'transparent' || !isDrawnAsSquare.value
+      ? '#ffffff'
+      : styleBackground.value
   return {
     ...buildSvgExportInput(),
     // PNG/JPG final raster output dimensions — include any frame chrome
@@ -3101,7 +3112,7 @@ const updateDataFromModal = (newData: string) => {
               </div>
               <div
                 class="field-reveal flex w-full flex-col gap-4 sm:flex-row sm:gap-8"
-                v-show="isGroupVisible(['borderRadius'])"
+                v-show="isGroupVisible(['borderRadius']) && isDrawnAsSquare"
               >
                 <div class="w-full sm:w-1/3" v-show="isFieldVisible('borderRadius')">
                   <label for="border-radius">
