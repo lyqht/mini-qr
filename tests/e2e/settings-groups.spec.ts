@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 
+const LOGO =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Ccircle cx='4' cy='4' r='4'/%3E%3C/svg%3E"
+
 /**
  * The QR code settings are split into bordered, titled groups, so it is easier
  * to see what there is to configure.
@@ -46,6 +49,8 @@ test.describe('QR code settings groups', () => {
 
   test('names every group of radios for screen readers', async ({ page }) => {
     await page.goto('/')
+    // Logo display only shows with a logo.
+    await page.locator('#image-url').fill(LOGO)
     const names: Record<string, string[]> = {
       Content: ['Error correction level'],
       'Shape and background': ['QR code shape'],
@@ -64,6 +69,9 @@ test.describe('QR code settings groups', () => {
   test('spaces wrapped radios like stacked ones on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
+    // Logo display only shows with a logo.
+    await page.locator('#image-url').fill(LOGO)
+    await expect(page.locator('#logo-clear-mode-shape')).toBeVisible()
     const rowGap = async (first: string, second: string) => {
       const [a, b] = await Promise.all(
         [first, second].map((selector) => page.locator(selector).boundingBox())

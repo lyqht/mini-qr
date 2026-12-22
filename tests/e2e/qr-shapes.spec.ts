@@ -516,26 +516,69 @@ test.describe('QR code shapes', () => {
     await expect(tip).toBeVisible()
   })
 
-  for (const [name, shape] of [
-    ['Ocean Circle', 'circle'],
-    ['Berry Heart', 'heart'],
-    ['Forest Triangle', 'triangle'],
-    ['Sunset Star', 'custom']
+  // One for each shape, and between them a logo, a dark or no background, a
+  // margin and a frame.
+  for (const [name, shape, frame] of [
+    ['Racing circle', 'circle'],
+    ['Game day circle', 'circle'],
+    ['Valentine heart', 'heart', 'Scan for a surprise'],
+    ['Safety triangle', 'triangle'],
+    ['Speech bubble', 'custom'],
+    ['Open house', 'custom', 'Tour this home']
   ]) {
     test(`the ${name} preset draws its shape and scans at its own size`, async ({ page }) => {
       await page.locator('#data').fill(DATA)
       await page.getByLabel('Select QR code preset').first().click()
-      await page.getByRole('option', { name, exact: true }).click()
+      await page
+        .getByRole('group', { name: 'Shapes' })
+        .getByRole('option', { name, exact: true })
+        .click()
       await expect(shapeRadio(page, shape)).toBeChecked()
-      await expect(page.locator('#width')).toHaveValue('300')
       await expect(page.locator('#export-size-warning')).toBeHidden()
-      // The new data and the star's image each take a moment to load.
+      if (frame) await expect(page.locator('#element-to-export')).toContainText(frame)
+      // The new data and a custom shape's image each take a moment to load.
       await expect
         .poll(async () => {
           const png = await download(page, '#download-qr-image-button-png')
-          return (await isCornerBlank(png)) && (await decode(png)).jsQR
+          // A frame's own border is in the corner.
+          const isShaped = !!frame || (await isCornerBlank(png))
+          return isShaped && (await decode(png)).jsQR
         })
         .toBe(DATA)
     })
   }
+
+  test('a preset without a background leaves a colour to turn it back on with', async ({
+    page
+  }) => {
+    const pick = async (name: string) => {
+      await page.getByLabel('Select QR code preset').first().click()
+      await page.getByRole('option', { name, exact: true }).click()
+    }
+    await pick('Speech bubble')
+    await expect(page.locator('#with-background')).not.toBeChecked()
+    await page.locator('#with-background').check()
+    await expect(page.locator('#background-color')).toHaveValue('#ffffff')
+    // Another preset brings its own background.
+    await pick('Speech bubble')
+    await page.locator('#with-background').uncheck()
+    await pick('Racing circle')
+    await expect(page.locator('#with-background')).toBeChecked()
+    await expect(page.locator('#background-color')).toHaveValue('#18181b')
+  })
+
+  test('Try example fills in the address of a shape and draws it', async ({ page }) => {
+    await page.route('https://api.iconify.design/**', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: BLOB,
+        headers: { 'access-control-allow-origin': '*' }
+      })
+    )
+    await shapeRadio(page, 'custom').check()
+    await page.getByRole('button', { name: 'Try example' }).click()
+    await expect(page.locator('#shape-image-url')).toHaveValue(/^https:.*tux\.svg$/)
+    await expect.poll(async () => isCornerBlank(await screenshotPreview(page))).toBe(true)
+    await expect(page.locator('#custom-shape-hint')).toBeEmpty()
+  })
 })

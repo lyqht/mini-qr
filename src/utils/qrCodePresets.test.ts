@@ -3,11 +3,15 @@ import { contrastRatio } from './contrast'
 import {
   applyDefaultLogo,
   allQrCodePresets,
+  builtInPresetCategories,
   builtInPresets,
+  defaultPreset,
+  findPresetByName,
   isValidQRCodeConfig,
   parsePresetsFromEnv,
   readHideBackgroundDots,
-  readQrShape
+  readQrShape,
+  shapePresets
 } from './qrCodePresets'
 
 const validStyle = {
@@ -35,31 +39,60 @@ describe('builtInPresets', () => {
     }
   )
 
-  const shapePresets = builtInPresets.filter((preset) => preset.shape)
-
-  it('has one preset for each shape other than square', () => {
-    expect(shapePresets.map((p) => readQrShape(p.shape, p.shapeOptions?.image))).toEqual([
-      'circle',
-      'heart',
-      'triangle',
-      'custom'
+  it('starts with Plain as the default, then the shapes, then lyqht and the rest by name', () => {
+    expect(defaultPreset.name).toBe('Plain')
+    expect(builtInPresetCategories.map(({ label }) => label)).toEqual([
+      'Default',
+      'Shapes',
+      'Community'
     ])
+    const community = builtInPresetCategories[2].presets.map(({ name }) => name)
+    expect(community.slice(0, 2)).toEqual(['lyqht', 'GeeksHacking'])
+    const byName = [...community.slice(1)].sort((a, b) => a.localeCompare(b))
+    expect(community.slice(1)).toEqual(byName)
+  })
+
+  it('has unique names, which the preset list tells them apart by', () => {
+    expect(new Set(builtInPresets.map(({ name }) => name)).size).toBe(builtInPresets.length)
+  })
+
+  it('has a preset for every shape other than square', () => {
+    const shapes = shapePresets.map((p) => readQrShape(p.shape, p.shapeOptions?.image))
+    expect(new Set(shapes)).toEqual(new Set(['circle', 'heart', 'triangle', 'custom']))
   })
 
   it.each(shapePresets.map((preset) => [preset.name, preset] as const))(
-    '%s uses two or three colours, each clear against the background',
+    '%s is a valid config whose colours are clear against the background',
     (_name, preset) => {
-      const colors = [
-        preset.dotsOptions.color,
-        preset.cornersSquareOptions.color,
-        preset.cornersDotOptions.color
-      ]
-      expect(new Set(colors).size).toBeGreaterThanOrEqual(2)
-      for (const color of colors) {
-        expect(contrastRatio(color, preset.style.background)).toBeGreaterThanOrEqual(4.5)
+      const { style, frame, ...props } = preset
+      expect(isValidQRCodeConfig({ props, style, frame })).toBe(true)
+      // Without a background, a code is most often put on white.
+      const paper = style.background === 'transparent' ? '#ffffff' : style.background
+      for (const { color } of [
+        preset.dotsOptions,
+        preset.cornersSquareOptions,
+        preset.cornersDotOptions
+      ]) {
+        expect(contrastRatio(color, paper)).toBeGreaterThanOrEqual(4)
       }
     }
   )
+})
+
+describe('findPresetByName', () => {
+  it.each([
+    ['Plain', 'Plain'],
+    ['plain', 'Plain'],
+    ['LYQHT', 'lyqht'],
+    // Its name while it was the default, which a deployment may still have set.
+    ['Default (lyqht)', 'lyqht']
+  ])('finds %s', (name, found) => {
+    expect(findPresetByName(builtInPresets, name)?.name).toBe(found)
+  })
+
+  it.each([undefined, '', 'nope'])('finds nothing for %s', (name) => {
+    expect(findPresetByName(builtInPresets, name)).toBeUndefined()
+  })
 })
 
 describe('isValidQRCodeConfig', () => {

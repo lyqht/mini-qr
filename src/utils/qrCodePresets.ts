@@ -1,6 +1,7 @@
 import PLACEHOLDER_IMAGE_URL from '@/assets/placeholder_image.png'
 import { isValidFrameConfig } from './framePresets'
 import { getEnv, getRuntimeConfig } from './runtimeConfig'
+import type { QRCodeFrameConfig } from './useQRCodeStorage'
 import GeeksHackingConfig from '@/assets/presets/geekshacking.json'
 import SpDigitalConfig from '@/assets/presets/spdigital.json'
 import GovtechStackCommunityConfig from '@/assets/presets/govtech_stack.json'
@@ -23,7 +24,7 @@ export type Preset = Omit<
   'shape' | 'shapeOptions' | 'qrOptions' | 'nodeCanvas' | 'jsdom'
 > &
   PresetAttributes &
-  Pick<StyledQRCodeProps, 'shape' | 'shapeOptions'>
+  Pick<StyledQRCodeProps, 'shape' | 'shapeOptions'> & { frame?: QRCodeFrameConfig }
 
 const defaultPresetOptions = {
   backgroundOptions: {
@@ -251,7 +252,7 @@ export const vueJsPreset: Preset = {
 
 export const lyqhtPreset: Preset = {
   ...defaultPresetOptions,
-  name: 'Default (lyqht)',
+  name: 'lyqht',
   data: 'https://github.com/lyqht',
   image: PLACEHOLDER_IMAGE_URL,
   dotsOptions: {
@@ -314,8 +315,10 @@ export const plainPreset = {
   style: PlainConfig.style
 } as Preset
 
-// Shape presets: no logo, in two or three colours, one for each QR code shape.
-// Each colour stands out from its background by at least 4.5:1, so they scan.
+// Shape presets: one or more for each QR code shape. Together they also show the
+// other settings: dot and corner types, a logo, a dark or no background, a
+// margin and a frame. Those named after a thing follow how printed and on-air
+// codes of that shape are used, without any brand's logo or name.
 
 const shapePresetOptions = {
   ...defaultPresetOptions,
@@ -323,52 +326,181 @@ const shapePresetOptions = {
   image: ''
 }
 
-export const oceanCirclePreset: Preset = {
-  ...shapePresetOptions,
-  name: 'Ocean Circle',
-  shape: 'circle',
-  dotsOptions: { color: '#1e40af', type: 'dots' },
-  cornersSquareOptions: { color: '#c2410c', type: 'dot' },
-  cornersDotOptions: { color: '#c2410c', type: 'dot' },
-  style: { borderRadius: '0px', background: '#eff6ff' }
-}
+const svgImage = (body: string) =>
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'>${body}</svg>`
+  )
 
-export const berryHeartPreset: Preset = {
-  ...shapePresetOptions,
-  name: 'Berry Heart',
-  shape: 'heart',
-  dotsOptions: { color: '#be123c', type: 'extra-rounded' },
-  cornersSquareOptions: { color: '#6b21a8', type: 'extra-rounded' },
-  cornersDotOptions: { color: '#a21caf', type: 'dot' },
-  style: { borderRadius: '0px', background: '#fff1f2' }
-}
+/** The options of a custom shape, from the path of its outline in a 100 by 100 box. */
+const customShape = (path: string) => ({
+  shape: 'custom' as const,
+  shapeOptions: { image: svgImage(`<path d='${path}'/>`) }
+})
 
-export const forestTrianglePreset: Preset = {
-  ...shapePresetOptions,
-  name: 'Forest Triangle',
-  shape: 'triangle',
-  dotsOptions: { color: '#166534', type: 'classy' },
-  cornersSquareOptions: { color: '#92400e', type: 'square' },
-  cornersDotOptions: { color: '#92400e', type: 'square' },
-  style: { borderRadius: '0px', background: '#f0fdf4' }
-}
-
-export const sunsetStarPreset: Preset = {
-  ...shapePresetOptions,
-  name: 'Sunset Star',
-  shape: 'custom',
+const STAR_PATH = 'M50 8 62 36 93 39 70 60 77 91 50 75 23 91 30 60 7 39 38 36Z'
+const starShape = {
+  shape: 'custom' as const,
   shapeOptions: {
-    image:
-      'data:image/svg+xml,' +
-      encodeURIComponent(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path stroke='#000' stroke-width='10' stroke-linejoin='round' d='M50 8 62 36 93 39 70 60 77 91 50 75 23 91 30 60 7 39 38 36Z'/></svg>"
-      )
-  },
-  dotsOptions: { color: '#b91c1c', type: 'rounded' },
-  cornersSquareOptions: { color: '#5b21b6', type: 'extra-rounded' },
-  cornersDotOptions: { color: '#b45309', type: 'dot' },
-  style: { borderRadius: '0px', background: '#fffbeb' }
+    image: svgImage(
+      `<path stroke='#000' stroke-width='10' stroke-linejoin='round' d='${STAR_PATH}'/>`
+    )
+  }
 }
+
+const captionFrame = (text: string, textColor: string, backgroundColor: string) => ({
+  text,
+  position: 'bottom' as const,
+  style: {
+    textColor,
+    backgroundColor,
+    borderColor: textColor,
+    borderWidth: '2px',
+    borderRadius: '16px',
+    padding: '16px'
+  }
+})
+
+export const shapePresets: Preset[] = [
+  {
+    ...shapePresetOptions,
+    name: 'Blue circle',
+    shape: 'circle',
+    dotsOptions: { color: '#1e40af', type: 'dots' },
+    cornersSquareOptions: { color: '#c2410c', type: 'dot' },
+    cornersDotOptions: { color: '#c2410c', type: 'dot' },
+    style: { borderRadius: '0px', background: '#eff6ff' }
+  },
+  {
+    ...shapePresetOptions,
+    name: 'Racing circle',
+    shape: 'circle',
+    dotsOptions: { color: '#ff8000', type: 'classy-rounded' },
+    cornersSquareOptions: { color: '#ffffff', type: 'extra-rounded' },
+    cornersDotOptions: { color: '#ff8000', type: 'square' },
+    style: { borderRadius: '0px', background: '#18181b' }
+  },
+  {
+    ...shapePresetOptions,
+    name: 'Game day circle',
+    shape: 'circle',
+    image: svgImage(`<path fill='#c8102e' d='${STAR_PATH}'/>`),
+    imageOptions: { margin: 2 },
+    dotsOptions: { color: '#1d2951', type: 'rounded' },
+    cornersSquareOptions: { color: '#c8102e', type: 'dot' },
+    cornersDotOptions: { color: '#1d2951', type: 'dot' },
+    style: { borderRadius: '0px', background: '#ffffff' }
+  },
+  {
+    ...shapePresetOptions,
+    name: 'Red heart',
+    shape: 'heart',
+    dotsOptions: { color: '#be123c', type: 'extra-rounded' },
+    cornersSquareOptions: { color: '#6b21a8', type: 'extra-rounded' },
+    cornersDotOptions: { color: '#a21caf', type: 'dot' },
+    style: { borderRadius: '0px', background: '#fff1f2' }
+  },
+  {
+    ...shapePresetOptions,
+    name: 'Valentine heart',
+    shape: 'heart',
+    dotsOptions: { color: '#9d174d', type: 'dots' },
+    cornersSquareOptions: { color: '#be185d', type: 'dot' },
+    cornersDotOptions: { color: '#7e22ce', type: 'dot' },
+    style: { borderRadius: '0px', background: '#ffffff' },
+    frame: captionFrame('Scan for a surprise', '#9d174d', '#fce7f3')
+  },
+  {
+    ...shapePresetOptions,
+    name: 'Green triangle',
+    shape: 'triangle',
+    dotsOptions: { color: '#166534', type: 'classy' },
+    cornersSquareOptions: { color: '#92400e', type: 'square' },
+    cornersDotOptions: { color: '#92400e', type: 'square' },
+    style: { borderRadius: '0px', background: '#f0fdf4' }
+  },
+  {
+    ...shapePresetOptions,
+    name: 'Safety triangle',
+    shape: 'triangle',
+    width: 400,
+    height: 400,
+    margin: 8,
+    dotsOptions: { color: '#000000', type: 'square' },
+    cornersSquareOptions: { color: '#b91c1c', type: 'square' },
+    cornersDotOptions: { color: '#000000', type: 'square' },
+    style: { borderRadius: '0px', background: '#facc15' }
+  },
+  {
+    ...shapePresetOptions,
+    ...starShape,
+    name: 'Red star',
+    dotsOptions: { color: '#b91c1c', type: 'rounded' },
+    cornersSquareOptions: { color: '#5b21b6', type: 'extra-rounded' },
+    cornersDotOptions: { color: '#b45309', type: 'dot' },
+    style: { borderRadius: '0px', background: '#fffbeb' }
+  },
+  {
+    ...shapePresetOptions,
+    ...starShape,
+    name: 'Review star',
+    dotsOptions: { color: '#1e1b4b', type: 'square' },
+    cornersSquareOptions: { color: '#1e1b4b', type: 'extra-rounded' },
+    cornersDotOptions: { color: '#9a3412', type: 'dot' },
+    style: { borderRadius: '0px', background: '#fcd34d' },
+    frame: captionFrame('Rate us', '#1e1b4b', '#ffffff')
+  },
+  {
+    ...shapePresetOptions,
+    ...customShape(
+      'M43 9a7 7 0 0 1 14 0v3c19 3 31 17 31 36v24l8 9v5H62a12 11 0 0 1-24 0H4v-5l8-9V48c0-19 12-33 31-36Z'
+    ),
+    name: 'Purple bell',
+    dotsOptions: { color: '#5b1a8b', type: 'extra-rounded' },
+    cornersSquareOptions: { color: '#a21caf', type: 'extra-rounded' },
+    cornersDotOptions: { color: '#5b1a8b', type: 'dot' },
+    style: { borderRadius: '0px', background: '#faf5ff' }
+  },
+  {
+    ...shapePresetOptions,
+    ...customShape('M50 3 98 44H88V97H12V44H2Z'),
+    name: 'Open house',
+    dotsOptions: { color: '#115e59', type: 'square' },
+    cornersSquareOptions: { color: '#6b21a8', type: 'square' },
+    cornersDotOptions: { color: '#6b21a8', type: 'square' },
+    style: { borderRadius: '0px', background: '#ffffff' },
+    frame: captionFrame('Tour this home', '#115e59', '#ccfbf1')
+  },
+  {
+    ...shapePresetOptions,
+    ...customShape('M50 2C27 2 8 20 8 43c0 25 27 42 42 55 15-13 42-30 42-55C92 20 73 2 50 2Z'),
+    name: 'Map pin',
+    dotsOptions: { color: '#1d4ed8', type: 'rounded' },
+    cornersSquareOptions: { color: '#b91c1c', type: 'dot' },
+    cornersDotOptions: { color: '#b91c1c', type: 'dot' },
+    style: { borderRadius: '0px', background: '#ffffff' }
+  },
+  {
+    ...shapePresetOptions,
+    ...customShape(
+      'M16 6H84A12 12 0 0 1 96 18V68A12 12 0 0 1 84 80H44L24 97V80H16A12 12 0 0 1 4 68V18A12 12 0 0 1 16 6Z'
+    ),
+    name: 'Speech bubble',
+    dotsOptions: { color: '#0f766e', type: 'extra-rounded' },
+    cornersSquareOptions: { color: '#0f172a', type: 'extra-rounded' },
+    cornersDotOptions: { color: '#0f766e', type: 'dot' },
+    style: { borderRadius: '0px', background: 'transparent' }
+  },
+  {
+    ...shapePresetOptions,
+    ...customShape('M24 3H76L80 15H90V27H86L77 97H23L14 27H10V15H20Z'),
+    name: 'Coffee cup',
+    dotsOptions: { color: '#5c3317', type: 'classy' },
+    cornersSquareOptions: { color: '#14532d', type: 'extra-rounded' },
+    cornersDotOptions: { color: '#5c3317', type: 'dot' },
+    style: { borderRadius: '0px', background: '#fdf6ec' }
+  }
+]
 
 export const hackomania2025Preset = {
   ...defaultPresetOptions,
@@ -377,30 +509,35 @@ export const hackomania2025Preset = {
   style: Hackomania2025Config.style
 } as Preset
 
-export const builtInPresets: Preset[] = [
-  lyqhtPreset,
-  plainPreset,
-  oceanCirclePreset,
-  berryHeartPreset,
-  forestTrianglePreset,
-  sunsetStarPreset,
-  ...[
-    padletPreset,
-    uiliciousPreset,
-    supabaseGreenPreset,
-    supabasePurplePreset,
-    vercelLightPreset,
-    vercelDarkPreset,
-    viteConf2023Preset,
-    vueJsPreset,
-    vuei18nPreset,
-    pejuangKodePreset,
-    geeksHackingPreset,
-    spDigitalPreset,
-    govtechStackCommunityPreset,
-    hackomania2025Preset
-  ].sort((a, b) => a.name.localeCompare(b.name))
+/** The categories of the preset list, in order. Labels are translation keys. */
+export const builtInPresetCategories: { label: string; presets: Preset[] }[] = [
+  { label: 'Default', presets: [plainPreset] },
+  { label: 'Shapes', presets: shapePresets },
+  {
+    label: 'Community',
+    presets: [
+      lyqhtPreset,
+      ...[
+        padletPreset,
+        uiliciousPreset,
+        supabaseGreenPreset,
+        supabasePurplePreset,
+        vercelLightPreset,
+        vercelDarkPreset,
+        viteConf2023Preset,
+        vueJsPreset,
+        vuei18nPreset,
+        pejuangKodePreset,
+        geeksHackingPreset,
+        spDigitalPreset,
+        govtechStackCommunityPreset,
+        hackomania2025Preset
+      ].sort((a, b) => a.name.localeCompare(b.name))
+    ]
+  }
 ]
+
+export const builtInPresets: Preset[] = builtInPresetCategories.flatMap(({ presets }) => presets)
 
 type PartialPreset = Partial<Omit<Preset, 'style'>> & {
   name: string
@@ -450,9 +587,25 @@ export function parsePresetsFromEnv(envVal?: string): Preset[] | undefined {
 const envPresets = parsePresetsFromEnv(getEnv('VITE_QR_CODE_PRESETS'))
 const basePresets: Preset[] = envPresets ?? builtInPresets
 
-const baseDefaultPreset: Preset = getEnv('VITE_DEFAULT_PRESET')
-  ? (basePresets.find((p) => p.name === getEnv('VITE_DEFAULT_PRESET')) ?? basePresets[0])
-  : basePresets[0]
+/** The label of a built-in preset's category; presets set by env have none. */
+export function getPresetCategory(name: string): string | undefined {
+  if (envPresets) return undefined
+  return builtInPresetCategories.find(({ presets }) => presets.some((p) => p.name === name))?.label
+}
+
+/** Finds the preset VITE_DEFAULT_PRESET names, in any letter case. */
+export function findPresetByName(presets: Preset[], name?: string): Preset | undefined {
+  const wanted = name?.trim().toLowerCase()
+  return presets.find(
+    (p) =>
+      p.name.toLowerCase() === wanted ||
+      // The name this preset had while it was the default.
+      (p === lyqhtPreset && wanted === 'default (lyqht)')
+  )
+}
+
+const baseDefaultPreset: Preset =
+  findPresetByName(basePresets, getEnv('VITE_DEFAULT_PRESET')) ?? basePresets[0]
 
 /**
  * Overrides the logo of a preset with the runtime-configured default logo.

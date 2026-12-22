@@ -68,11 +68,11 @@ import {
 import {
   allQrCodePresets,
   defaultPreset,
+  getPresetCategory,
   isSafeImageUrl,
   isValidQRCodeConfig,
   readHideBackgroundDots,
   readQrShape,
-  sunsetStarPreset,
   type Preset
 } from '@/utils/qrCodePresets'
 import {
@@ -342,10 +342,11 @@ const includeBackground = ref(true)
 watch(
   includeBackground,
   (newIncludeBackground) => {
+    // A preset or config sets the background itself, before this runs.
     if (!newIncludeBackground) {
-      lastBackground.value = styleBackground.value
+      if (styleBackground.value !== 'transparent') lastBackground.value = styleBackground.value
       styleBackground.value = 'transparent'
-    } else {
+    } else if (styleBackground.value === 'transparent') {
       styleBackground.value = lastBackground.value
     }
   },
@@ -462,6 +463,9 @@ function retryCustomShape(shape: ShapeType) {
 function onShapeChange(shape: ShapeType) {
   if (shape === 'custom') nextTick(revealCustomShapeField)
 }
+// An example of a custom shape: Tux, the Linux mascot. A web address, so that it
+// also shows what the field takes.
+const EXAMPLE_SHAPE_URL = 'https://api.iconify.design/logos/linux-tux.svg'
 const customShapeField = ref<HTMLElement | null>(null)
 /**
  * Custom needs an image, and its field opens below the shapes, often below the
@@ -663,14 +667,11 @@ const allPresetOptions = computed(() => {
   const options = lastCustomLoadedPreset.value
     ? [lastCustomLoadedPreset.value, ...allQrCodePresets]
     : allQrCodePresets
-  return options.map((preset) => ({ value: preset.name, label: t(preset.name) }))
+  return options.map((preset) => {
+    const category = getPresetCategory(preset.name)
+    return { value: preset.name, label: t(preset.name), group: category && t(category) }
+  })
 })
-// One divider after the first preset, one between the general presets (Plain
-// and the shapes) and the branded ones.
-const presetDividerIndexes = computed(() => [
-  0,
-  allPresetOptions.value.findIndex(({ value }) => value === sunsetStarPreset.name)
-])
 const selectedPreset = ref<
   Preset & { key?: string; qrOptions?: { errorCorrectionLevel: ErrorCorrectionLevel } }
 >(defaultPreset)
@@ -979,7 +980,7 @@ function applySelectedPresetToState() {
   errorCorrectionLevel.value = preset.qrOptions?.errorCorrectionLevel
     ? preset.qrOptions.errorCorrectionLevel
     : 'Q'
-  const frame = (preset as Preset & { frame?: QRCodeFrameConfig }).frame
+  const { frame } = preset
   if (frame) {
     applyFrameFromPreset(frame)
     const framePresetName = getEnv('VITE_FRAME_PRESET') || preset.name
@@ -2638,7 +2639,6 @@ const updateDataFromModal = (newData: string) => {
                     v-model:value="selectedPresetKey"
                     v-model:open="isPresetSelectOpen"
                     :button-label="t('Select QR code preset')"
-                    :insert-divider-at-indexes="presetDividerIndexes"
                   />
                   <button
                     class="button grid size-10 place-items-center"
@@ -3001,7 +3001,7 @@ const updateDataFromModal = (newData: string) => {
                     class="mt-3 w-full rounded-lg"
                     @animationend="customShapeField?.classList.remove('field-highlight')"
                   >
-                    <div class="mb-2 flex flex-row items-center gap-2">
+                    <div class="mb-2 flex flex-row flex-wrap items-center gap-2">
                       <label for="shape-image-url">
                         {{ t('Custom Shape Image URL') }}
                       </label>
@@ -3032,6 +3032,14 @@ const updateDataFromModal = (newData: string) => {
                           </g>
                         </svg>
                         <span>{{ t('Upload image') }}</span>
+                      </button>
+                      <button
+                        id="try-shape-example"
+                        type="button"
+                        class="secondary-button"
+                        @click="shapeImage = EXAMPLE_SHAPE_URL"
+                      >
+                        {{ t('Try example') }}
                       </button>
                     </div>
                     <textarea
