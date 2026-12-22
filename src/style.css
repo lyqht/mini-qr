@@ -155,7 +155,8 @@ input[type='radio']:focus-visible {
 }
 
 .radio {
-  @apply relative grid grid-cols-[1em_auto] items-center gap-2 rounded-lg p-2;
+  /* isolate: the z-index of the radio below stays under the footer. */
+  @apply relative isolate grid grid-cols-[1em_auto] items-center gap-2 rounded-lg p-2;
   @apply outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2;
 }
 

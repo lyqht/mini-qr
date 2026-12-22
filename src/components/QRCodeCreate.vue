@@ -1746,12 +1746,13 @@ const updateDataFromModal = (newData: string) => {
   <div class="flex items-start justify-center gap-4 md:flex-row md:gap-6 lg:gap-12 lg:pb-0">
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ dataTooLongAnnouncement }}</div>
     <div id="data-too-long-error" class="sr-only">{{ dataTooLongDescription }}</div>
-    <!-- Sticky sidebar on large screens -->
+    <!-- Sticky sidebar on large screens. It ends above the footer, so it can
+         scroll to its last buttons: 10rem is the header plus the footer. -->
     <div
       v-if="isLarge"
       ref="mainContentContainer"
       id="main-content-container"
-      class="sticky top-0 flex max-h-[calc(100vh-6.5rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 md:w-fit"
+      class="sticky top-0 flex max-h-[calc(100dvh-10rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 md:w-fit"
     ></div>
     <!-- Bottom sheet on small screens -->
     <Drawer v-else v-model:open="isMobileExportDrawerOpen">
@@ -1970,7 +1971,7 @@ const updateDataFromModal = (newData: string) => {
             :hint="dataTooLongHint"
           />
         </div>
-        <div class="mt-3 flex flex-col items-center gap-4">
+        <div class="mt-3 flex flex-col items-center gap-3">
           <!-- contain:inline-size: the warning wraps to the column instead of
                widening it, which would shift the whole settings column. -->
           <div
@@ -2069,20 +2070,25 @@ const updateDataFromModal = (newData: string) => {
           </div>
           <section
             id="export-options"
-            class="mt-4 flex flex-col gap-4 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700"
+            class="mt-4 flex flex-col gap-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700"
           >
             <h2
               class="mx-auto -mt-[30px] bg-white px-4 text-zinc-900 dark:bg-background dark:text-zinc-100 md:dark:bg-zinc-900"
             >
               {{ t('Export QR code') }}
             </h2>
-            <div class="grid place-items-center gap-4">
-              <div v-if="exportMode === ExportMode.Single" class="flex w-full flex-col gap-2">
-                <label for="export-filename" class="label">{{ t('File name') }}</label>
+            <div class="grid place-items-center gap-3">
+              <div
+                v-if="exportMode === ExportMode.Single"
+                class="flex w-full flex-row flex-wrap items-center justify-center gap-2"
+              >
+                <label for="export-filename" class="!self-center text-base">{{
+                  t('File name')
+                }}</label>
                 <input
                   id="export-filename"
                   type="text"
-                  class="text-input"
+                  class="!w-32 grow !p-2 text-input"
                   v-model="exportFilename"
                 />
               </div>
