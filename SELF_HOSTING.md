@@ -72,6 +72,12 @@ You can use either the full `VITE_*` name or the short name. If you build the im
 | `VITE_DISABLE_COLOR_CONTRAST_WARNING`    | `DISABLE_COLOR_CONTRAST_WARNING`    | Set to `"false"` to show the background/dots color contrast warning. Defaults to hidden in the Docker image (unattended/kiosk deployments), unlike other deployment methods               | `"true"`  |
 | `DEFAULT_LOGO`                           | `DEFAULT_LOGO`                      | Logo placed in the centre of the default preset's QR code. Accepts an `http(s)` URL, a same-origin path (e.g. a mounted file) or a `data:image/...` URI. Overrides the preset's own image | `""`      |
 
+### Upgrading from v0.35.0 or earlier
+
+The default QR code preset is now Plain, a black-and-white square code. If you haven't set `DEFAULT_PRESET`, new visitors see Plain instead of the green design with the sun logo. To keep that design, set `DEFAULT_PRESET=lyqht`.
+
+If you set `DEFAULT_LOGO` without `DEFAULT_PRESET`, your logo now goes on Plain. A `DEFAULT_PRESET` you already set keeps working, including the old name `Default (lyqht)`.
+
 ### Serving at a sub-path
 
 The image uses relative asset URLs, so the prebuilt image works at the domain root or behind a reverse proxy at any sub-path (e.g. `domain.com/mini-qr/`) with no extra settings. See [Deploy at a subdirectory](#deploy-at-a-subdirectory).
@@ -186,6 +192,36 @@ Pass it like any other setting (escape the JSON or use a `.env` file):
 PRESETS='[{"name":"My Brand","dotsOptions":{"color":"#ff0000","type":"rounded"}}]' docker compose up -d
 ```
 
+A preset can also set the shape of the whole code, and a frame around it:
+
+```json
+[
+  {
+    "name": "Heart",
+    "shape": "heart",
+    "margin": 2,
+    "dotsOptions": { "color": "#be123c", "type": "rounded" },
+    "frame": {
+      "text": "Scan me",
+      "position": "bottom",
+      "style": { "textColor": "#be123c", "backgroundColor": "#ffffff", "borderColor": "#be123c" }
+    }
+  },
+  {
+    "name": "Our logo's shape",
+    "shape": "custom",
+    "shapeOptions": { "image": "/our-shape.svg" }
+  }
+]
+```
+
+- `shape` is `square` (the default), `circle`, `heart`, `triangle` or `custom`.
+- `custom` takes its outline from `shapeOptions.image`: an `http(s)` URL, a same-origin path (e.g. a mounted file) or a `data:image/...` URI. If you serve the app at a sub-path, include it in a same-origin path. An image on another site only works if that site allows it (CORS). Use a solid shape on a transparent background, with room for a square in the middle.
+- `margin` is in modules, the small squares of the code. With a shape, it goes around the whole shape.
+- `frame` takes `text`, `position` (`top`, `bottom`, `left` or `right`) and the same `style` options as a frame preset. Include a `style`.
+
+`PRESETS` replaces the whole built-in list, and the dice button next to it picks from your presets only.
+
 ### Frame Presets (`VITE_FRAME_PRESETS`)
 
 A JSON array of frame preset objects. Each preset defines the style and optional default text for the frame surrounding the QR code.
@@ -282,7 +318,7 @@ MiniQR runs entirely in the browser and has no backend. The Docker image has no 
 
 - pick a frame font from Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`)
 - pick a built-in preset whose logo is hosted elsewhere (e.g. `api.iconify.design`, `padlet-uploads.storage.googleapis.com`, `avatars.githubusercontent.com`)
-- enter a logo or frame background URL from another site
+- enter a logo, custom shape or frame background URL from another site
 
 ### Shared computers
 

@@ -568,16 +568,11 @@ test.describe('QR code shapes', () => {
   })
 
   test('Try example fills in the address of a shape and draws it', async ({ page }) => {
-    await page.route('https://api.iconify.design/**', (route) =>
-      route.fulfill({
-        contentType: 'image/svg+xml',
-        body: BLOB,
-        headers: { 'access-control-allow-origin': '*' }
-      })
-    )
+    // It comes with the app, so it also works on a network without internet access.
+    await page.route(/^https:/, (route) => route.abort())
     await shapeRadio(page, 'custom').check()
     await page.getByRole('button', { name: 'Try example' }).click()
-    await expect(page.locator('#shape-image-url')).toHaveValue(/^https:.*tux\.svg$/)
+    await expect(page.locator('#shape-image-url')).toHaveValue(/^http:.*\/shapes\/tux\.svg$/)
     await expect.poll(async () => isCornerBlank(await screenshotPreview(page))).toBe(true)
     await expect(page.locator('#custom-shape-hint')).toBeEmpty()
   })

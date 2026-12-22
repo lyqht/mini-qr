@@ -8,6 +8,7 @@ import InfoPopover from '@/components/InfoPopover.vue'
 import QRCodeFrame from '@/components/QRCodeFrame.vue'
 import SettingsGroup from '@/components/SettingsGroup.vue'
 import StyledQRCode from '@/components/StyledQRCode.vue'
+import { resolvePath } from '@/utils/basePath'
 import {
   Accordion,
   AccordionContent,
@@ -463,9 +464,9 @@ function retryCustomShape(shape: ShapeType) {
 function onShapeChange(shape: ShapeType) {
   if (shape === 'custom') nextTick(revealCustomShapeField)
 }
-// An example of a custom shape: Tux, the Linux mascot. A web address, so that it
-// also shows what the field takes.
-const EXAMPLE_SHAPE_URL = 'https://api.iconify.design/logos/linux-tux.svg'
+// An example of a custom shape: Tux, the Linux mascot. A full web address, so that
+// it also shows what the field takes. The image comes with the app, so it works offline.
+const EXAMPLE_SHAPE_URL = new URL(resolvePath('/shapes/tux.svg'), document.baseURI).href
 const customShapeField = ref<HTMLElement | null>(null)
 /**
  * Custom needs an image, and its field opens below the shapes, often below the
