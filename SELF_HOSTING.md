@@ -218,7 +218,7 @@ A preset can also set the shape of the whole code, and a frame around it:
 - `shape` is `square` (the default), `circle`, `heart`, `triangle` or `custom`.
 - `custom` takes its outline from `shapeOptions.image`: an `http(s)` URL, a same-origin path (e.g. a mounted file) or a `data:image/...` URI. If you serve the app at a sub-path, include it in a same-origin path. An image on another site only works if that site allows it (CORS). Use a solid shape on a transparent background, with room for a square in the middle.
 - `margin` is in modules, the small squares of the code. With a shape, it goes around the whole shape.
-- `frame` takes `text`, `position` (`top`, `bottom`, `left` or `right`) and the same `style` options as a frame preset. Include a `style`.
+- `frame` takes `text`, `position` (`top`, `bottom`, `left` or `right`) and the same `style` options as a frame preset.
 
 `PRESETS` replaces the whole built-in list, and the dice button next to it picks from your presets only.
 
