@@ -158,8 +158,6 @@ function isGroupVisible(keys: readonly SimpleFieldKey[]): boolean {
   return viewMode.value === 'full' || keys.some((k) => simpleFields.value.includes(k))
 }
 
-// Declared up here because the watcher below reads it straight away when
-// VITE_FIELDS_VISIBLE starts the app in simple mode.
 const showFrame = ref(false)
 
 // The frame accordion section appears in simple mode when at least one frame
