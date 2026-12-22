@@ -111,7 +111,7 @@ import {
   PREVIEW_FRAME_FONT_SIZE,
   PREVIEW_QR_SIZE as PREVIEW_QRCODE_DIM_UNIT,
   resolveEffectiveErrorCorrectionLevel,
-  shapeGridSize,
+  canvasModules,
   type CornerDotType,
   type CornerSquareType,
   type DotType,
@@ -726,9 +726,9 @@ const dataTooLongAnnouncement = computed(() =>
 )
 
 const exportQuietZoneModules = computed(() => Math.max(0, Number(margin.value) || 0))
-// Modules across the export: the code's, or its shape's grid, plus the margin.
+// Modules across the export: the code's, or its shape's grid and edge, plus the margin.
 function exportModules(count: number) {
-  return shapeGridSize(drawnShape.value, count) + 2 * exportQuietZoneModules.value
+  return canvasModules(drawnShape.value, count, exportQuietZoneModules.value)
 }
 const exportPxPerModule = computed(() => {
   const count = qrCapacity.value.moduleCount

@@ -320,6 +320,25 @@ function largestSquare(mask: Mask): { x: number; y: number; size: number } {
 }
 
 /**
+ * Modules of room a shape's background keeps past its grid on every side: the
+ * dots along its edge reach up to half a module past the outline, and the
+ * background reaches that far too, so neither is cut off at the image's edge.
+ */
+export const SHAPE_EDGE_MODULES = 0.5
+
+/**
+ * Modules across the whole image of a code of `count` modules with `margin`
+ * modules around it: its shape's grid and the shape's edge, or the code itself
+ * for a plain square, and the margin on both sides.
+ */
+export function canvasModules(shape: QRShape | undefined, count: number, margin: number): number {
+  const prepared = prepareShape(shape)
+  return prepared
+    ? gridSizeIn(prepared, count) + 2 * (margin + SHAPE_EDGE_MODULES)
+    : count + 2 * margin
+}
+
+/**
  * Cells across what a code of `count` modules is drawn on: its shape's grid
  * (ShapeLayout.gridSize), or `count` for a plain square. Unlike layoutShape it
  * looks at no cell, so it is cheap to call on every edit.

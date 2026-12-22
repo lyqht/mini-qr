@@ -3,7 +3,13 @@ import { buildMatrix } from '../matrix'
 import { buildDotsPath } from './dots'
 import { buildCornerDotsPath, buildCornerSquaresPath } from './corners'
 import { computeImagePlacement, resolveEffectiveErrorCorrectionLevel } from './image'
-import { buildShapeFill, layoutShape, shapeOutlinePath } from './shapes'
+import {
+  buildShapeFill,
+  canvasModules,
+  layoutShape,
+  shapeOutlinePath,
+  SHAPE_EDGE_MODULES
+} from './shapes'
 
 export interface RenderedQR {
   svg: string
@@ -32,9 +38,9 @@ export function renderQrFragment(config: ResolvedQRCodeConfig): {
   )
   const { matrix, count } = buildMatrix(config.data, effectiveEcLevel)
   const layout = layoutShape(config.shape, count)
-  const totalModules = (layout ? layout.gridSize : count) + 2 * config.margin
-  const moduleSize = config.size / totalModules
-  const offset = config.margin * moduleSize
+  const moduleSize = config.size / canvasModules(config.shape, count, config.margin)
+  // Where the grid starts: past the margin, and for a shape past its edge too.
+  const offset = (config.margin + (layout ? SHAPE_EDGE_MODULES : 0)) * moduleSize
   // The code's top-left corner: in a shape, where the layout put it.
   const codeX = layout ? offset + layout.codeCol * moduleSize : offset
   const codeY = layout ? offset + layout.codeRow * moduleSize : offset
@@ -44,14 +50,13 @@ export function renderQrFragment(config: ResolvedQRCodeConfig): {
   if (config.background.color && config.background.color !== 'transparent') {
     const fill = escapeAttr(config.background.color)
     if (layout) {
-      // A shaped code's background is the shape, the margin around it included,
-      // so the code exports as the shape and the rest stays transparent. The
-      // margin is a stroke as wide as it on both sides of the outline: round
-      // joins keep it the same distance from the shape all the way round. It
-      // is at least half a module, as the dots along the edge reach that far
-      // past the outline.
+      // A shaped code's background is the shape, its edge and margin included,
+      // so the code exports as the shape and the rest stays transparent. They
+      // are a stroke as wide as both on each side of the outline: round joins
+      // keep it the same distance from the shape all the way round, and it
+      // ends at the image's edge.
       const outline = shapeOutlinePath(config.shape, offset, offset, layout.gridSize * moduleSize)
-      const strokeWidth = Math.max(2 * offset, moduleSize)
+      const strokeWidth = 2 * offset
       parts.push(
         `<path class="qr-bg" fill="${fill}" stroke="${fill}" stroke-width="${strokeWidth}" ` +
           `stroke-linejoin="round" d="${outline}"/>`

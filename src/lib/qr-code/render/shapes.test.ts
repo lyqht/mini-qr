@@ -3,6 +3,7 @@ import {
   buildShapeFill,
   layoutShape,
   prepareShape,
+  canvasModules,
   shapeGridSize,
   shapeOutlinePath,
   type PreparedShape,
@@ -305,5 +306,18 @@ describe('shapeOutlinePath', () => {
     expect(loopsOf(shapeOutlinePath({ mask: twoSquares }, 0, 0, 7))).toHaveLength(2)
     const ring = mask(9, 9, (x, y) => x === 0 || y === 0 || x === 8 || y === 8)
     expect(loopsOf(shapeOutlinePath({ mask: ring }, 0, 0, 9))).toHaveLength(1)
+  })
+})
+
+describe('canvasModules', () => {
+  it('is the code and its margin for a plain square', () => {
+    expect(canvasModules(undefined, 25, 2)).toBe(29)
+    expect(canvasModules('square', 25, 0)).toBe(25)
+  })
+
+  it("adds half a module of edge on each side of a shape's grid, inside the margin", () => {
+    const grid = shapeGridSize('heart', 25)
+    expect(canvasModules('heart', 25, 0)).toBe(grid + 1)
+    expect(canvasModules('heart', 25, 2)).toBe(grid + 5)
   })
 })

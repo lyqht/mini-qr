@@ -142,12 +142,13 @@ describe('renderQrFragment with a shape', () => {
       const { count } = buildMatrix(plain.data, plain.errorCorrectionLevel)
       const layout = layoutShape(shape, count)!
       const plainSize = 200 / (count + 2)
-      const shapedSize = 200 / (layout.gridSize + 2)
+      // The shape's grid, its half-module edge and the margin on each side.
+      const shapedSize = 200 / (layout.gridSize + 3)
       const shapedCells = cellsOf(
         renderQrFragment(shaped).fragment,
         'qr-dots',
-        (1 + layout.codeCol) * shapedSize,
-        (1 + layout.codeRow) * shapedSize,
+        (1.5 + layout.codeCol) * shapedSize,
+        (1.5 + layout.codeRow) * shapedSize,
         shapedSize
       )
       expect(shapedCells.length).toBeGreaterThan(0)
@@ -157,22 +158,23 @@ describe('renderQrFragment with a shape', () => {
     })
   }
 
-  it('fills only the shape and its margin with the background', () => {
+  it('fills only the shape, its edge and its margin with the background', () => {
     const config = baseConfig({ shape: 'heart', margin: 2, background: { color: '#ff0000' } })
     const { fragment } = renderQrFragment(config)
     expect(fragment).not.toContain('<rect class="qr-bg"')
     const bg = /<path class="qr-bg"[^>]*>/.exec(fragment)?.[0] ?? ''
     expect(bg).toContain('fill="#ff0000"')
-    // The margin is a stroke reaching that far out from the outline.
+    // The half-module edge and the margin are a stroke reaching that far out
+    // from the outline: to the image's edge, as the shape spans the grid.
     const { count } = buildMatrix(config.data, config.errorCorrectionLevel)
-    const moduleSize = 200 / (layoutShape('heart', count)!.gridSize + 4)
-    expect(Number(/stroke-width="([\d.]+)"/.exec(bg)?.[1])).toBeCloseTo(4 * moduleSize)
+    const moduleSize = 200 / (layoutShape('heart', count)!.gridSize + 5)
+    expect(Number(/stroke-width="([\d.]+)"/.exec(bg)?.[1])).toBeCloseTo(5 * moduleSize)
   })
 
   it("keeps a shape's background under the dots along its edge, with no margin", () => {
     const config = baseConfig({ shape: 'circle', background: { color: '#ff0000' } })
     const { count } = buildMatrix(config.data, config.errorCorrectionLevel)
-    const moduleSize = 200 / layoutShape('circle', count)!.gridSize
+    const moduleSize = 200 / (layoutShape('circle', count)!.gridSize + 1)
     const bg = /<path class="qr-bg"[^>]*>/.exec(renderQrFragment(config).fragment)?.[0] ?? ''
     expect(Number(/stroke-width="([\d.]+)"/.exec(bg)?.[1])).toBeCloseTo(moduleSize)
   })
