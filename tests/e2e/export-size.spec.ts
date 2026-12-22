@@ -87,6 +87,28 @@ test.describe('Radio buttons', () => {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await expect(radio).toBeChecked()
   })
+
+  test('are drawn under the footer, like their labels', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 })
+    await page.goto('/')
+    const footer = page.locator('footer')
+    await expect(footer).toBeVisible()
+    const footerBox = (await footer.boundingBox())!
+    const radio = page.locator('#dotsOptionsType-dots')
+    await radio.scrollIntoViewIfNeeded()
+    const radioBox = (await radio.boundingBox())!
+    const targetY = footerBox.y + footerBox.height / 2
+    await page.locator('#app').evaluate((app, by) => app.scrollBy(0, by), radioBox.y - targetY)
+
+    // The footer lets clicks through, so let it take them to see what is on top.
+    await footer.evaluate((el) => (el.style.pointerEvents = 'auto'))
+    const box = (await radio.boundingBox())!
+    const isFooterOnTop = await page.evaluate(
+      ([x, y]) => !!document.elementFromPoint(x, y)?.closest('footer'),
+      [box.x + box.width / 2, box.y + box.height / 2]
+    )
+    expect(isFooterOnTop).toBe(true)
+  })
 })
 
 test('the warning waits until the width is entered', async ({ page }) => {
@@ -121,4 +143,24 @@ test('on a phone, the preview stays clear of the handle and the Export label', a
   const label = (await sheet.getByText('Export', { exact: true }).boundingBox())!
   expect(code.y - (handle.y + handle.height)).toBeGreaterThanOrEqual(6)
   expect(code.y + code.height).toBeLessThanOrEqual(label.y)
+})
+
+test('the sidebar shows its last button above the footer', async ({ page }) => {
+  await page.setViewportSize({ width: 1492, height: 822 })
+  await page.goto('/')
+  const report = page.locator('#main-content-container').getByRole('link', {
+    name: 'Report an issue'
+  })
+  const bottomOf = async (locator: typeof report) => {
+    const box = (await locator.boundingBox())!
+    return box.y + box.height
+  }
+  const footer = page.locator('footer')
+  await expect(footer).toBeVisible()
+  expect(await bottomOf(report)).toBeLessThan((await footer.boundingBox())!.y)
+
+  // On a shorter window it scrolls there.
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.locator('#main-content-container').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  expect(await bottomOf(report)).toBeLessThan((await footer.boundingBox())!.y)
 })

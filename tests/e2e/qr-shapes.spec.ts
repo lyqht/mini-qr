@@ -595,3 +595,30 @@ test.describe('QR code shapes', () => {
     await expect(page.locator('#frame-text')).toHaveValue('Our own caption')
   })
 })
+
+test('picking a preset draws its custom shape at once, without a plain square first', async ({
+  page
+}) => {
+  await page.goto('/')
+  const select = page.getByLabel('Select QR code preset').first()
+  for (const name of ['Open house', 'Purple bell']) {
+    // Every drawing of the preview, as it changes.
+    await page.evaluate(() => {
+      const preview = document.querySelector('#element-to-export')!
+      const drawn = new Set<string>()
+      Object.assign(window, { drawn })
+      new window.MutationObserver(() => drawn.add(preview.querySelector('svg')!.outerHTML)).observe(
+        preview,
+        { childList: true, subtree: true }
+      )
+    })
+    await select.click()
+    await page.getByRole('option', { name, exact: true }).click()
+    await expect(select).toHaveText(name)
+    await page.waitForTimeout(500)
+    const count = await page.evaluate(
+      () => (window as unknown as { drawn: Set<string> }).drawn.size
+    )
+    expect(count, name).toBe(1)
+  }
+})

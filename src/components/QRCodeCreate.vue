@@ -376,19 +376,31 @@ const style = computed(() =>
     ? { borderRadius: styledBorderRadiusFormatted.value, background: styleBackground.value }
     : { borderRadius: '0px', background: 'transparent' }
 )
+// What has been read from each image, so using it again draws it right at once.
+const knownAspectRatios = new Map<string, number>()
+const knownCustomShapes = new Map<string, ImageShape>()
+
 const imageAspectRatio = ref<number | undefined>()
-watch(
-  image,
-  (src) => {
-    imageAspectRatio.value = undefined
-    if (!src) return
+function readAspectRatio(src: string): Promise<void> {
+  return new Promise((resolve) => {
     const img = new Image()
     img.onload = () => {
-      if (image.value === src && img.naturalWidth > 0 && img.naturalHeight > 0) {
-        imageAspectRatio.value = img.naturalWidth / img.naturalHeight
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        knownAspectRatios.set(src, img.naturalWidth / img.naturalHeight)
       }
+      resolve()
     }
+    img.onerror = () => resolve()
     img.src = src
+  })
+}
+watch(
+  image,
+  async (src) => {
+    imageAspectRatio.value = src ? knownAspectRatios.get(src) : undefined
+    if (!src || imageAspectRatio.value) return
+    await readAspectRatio(src)
+    if (image.value === src) imageAspectRatio.value = knownAspectRatios.get(src)
   },
   { immediate: true }
 )
@@ -435,8 +447,13 @@ const qrCodeProps = computed<StyledQRCodeProps>(() => ({
 const customShape = ref<ImageShape | null>()
 async function loadCustomShape() {
   const src = shapeImage.value
-  const shape = await readImageShape(fixIconifyUrl(src))
+  const shape = await readCustomShape(src)
   if (shapeImage.value === src) customShape.value = shape
+}
+async function readCustomShape(src: string) {
+  const shape = await readImageShape(fixIconifyUrl(src))
+  if (shape) knownCustomShapes.set(src, shape)
+  return shape
 }
 // A new web address is read once it has stayed the same for a moment, so typing
 // one doesn't read it at every keystroke: the same wait as the data's
@@ -446,7 +463,7 @@ const SHAPE_URL_DEBOUNCE_MS = 500
 let customShapeTimer: ReturnType<typeof setTimeout> | undefined
 watch([shapeImage, usesCustomShape], ([src, usesShape], previous) => {
   const isNewImage = src !== previous?.[0]
-  if (isNewImage) customShape.value = undefined
+  if (isNewImage) customShape.value = knownCustomShapes.get(src)
   clearTimeout(customShapeTimer)
   if (!usesShape || customShape.value) return
   if (isNewImage && !src.startsWith('data:')) {
@@ -664,9 +681,23 @@ const selectedPresetKey = ref<string>(
     : defaultPreset.name
 )
 const lastCustomLoadedPreset = ref<Preset>()
+/**
+ * Reads the images that come with a preset before it is applied, so it doesn't
+ * flash as a plain square, or with its logo misplaced, until they are read. An
+ * image on the web could take long, so the preset doesn't wait for one.
+ */
+function readPresetImages(preset: Preset): Promise<unknown> | undefined {
+  const isUnread = (src: string | undefined, known: Map<string, unknown>): src is string =>
+    !!src?.startsWith('data:') && !known.has(src)
+  const reads: Promise<unknown>[] = []
+  const shapeSrc = preset.shape === 'custom' ? preset.shapeOptions?.image : undefined
+  if (isUnread(shapeSrc, knownCustomShapes)) reads.push(readCustomShape(shapeSrc))
+  if (isUnread(preset.image, knownAspectRatios)) reads.push(readAspectRatio(preset.image))
+  return reads.length > 0 ? Promise.all(reads) : undefined
+}
 watch(
   selectedPresetKey,
-  (newKey, prevKey) => {
+  async (newKey, prevKey) => {
     if (newKey === prevKey || !newKey) return
 
     if (
@@ -680,7 +711,9 @@ watch(
 
     const updatedPreset = allQrCodePresets.find((preset) => preset.name === newKey)
     if (updatedPreset) {
-      selectedPreset.value = updatedPreset
+      const reads = readPresetImages(updatedPreset)
+      if (reads) await reads
+      if (selectedPresetKey.value === newKey) selectedPreset.value = updatedPreset
     }
   },
   { immediate: true }
@@ -1761,12 +1794,13 @@ const updateDataFromModal = (newData: string) => {
   <div class="flex items-start justify-center gap-4 md:flex-row md:gap-6 lg:gap-12 lg:pb-0">
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ dataTooLongAnnouncement }}</div>
     <div id="data-too-long-error" class="sr-only">{{ dataTooLongDescription }}</div>
-    <!-- Sticky sidebar on large screens -->
+    <!-- Sticky sidebar on large screens. It ends above the footer, so it can
+         scroll to its last buttons: 10rem is the header plus the footer. -->
     <div
       v-if="isLarge"
       ref="mainContentContainer"
       id="main-content-container"
-      class="sticky top-0 flex max-h-[calc(100vh-6.5rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 md:w-fit"
+      class="sticky top-0 flex max-h-[calc(100dvh-10rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 md:w-fit"
     ></div>
     <!-- Bottom sheet on small screens -->
     <Drawer v-else v-model:open="isMobileExportDrawerOpen">
@@ -1985,7 +2019,7 @@ const updateDataFromModal = (newData: string) => {
             :hint="dataTooLongHint"
           />
         </div>
-        <div class="mt-3 flex flex-col items-center gap-4">
+        <div class="mt-3 flex flex-col items-center gap-3">
           <!-- contain:inline-size: the warning wraps to the column instead of
                widening it, which would shift the whole settings column. -->
           <div
@@ -2084,20 +2118,25 @@ const updateDataFromModal = (newData: string) => {
           </div>
           <section
             id="export-options"
-            class="mt-4 flex flex-col gap-4 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700"
+            class="mt-4 flex flex-col gap-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700"
           >
             <h2
               class="mx-auto -mt-[30px] bg-white px-4 text-zinc-900 dark:bg-background dark:text-zinc-100 md:dark:bg-zinc-900"
             >
               {{ t('Export QR code') }}
             </h2>
-            <div class="grid place-items-center gap-4">
-              <div v-if="exportMode === ExportMode.Single" class="flex w-full flex-col gap-2">
-                <label for="export-filename" class="label">{{ t('File name') }}</label>
+            <div class="grid place-items-center gap-3">
+              <div
+                v-if="exportMode === ExportMode.Single"
+                class="flex w-full flex-row flex-wrap items-center justify-center gap-2"
+              >
+                <label for="export-filename" class="!self-center text-base">{{
+                  t('File name')
+                }}</label>
                 <input
                   id="export-filename"
                   type="text"
-                  class="text-input"
+                  class="!w-32 grow !p-2 text-input"
                   v-model="exportFilename"
                 />
               </div>
