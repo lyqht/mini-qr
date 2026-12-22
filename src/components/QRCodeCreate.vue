@@ -4,6 +4,7 @@ import ColorContrastToast from '@/components/ColorContrastToast.vue'
 import CopyImageModal from '@/components/CopyImageModal.vue'
 import DataTemplatesModal from '@/components/DataTemplatesModal.vue'
 import FrameFontPicker from '@/components/FrameFontPicker.vue'
+import InfoPopover from '@/components/InfoPopover.vue'
 import QRCodeFrame from '@/components/QRCodeFrame.vue'
 import StyledQRCode from '@/components/StyledQRCode.vue'
 import {
@@ -13,7 +14,7 @@ import {
   AccordionTrigger
 } from '@/components/ui/accordion'
 import { Combobox } from '@/components/ui/Combobox'
-import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import QRSimpleFieldsCustomizer from '@/components/QRSimpleFieldsCustomizer.vue'
 import {
   Drawer,
@@ -451,6 +452,43 @@ function retryCustomShape(shape: ShapeType) {
   if (shape === 'custom' && usesCustomShape.value && customShape.value === null) {
     loadCustomShape()
   }
+}
+// Runs once the choice is made, so the field it reveals is on the page by the next tick.
+function onShapeChange(shape: ShapeType) {
+  if (shape === 'custom') nextTick(revealCustomShapeField)
+}
+const customShapeField = ref<HTMLElement | null>(null)
+/**
+ * Custom needs an image, and its field opens below the shapes, often below the
+ * fold or under the footer. When it isn't all in view, scroll it to the middle
+ * and flash it, so it's clear where the image goes.
+ */
+function revealCustomShapeField() {
+  const field = customShapeField.value
+  if (!field || isFullyInView(field)) return
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  field.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
+  // Restart the flash if it is still playing from a click before.
+  field.classList.remove('field-highlight')
+  void field.offsetWidth
+  field.classList.add('field-highlight')
+}
+/** Whether all of an element shows: in the window, above the footer, and not scrolled out of a container. */
+function isFullyInView(el: HTMLElement): boolean {
+  const rect = el.getBoundingClientRect()
+  // On wide screens the footer is a fixed bar over the bottom of the page.
+  const footer = document.querySelector('footer')
+  const footerTop =
+    footer && window.getComputedStyle(footer).position === 'fixed'
+      ? footer.getBoundingClientRect().top
+      : window.innerHeight
+  if (rect.top < 0 || rect.bottom > Math.min(window.innerHeight, footerTop)) return false
+  for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+    if (!/(auto|scroll|hidden)/.test(window.getComputedStyle(parent).overflowY)) continue
+    const box = parent.getBoundingClientRect()
+    if (rect.top < box.top || rect.bottom > box.bottom) return false
+  }
+  return true
 }
 // The shape as the library draws it.
 const drawnShape = computed<QRShape>(() => {
@@ -1889,11 +1927,13 @@ const updateDataFromModal = (newData: string) => {
           />
         </div>
         <div class="mt-3 flex flex-col items-center gap-4">
+          <!-- contain:inline-size: the warning wraps to the column instead of
+               widening it, which would shift the whole settings column. -->
           <div
             v-if="isExportSizeTooSmall"
             id="export-size-warning"
             role="status"
-            class="max-w-xs text-center text-sm text-amber-700 dark:text-amber-400"
+            class="w-full max-w-xs text-center text-sm text-amber-700 [contain:inline-size] dark:text-amber-400"
           >
             {{
               t(
@@ -2832,14 +2872,17 @@ const updateDataFromModal = (newData: string) => {
                 />
               </div>
               <fieldset class="field-reveal" v-show="isFieldVisible('logoImage') && !!image">
-                <legend class="mb-1 block text-sm">{{ t('Logo display') }}</legend>
+                <legend>{{ t('Logo display') }}</legend>
                 <div class="flex flex-row flex-wrap items-center gap-4">
                   <div
                     class="flex flex-row items-center"
                     v-for="mode in LOGO_CLEAR_MODES"
                     :key="mode.id"
                   >
-                    <div class="radio">
+                    <div
+                      class="radio"
+                      :class="{ '!grid-cols-[1em_auto_auto]': mode.value === 'shape' }"
+                    >
                       <input
                         :id="'logo-clear-mode-' + mode.id"
                         type="radio"
@@ -2848,44 +2891,122 @@ const updateDataFromModal = (newData: string) => {
                         @click="retryLogoShape(mode.value)"
                       />
                       <label :for="'logo-clear-mode-' + mode.id">{{ t(mode.label) }}</label>
-                    </div>
-                    <Popover v-if="mode.value === 'shape'">
-                      <PopoverTrigger as-child>
-                        <button
-                          id="logo-shape-info"
-                          type="button"
-                          class="icon-button ml-1 flex items-center"
-                          :aria-label="logoShapeInfoLabel"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                          >
-                            <circle cx="12" cy="12" r="10" />
-                            <path d="M12 16v-4M12 8h.01" />
-                          </svg>
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent class="w-64 p-3 text-sm" side="bottom" align="start">
+                      <InfoPopover
+                        v-if="mode.value === 'shape'"
+                        id="logo-shape-info"
+                        :label="logoShapeInfoLabel"
+                      >
                         {{
                           t(
                             'Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.'
                           )
                         }}
-                      </PopoverContent>
-                    </Popover>
+                      </InfoPopover>
+                    </div>
                   </div>
                 </div>
                 <p v-if="logoClearHint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                   {{ logoClearHint }}
+                </p>
+              </fieldset>
+              <fieldset
+                id="qr-shape-settings"
+                class="field-reveal"
+                v-show="isFieldVisible('qrShape')"
+              >
+                <legend>{{ t('QR code shape') }}</legend>
+                <div class="flex flex-row flex-wrap items-center gap-4">
+                  <div
+                    class="flex flex-row items-center"
+                    v-for="option in QR_SHAPES"
+                    :key="option.value"
+                  >
+                    <div
+                      class="radio"
+                      :class="{ '!grid-cols-[1em_auto_auto]': option.value === 'custom' }"
+                    >
+                      <input
+                        :id="'qr-shape-' + option.value"
+                        type="radio"
+                        :value="option.value"
+                        v-model="qrShape"
+                        @click="retryCustomShape(option.value)"
+                        @change="onShapeChange(option.value)"
+                      />
+                      <label :for="'qr-shape-' + option.value">{{ t(option.label) }}</label>
+                      <InfoPopover
+                        v-if="option.value === 'custom'"
+                        id="custom-shape-info"
+                        :label="t('About custom shapes')"
+                      >
+                        {{
+                          t(
+                            'Use an image of the shape, ideally a silhouette with a transparent background. For images without one, white areas are treated as transparent. The QR code goes in the largest square that fits.'
+                          )
+                        }}
+                      </InfoPopover>
+                    </div>
+                  </div>
+                </div>
+                <div
+                  v-if="qrShape === 'custom'"
+                  id="custom-shape-field"
+                  ref="customShapeField"
+                  class="mt-3 w-full rounded-lg"
+                  @animationend="customShapeField?.classList.remove('field-highlight')"
+                >
+                  <div class="mb-2 flex flex-row items-center gap-2">
+                    <label for="shape-image-url">
+                      {{ t('Custom Shape Image URL') }}
+                    </label>
+                    <button
+                      id="upload-shape-image"
+                      type="button"
+                      class="icon-button flex flex-row items-center"
+                      @click="uploadShapeImage"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                      >
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                        >
+                          <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+                          <path
+                            d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zm-5-10v6"
+                          />
+                          <path d="M9.5 13.5L12 11l2.5 2.5" />
+                        </g>
+                      </svg>
+                      <span>{{ t('Upload image') }}</span>
+                    </button>
+                  </div>
+                  <textarea
+                    name="shape-image-url"
+                    class="text-input"
+                    id="shape-image-url"
+                    rows="1"
+                    :placeholder="t('Custom Shape Image URL')"
+                    v-model.trim="shapeImage"
+                    aria-describedby="custom-shape-hint"
+                  />
+                </div>
+                <!-- Shown, empty, whatever the shape: screen readers announce a
+                     hint only when it changes in a region already on screen. -->
+                <p
+                  id="custom-shape-hint"
+                  aria-live="polite"
+                  class="text-xs text-gray-500 dark:text-gray-400"
+                  :class="{ 'mt-1': customShapeHint }"
+                >
+                  {{ customShapeHint }}
                 </p>
               </fieldset>
               <div
@@ -3071,118 +3192,6 @@ const updateDataFromModal = (newData: string) => {
                   </p>
                 </div>
               </div>
-              <fieldset
-                id="qr-shape-settings"
-                class="field-reveal mb-4"
-                v-show="isFieldVisible('qrShape')"
-              >
-                <legend class="mb-1 block text-sm">{{ t('QR code shape') }}</legend>
-                <div class="flex flex-row flex-wrap items-center gap-4">
-                  <div
-                    class="flex flex-row items-center"
-                    v-for="option in QR_SHAPES"
-                    :key="option.value"
-                  >
-                    <div class="radio">
-                      <input
-                        :id="'qr-shape-' + option.value"
-                        type="radio"
-                        :value="option.value"
-                        v-model="qrShape"
-                        @click="retryCustomShape(option.value)"
-                      />
-                      <label :for="'qr-shape-' + option.value">{{ t(option.label) }}</label>
-                    </div>
-                    <Popover v-if="option.value === 'custom'">
-                      <PopoverTrigger as-child>
-                        <button
-                          id="custom-shape-info"
-                          type="button"
-                          class="icon-button ml-1 flex items-center"
-                          :aria-label="t('About custom shapes')"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                          >
-                            <circle cx="12" cy="12" r="10" />
-                            <path d="M12 16v-4M12 8h.01" />
-                          </svg>
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent class="w-64 p-3 text-sm" side="bottom" align="start">
-                        {{
-                          t(
-                            'Use an image of the shape, ideally a silhouette with a transparent background. For images without one, white areas are treated as transparent. The QR code goes in the largest square that fits.'
-                          )
-                        }}
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-                </div>
-                <div v-if="qrShape === 'custom'" class="mt-3 w-full">
-                  <div class="mb-2 flex flex-row items-center gap-2">
-                    <label for="shape-image-url">
-                      {{ t('Shape image URL') }}
-                    </label>
-                    <button
-                      id="upload-shape-image"
-                      type="button"
-                      class="icon-button flex flex-row items-center"
-                      @click="uploadShapeImage"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                      >
-                        <g
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                        >
-                          <path d="M14 3v4a1 1 0 0 0 1 1h4" />
-                          <path
-                            d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zm-5-10v6"
-                          />
-                          <path d="M9.5 13.5L12 11l2.5 2.5" />
-                        </g>
-                      </svg>
-                      <span>{{ t('Upload image') }}</span>
-                    </button>
-                  </div>
-                  <textarea
-                    name="shape-image-url"
-                    class="text-input"
-                    id="shape-image-url"
-                    rows="1"
-                    :placeholder="t('Shape image URL')"
-                    v-model.trim="shapeImage"
-                    aria-describedby="custom-shape-hint"
-                  />
-                </div>
-                <!-- Shown, empty, whatever the shape: screen readers announce a
-                     hint only when it changes in a region already on screen. -->
-                <p
-                  id="custom-shape-hint"
-                  aria-live="polite"
-                  class="text-xs text-gray-500 dark:text-gray-400"
-                  :class="{ 'mt-1': customShapeHint }"
-                >
-                  {{ customShapeHint }}
-                </p>
-              </fieldset>
               <div
                 id="dots-squares-settings"
                 class="field-reveal mb-4 flex w-full flex-col flex-wrap gap-6 md:flex-row"
