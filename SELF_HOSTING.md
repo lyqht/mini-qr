@@ -166,7 +166,7 @@ longer a field: the code is square, and `width` sets its size.
 
 ### QR Code Presets (`VITE_QR_CODE_PRESETS`)
 
-A JSON array of preset objects. Each preset overrides the visual style of the QR code. Required fields: `name`. All standard `qr-code-styling` options are supported, and any option you leave out falls back to the built-in Plain preset.
+A JSON array of preset objects. Each preset overrides the visual style of the QR code. Required fields: `name`. All standard `qr-code-styling` options are supported, and any option you leave out falls back to the built-in Plain preset, except `margin`, which falls back to 0.
 
 ```json
 [

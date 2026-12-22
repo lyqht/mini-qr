@@ -308,6 +308,8 @@ export const govtechStackCommunityPreset = {
   style: GovtechStackCommunityConfig.style
 } as Preset
 
+// Its margin is the quiet zone the QR code standard asks for: without it, the
+// black dots run into a dark page and don't scan.
 export const plainPreset = {
   ...defaultPresetOptions,
   name: 'Plain',
@@ -547,10 +549,11 @@ type PartialPreset = Partial<Omit<Preset, 'style'>> & {
 
 /**
  * Custom presets only need a `name`; every option they leave out falls back
- * to the Plain preset, so a partial preset still applies cleanly.
+ * to the Plain preset, so a partial preset still applies cleanly. The margin
+ * falls back to none, as it did before Plain had one.
  */
 export function normalizePreset(custom: PartialPreset): Preset {
-  const base = plainPreset
+  const base = { ...plainPreset, margin: 0 }
   return {
     ...base,
     ...custom,

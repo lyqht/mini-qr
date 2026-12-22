@@ -4,7 +4,7 @@
     "image": "",
     "width": 300,
     "height": 300,
-    "margin": 0,
+    "margin": 4,
     "dotsOptions": {
       "color": "#000000",
       "type": "square"

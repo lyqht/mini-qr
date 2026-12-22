@@ -41,6 +41,8 @@ describe('builtInPresets', () => {
 
   it('starts with Plain as the default, then the shapes, then lyqht and the rest by name', () => {
     expect(defaultPreset.name).toBe('Plain')
+    // Its quiet zone, so it also scans on a dark page.
+    expect(defaultPreset.margin).toBe(4)
     expect(builtInPresetCategories.map(({ label }) => label)).toEqual([
       'Default',
       'Shapes',
@@ -290,6 +292,7 @@ describe('parsePresetsFromEnv', () => {
     expect(preset.name).toBe('Dots only')
     expect(preset.dotsOptions).toEqual({ color: '#ff0000', type: 'rounded' })
     expect(preset.imageOptions.margin).toBe(0)
+    expect(preset.margin).toBe(0)
     expect(preset.cornersSquareOptions.color).toBeDefined()
     expect(preset.cornersDotOptions.type).toBeDefined()
     expect(preset.style.borderRadius).toBe('0px')
