@@ -32,8 +32,10 @@ const defaultPresetOptions = {
   imageOptions: {
     margin: 0
   },
-  width: 200,
-  height: 200,
+  // Large enough for every built-in shape to export at 4px or more per module
+  // with the default data, so the export-size warning doesn't show by default.
+  width: 300,
+  height: 300,
   margin: 0,
   type: 'svg' as DrawType
 }
@@ -46,8 +48,8 @@ export const padletPreset: Preset = {
   data: 'https://padlet.com/',
   image:
     'https://padlet-uploads.storage.googleapis.com/5587727/AEV1LKtFkyKgLU1DzT_Ocg/ef1210d4305560b0eb3acf6500d5099c.png',
-  width: 200,
-  height: 200,
+  width: 300,
+  height: 300,
   margin: 0,
   dotsOptions: { color: '#7ABE4A', type: 'extra-rounded' },
   cornersSquareOptions: { color: '#ed457e', type: 'extra-rounded' },
