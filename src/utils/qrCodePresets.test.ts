@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   applyDefaultLogo,
   allQrCodePresets,
+  builtInPresets,
   isValidQRCodeConfig,
   parsePresetsFromEnv,
   readHideBackgroundDots,
@@ -22,6 +23,17 @@ const validConfig = {
   style: { borderRadius: '8px', background: '#ffffff' },
   frame: null
 }
+
+describe('builtInPresets', () => {
+  // A smaller code warns that some shapes may not scan at its export size.
+  it.each(builtInPresets.map((preset) => [preset.name, preset] as const))(
+    '%s starts at 300px or more, and square',
+    (_name, preset) => {
+      expect(preset.width).toBeGreaterThanOrEqual(300)
+      expect(preset.height).toBe(preset.width)
+    }
+  )
+})
 
 describe('isValidQRCodeConfig', () => {
   it('returns true for a valid config without a frame', () => {

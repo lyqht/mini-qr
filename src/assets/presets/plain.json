@@ -2,8 +2,8 @@
   "props": {
     "data": "https://www.myspeciallink.com",
     "image": "",
-    "width": 200,
-    "height": 200,
+    "width": 300,
+    "height": 300,
     "margin": 0,
     "dotsOptions": {
       "color": "#000000",
