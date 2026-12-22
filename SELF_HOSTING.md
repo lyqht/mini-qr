@@ -232,11 +232,18 @@ A JSON array of frame preset objects. Each preset defines the style and optional
       "borderColor": "#cc0000",
       "borderWidth": "2px",
       "borderRadius": "8px",
-      "padding": "12px"
+      "padding": "12px",
+      "fontSize": "24px",
+      "fontFamily": "'Poppins', sans-serif"
     }
   }
 ]
 ```
+
+- `text`, `position`, `fontSize` and `fontFamily` are optional. `position` is `top`, `bottom`, `left` or `right`.
+- To use a Google font, copy its `fontFamily` value from `FONT_OPTIONS` in [`src/utils/framePresets.ts`](./src/utils/framePresets.ts). Any other font only shows if it is installed on the visitor's device.
+
+`FRAME_PRESETS` replaces the whole built-in list. To start with a built-in frame instead, set `FRAME_PRESET` to its name, e.g. `Menu Frame`.
 
 ## Deployment Scenarios
 
@@ -310,7 +317,7 @@ docker buildx imagetools inspect ghcr.io/lyqht/mini-qr:latest --format '{{ json 
 
 MiniQR runs entirely in the browser and has no backend. The Docker image has no analytics. A user's browser only contacts other sites when they:
 
-- pick a frame font from Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`)
+- pick a frame font from Google Fonts, or a frame preset that uses one (`fonts.googleapis.com`, `fonts.gstatic.com`). If these are blocked, the caption uses a fallback font and exports still work
 - pick a built-in preset whose logo is hosted elsewhere (e.g. `api.iconify.design`, `padlet-uploads.storage.googleapis.com`, `avatars.githubusercontent.com`)
 - enter a logo, custom shape or frame background URL from another site
 
