@@ -98,6 +98,26 @@ test.describe('Frame caption settings', () => {
     const xAfter = (await header.boundingBox())!.x
     expect(Math.abs(xAfter - xBefore)).toBeLessThan(2)
   })
+
+  test('a frame preset brings its caption, and the next one replaces it', async ({ page }) => {
+    const text = page.locator('#frame-text')
+    const pick = async (name: string) => {
+      await page.getByRole('combobox', { name: 'Select frame preset' }).click()
+      await page.getByRole('option', { name, exact: true }).click()
+    }
+    await openFrameSettings(page)
+    await page.locator('#show-frame').check()
+    await pick('Valentine Frame')
+    await expect(page.locator('#element-to-export')).toContainText('Scan for a surprise')
+    await pick('Review Frame')
+    await expect(text).toHaveValue('Rate us')
+    await pick('Dark Frame')
+    await expect(text).toHaveValue('Scan for more info')
+    // A preset without a caption keeps your own.
+    await text.fill('Our own caption')
+    await pick('Default Frame')
+    await expect(text).toHaveValue('Our own caption')
+  })
 })
 
 test.describe('Frame caption on mobile', () => {

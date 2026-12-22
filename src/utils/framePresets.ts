@@ -187,10 +187,38 @@ export const borderlessFramePreset: FramePreset = {
   }
 }
 
+const captionFrame = (
+  name: string,
+  text: string,
+  textColor: string,
+  backgroundColor: string
+): FramePreset => ({
+  name,
+  text,
+  position: 'bottom',
+  style: {
+    textColor,
+    backgroundColor,
+    borderColor: textColor,
+    borderWidth: '2px',
+    borderRadius: '16px',
+    padding: '16px'
+  }
+})
+
+// With a caption, a translation key. Their colours go with the QR code presets
+// Valentine heart, Review star and Open house, which leave the frame to these.
+export const captionFramePresets: FramePreset[] = [
+  captionFrame('Valentine Frame', 'Scan for a surprise', '#9d174d', '#fce7f3'),
+  captionFrame('Review Frame', 'Rate us', '#1e1b4b', '#ffffff'),
+  captionFrame('Open House Frame', 'Tour this home', '#115e59', '#ccfbf1')
+]
+
 export const builtInFramePresets: FramePreset[] = [
   plainFramePreset,
   darkFramePreset,
-  borderlessFramePreset
+  borderlessFramePreset,
+  ...captionFramePresets
 ]
 
 function parseFramePresetsFromEnv(envVal?: string): FramePreset[] | undefined {
