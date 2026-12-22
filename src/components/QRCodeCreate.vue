@@ -57,6 +57,7 @@ import {
 import FitScaleBox from '@/components/FitScaleBox.vue'
 import {
   allFramePresets,
+  captionFramePresets,
   defaultFramePreset,
   FONT_OPTIONS,
   loadGoogleFont,
@@ -1033,6 +1034,10 @@ const allFramePresetOptions = computed(() => {
   return options.map((preset) => ({ value: preset.name, label: t(preset.name) }))
 })
 
+// The caption and position the last frame preset brought, so that the next one can replace them.
+let framePresetCaption: string | undefined
+let framePresetPosition: FramePreset['position']
+
 function applyFramePreset(preset: FramePreset) {
   isApplyingPresetColors = true
   hasManualColorEditSincePreset.value = false
@@ -1040,8 +1045,18 @@ function applyFramePreset(preset: FramePreset) {
     frameStyle.value = toFrameStyle(preset.style)
     loadFrameFont(preset.style.fontFamily)
   }
-  if (preset.text) frameText.value = preset.text
-  if (preset.position) frameTextPosition.value = preset.position
+  if (preset.text) {
+    frameText.value = captionFramePresets.includes(preset) ? t(preset.text) : preset.text
+    framePresetCaption = frameText.value
+  } else if (frameText.value === framePresetCaption) {
+    frameText.value = defaultFrameText.value
+  }
+  if (preset.position) {
+    frameTextPosition.value = preset.position
+    framePresetPosition = preset.position
+  } else if (frameTextPosition.value === framePresetPosition) {
+    frameTextPosition.value = 'bottom'
+  }
   showFrame.value = true
   nextTick(() => {
     isApplyingPresetColors = false

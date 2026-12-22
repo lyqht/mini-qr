@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { isValidFrameStyle, isValidFrameConfig } from './framePresets'
+import {
+  builtInFramePresets,
+  captionFramePresets,
+  FONT_OPTIONS,
+  isValidFrameStyle,
+  isValidFrameConfig
+} from './framePresets'
+import { contrastRatio } from './contrast'
 
 const validStyle = {
   textColor: '#000000',
@@ -9,6 +16,29 @@ const validStyle = {
   borderRadius: '8px',
   padding: '16px'
 }
+
+describe('built-in frame presets', () => {
+  it('have unique names, which the preset list tells them apart by', () => {
+    expect(new Set(builtInFramePresets.map(({ name }) => name)).size).toBe(
+      builtInFramePresets.length
+    )
+  })
+
+  it.each(captionFramePresets.map((preset) => [preset.name, preset] as const))(
+    '%s is a valid frame with a clear caption',
+    (_name, preset) => {
+      expect(isValidFrameConfig(preset)).toBe(true)
+      const { textColor, backgroundColor } = preset.style
+      expect(contrastRatio(textColor, backgroundColor)).toBeGreaterThanOrEqual(4.5)
+    }
+  )
+
+  it('use fonts that the font picker offers, each a different one', () => {
+    const fonts = captionFramePresets.map(({ style }) => style.fontFamily)
+    expect(FONT_OPTIONS.map(({ value }) => value)).toEqual(expect.arrayContaining(fonts))
+    expect(new Set(fonts).size).toBe(fonts.length)
+  })
+})
 
 describe('isValidFrameStyle', () => {
   it('returns true for a valid FrameStyle object', () => {
