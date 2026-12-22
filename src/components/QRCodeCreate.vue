@@ -453,6 +453,43 @@ function retryCustomShape(shape: ShapeType) {
     loadCustomShape()
   }
 }
+// Runs once the choice is made, so the field it reveals is on the page by the next tick.
+function onShapeChange(shape: ShapeType) {
+  if (shape === 'custom') nextTick(revealCustomShapeField)
+}
+const customShapeField = ref<HTMLElement | null>(null)
+/**
+ * Custom needs an image, and its field opens below the shapes, often below the
+ * fold or under the footer. When it isn't all in view, scroll it to the middle
+ * and flash it, so it's clear where the image goes.
+ */
+function revealCustomShapeField() {
+  const field = customShapeField.value
+  if (!field || isFullyInView(field)) return
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  field.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
+  // Restart the flash if it is still playing from a click before.
+  field.classList.remove('field-highlight')
+  void field.offsetWidth
+  field.classList.add('field-highlight')
+}
+/** Whether all of an element shows: in the window, above the footer, and not scrolled out of a container. */
+function isFullyInView(el: HTMLElement): boolean {
+  const rect = el.getBoundingClientRect()
+  // On wide screens the footer is a fixed bar over the bottom of the page.
+  const footer = document.querySelector('footer')
+  const footerTop =
+    footer && window.getComputedStyle(footer).position === 'fixed'
+      ? footer.getBoundingClientRect().top
+      : window.innerHeight
+  if (rect.top < 0 || rect.bottom > Math.min(window.innerHeight, footerTop)) return false
+  for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+    if (!/(auto|scroll|hidden)/.test(window.getComputedStyle(parent).overflowY)) continue
+    const box = parent.getBoundingClientRect()
+    if (rect.top < box.top || rect.bottom > box.bottom) return false
+  }
+  return true
+}
 // The shape as the library draws it.
 const drawnShape = computed<QRShape>(() => {
   if (qrShape.value !== 'custom') return qrShape.value
@@ -2894,6 +2931,7 @@ const updateDataFromModal = (newData: string) => {
                         :value="option.value"
                         v-model="qrShape"
                         @click="retryCustomShape(option.value)"
+                        @change="onShapeChange(option.value)"
                       />
                       <label :for="'qr-shape-' + option.value">{{ t(option.label) }}</label>
                       <InfoPopover
@@ -2910,7 +2948,13 @@ const updateDataFromModal = (newData: string) => {
                     </div>
                   </div>
                 </div>
-                <div v-if="qrShape === 'custom'" class="mt-3 w-full">
+                <div
+                  v-if="qrShape === 'custom'"
+                  id="custom-shape-field"
+                  ref="customShapeField"
+                  class="mt-3 w-full rounded-lg"
+                  @animationend="customShapeField?.classList.remove('field-highlight')"
+                >
                   <div class="mb-2 flex flex-row items-center gap-2">
                     <label for="shape-image-url">
                       {{ t('Custom Shape Image URL') }}

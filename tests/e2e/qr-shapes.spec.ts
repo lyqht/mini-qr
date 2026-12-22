@@ -411,6 +411,30 @@ test.describe('QR code shapes', () => {
     expect(await settings.boundingBox()).toEqual(before)
   })
 
+  test.describe('choosing Custom', () => {
+    const field = (page: Page) => page.locator('#custom-shape-field')
+
+    test('scrolls to the image field and flashes it when it is out of view', async ({ page }) => {
+      await page.setViewportSize({ width: 1400, height: 700 })
+      // Clicked where it is, at the bottom of the page, without scrolling to it first.
+      await shapeRadio(page, 'custom').evaluate((radio: HTMLInputElement) => radio.click())
+      await expect(field(page)).toBeInViewport({ ratio: 1 })
+      await expect(field(page)).toHaveClass(/field-highlight/)
+      // The flash ends on its own.
+      await expect(field(page)).not.toHaveClass(/field-highlight/, { timeout: 5000 })
+    })
+
+    test('leaves the page where it is when the field is already in view', async ({ page }) => {
+      await page.setViewportSize({ width: 1400, height: 900 })
+      await page.locator('#qr-shape-settings').evaluate((el) => el.scrollIntoView())
+      const scrollY = await page.evaluate(() => window.scrollY)
+      await shapeRadio(page, 'custom').check()
+      await expect(field(page)).toBeInViewport({ ratio: 1 })
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollY)
+      await expect(field(page)).not.toHaveClass(/field-highlight/)
+    })
+  })
+
   test('explains custom shapes on hover', async ({ page }) => {
     const note = page.getByText(/^Use an image of the shape/)
     await expect(

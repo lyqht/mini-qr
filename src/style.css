@@ -234,3 +234,19 @@ input[type='checkbox']:hover {
 .vertical-border {
   @apply h-8 w-1 bg-slate-300 dark:bg-slate-700;
 }
+
+/* Draws the eye to a field just scrolled to: a ring around it that fades out. */
+.field-highlight {
+  outline: 3px solid transparent;
+  outline-offset: 6px;
+  animation: field-highlight 1.6s ease-out;
+}
+
+@keyframes field-highlight {
+  from {
+    outline-color: rgb(234 179 8);
+  }
+  to {
+    outline-color: rgb(234 179 8 / 0);
+  }
+}
