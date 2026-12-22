@@ -25,7 +25,7 @@ An app to create beautiful QR codes and scan various QR code types.
 - 🔤 Export to ASCII / Unicode text
 - 📋 Copy to clipboard
 - 🌓 Light/dark/system-preference mode toggle
-- 🎲 Randomize style button: switches to another preset
+- 🎲 Randomize style button
 - 🌐 Available in 30+ languages
 - 💾 Save & Load QR Code config
 - 🖼️ Upload custom image for logo with adjustable size and margin
