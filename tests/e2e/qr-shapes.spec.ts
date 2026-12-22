@@ -515,4 +515,27 @@ test.describe('QR code shapes', () => {
     await page.locator('#margin').focus()
     await expect(tip).toBeVisible()
   })
+
+  for (const [name, shape] of [
+    ['Ocean Circle', 'circle'],
+    ['Berry Heart', 'heart'],
+    ['Forest Triangle', 'triangle'],
+    ['Sunset Star', 'custom']
+  ]) {
+    test(`the ${name} preset draws its shape and scans at its own size`, async ({ page }) => {
+      await page.locator('#data').fill(DATA)
+      await page.getByLabel('Select QR code preset').first().click()
+      await page.getByRole('option', { name, exact: true }).click()
+      await expect(shapeRadio(page, shape)).toBeChecked()
+      await expect(page.locator('#width')).toHaveValue('300')
+      await expect(page.locator('#export-size-warning')).toBeHidden()
+      // The new data and the star's image each take a moment to load.
+      await expect
+        .poll(async () => {
+          const png = await download(page, '#download-qr-image-button-png')
+          return (await isCornerBlank(png)) && (await decode(png)).jsQR
+        })
+        .toBe(DATA)
+    })
+  }
 })

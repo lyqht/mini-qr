@@ -314,6 +314,62 @@ export const plainPreset = {
   style: PlainConfig.style
 } as Preset
 
+// Shape presets: no logo, in two or three colours, one for each QR code shape.
+// Each colour stands out from its background by at least 4.5:1, so they scan.
+
+const shapePresetOptions = {
+  ...defaultPresetOptions,
+  data: PlainConfig.props.data,
+  image: ''
+}
+
+export const oceanCirclePreset: Preset = {
+  ...shapePresetOptions,
+  name: 'Ocean Circle',
+  shape: 'circle',
+  dotsOptions: { color: '#1e40af', type: 'dots' },
+  cornersSquareOptions: { color: '#c2410c', type: 'dot' },
+  cornersDotOptions: { color: '#c2410c', type: 'dot' },
+  style: { borderRadius: '0px', background: '#eff6ff' }
+}
+
+export const berryHeartPreset: Preset = {
+  ...shapePresetOptions,
+  name: 'Berry Heart',
+  shape: 'heart',
+  dotsOptions: { color: '#be123c', type: 'extra-rounded' },
+  cornersSquareOptions: { color: '#6b21a8', type: 'extra-rounded' },
+  cornersDotOptions: { color: '#a21caf', type: 'dot' },
+  style: { borderRadius: '0px', background: '#fff1f2' }
+}
+
+export const forestTrianglePreset: Preset = {
+  ...shapePresetOptions,
+  name: 'Forest Triangle',
+  shape: 'triangle',
+  dotsOptions: { color: '#166534', type: 'classy' },
+  cornersSquareOptions: { color: '#92400e', type: 'square' },
+  cornersDotOptions: { color: '#92400e', type: 'square' },
+  style: { borderRadius: '0px', background: '#f0fdf4' }
+}
+
+export const sunsetStarPreset: Preset = {
+  ...shapePresetOptions,
+  name: 'Sunset Star',
+  shape: 'custom',
+  shapeOptions: {
+    image:
+      'data:image/svg+xml,' +
+      encodeURIComponent(
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path stroke='#000' stroke-width='10' stroke-linejoin='round' d='M50 8 62 36 93 39 70 60 77 91 50 75 23 91 30 60 7 39 38 36Z'/></svg>"
+      )
+  },
+  dotsOptions: { color: '#b91c1c', type: 'rounded' },
+  cornersSquareOptions: { color: '#5b21b6', type: 'extra-rounded' },
+  cornersDotOptions: { color: '#b45309', type: 'dot' },
+  style: { borderRadius: '0px', background: '#fffbeb' }
+}
+
 export const hackomania2025Preset = {
   ...defaultPresetOptions,
   name: 'Hackomania 2025',
@@ -324,6 +380,10 @@ export const hackomania2025Preset = {
 export const builtInPresets: Preset[] = [
   lyqhtPreset,
   plainPreset,
+  oceanCirclePreset,
+  berryHeartPreset,
+  forestTrianglePreset,
+  sunsetStarPreset,
   ...[
     padletPreset,
     uiliciousPreset,

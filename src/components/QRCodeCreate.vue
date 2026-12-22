@@ -72,6 +72,7 @@ import {
   isValidQRCodeConfig,
   readHideBackgroundDots,
   readQrShape,
+  sunsetStarPreset,
   type Preset
 } from '@/utils/qrCodePresets'
 import {
@@ -664,6 +665,12 @@ const allPresetOptions = computed(() => {
     : allQrCodePresets
   return options.map((preset) => ({ value: preset.name, label: t(preset.name) }))
 })
+// One divider after the first preset, one between the general presets (Plain
+// and the shapes) and the branded ones.
+const presetDividerIndexes = computed(() => [
+  0,
+  allPresetOptions.value.findIndex(({ value }) => value === sunsetStarPreset.name)
+])
 const selectedPreset = ref<
   Preset & { key?: string; qrOptions?: { errorCorrectionLevel: ErrorCorrectionLevel } }
 >(defaultPreset)
@@ -2631,7 +2638,7 @@ const updateDataFromModal = (newData: string) => {
                     v-model:value="selectedPresetKey"
                     v-model:open="isPresetSelectOpen"
                     :button-label="t('Select QR code preset')"
-                    :insert-divider-at-indexes="[0, 2]"
+                    :insert-divider-at-indexes="presetDividerIndexes"
                   />
                   <button
                     class="button grid size-10 place-items-center"

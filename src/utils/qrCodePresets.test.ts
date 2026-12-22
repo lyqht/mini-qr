@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { contrastRatio } from './contrast'
 import {
   applyDefaultLogo,
   allQrCodePresets,
@@ -31,6 +32,32 @@ describe('builtInPresets', () => {
     (_name, preset) => {
       expect(preset.width).toBeGreaterThanOrEqual(300)
       expect(preset.height).toBe(preset.width)
+    }
+  )
+
+  const shapePresets = builtInPresets.filter((preset) => preset.shape)
+
+  it('has one preset for each shape other than square', () => {
+    expect(shapePresets.map((p) => readQrShape(p.shape, p.shapeOptions?.image))).toEqual([
+      'circle',
+      'heart',
+      'triangle',
+      'custom'
+    ])
+  })
+
+  it.each(shapePresets.map((preset) => [preset.name, preset] as const))(
+    '%s uses two or three colours, each clear against the background',
+    (_name, preset) => {
+      const colors = [
+        preset.dotsOptions.color,
+        preset.cornersSquareOptions.color,
+        preset.cornersDotOptions.color
+      ]
+      expect(new Set(colors).size).toBeGreaterThanOrEqual(2)
+      for (const color of colors) {
+        expect(contrastRatio(color, preset.style.background)).toBeGreaterThanOrEqual(4.5)
+      }
     }
   )
 })
