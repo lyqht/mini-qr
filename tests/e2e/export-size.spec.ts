@@ -53,6 +53,19 @@ test.describe('Export size', () => {
   })
 })
 
+test('starts at 300px, large enough that no built-in shape warns the export may not scan', async ({
+  page
+}) => {
+  await page.goto('/')
+  await expect(page.locator('#width')).toHaveValue('300')
+  const png = await download(page, '#download-qr-image-button-png')
+  expect(await sizeOf(png)).toEqual({ width: 300, height: 300 })
+  for (const shape of ['square', 'circle', 'heart', 'triangle']) {
+    await page.locator(`#qr-shape-${shape}`).check()
+    await expect(page.locator('#export-size-warning'), shape).toBeHidden()
+  }
+})
+
 test.describe('Radio buttons', () => {
   test('take a single click while showing through the footer', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 })
