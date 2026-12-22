@@ -9,13 +9,22 @@ import sharp from 'sharp'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
+// Leaving the data field switches to the level suggested for the data. The
+// snapshots are of codes at High.
+async function pickSnapshotLevel(page: Page) {
+  await page.locator('#data').blur()
+  await page.locator('#errorCorrectionLevel-Q').check()
+}
+
 test.describe('QR Code Creation and Management', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
   })
 
   async function openFrameSettings(page: Page) {
-    await page.getByRole('button', { name: /frame settings/i }).click()
+    const header = page.getByRole('button', { name: /frame settings/i })
+    // A click on an open section would close it.
+    if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click()
   }
 
   test.describe('Save and Load QR Configs (File Operations)', () => {
@@ -201,6 +210,7 @@ test.describe('QR Code Creation and Management', () => {
     test('should export as PNG without a frame', async ({ page }) => {
       const qrData = 'png-export-no-frame'
       await page.locator('#data').fill(qrData)
+      await pickSnapshotLevel(page)
       await openFrameSettings(page)
       const showFrameCheckbox = page.locator('#show-frame')
       await expect(showFrameCheckbox).toBeVisible()
@@ -222,6 +232,7 @@ test.describe('QR Code Creation and Management', () => {
       const qrData = 'png-export-with-frame'
       const frameText = 'PNG Frame Test'
       await page.locator('#data').fill(qrData)
+      await pickSnapshotLevel(page)
       await openFrameSettings(page)
       const showFrameCheckbox = page.locator('#show-frame')
       await expect(showFrameCheckbox).toBeVisible()
@@ -243,6 +254,7 @@ test.describe('QR Code Creation and Management', () => {
     test('should export as JPG without a frame', async ({ page }) => {
       const qrData = 'jpg-export-no-frame'
       await page.locator('#data').fill(qrData)
+      await pickSnapshotLevel(page)
       await openFrameSettings(page)
       const showFrameCheckbox = page.locator('#show-frame')
       await expect(showFrameCheckbox).toBeVisible()
@@ -264,6 +276,7 @@ test.describe('QR Code Creation and Management', () => {
       const qrData = 'jpg-export-with-frame'
       const frameText = 'JPG Frame Test'
       await page.locator('#data').fill(qrData)
+      await pickSnapshotLevel(page)
       await openFrameSettings(page)
       const showFrameCheckbox = page.locator('#show-frame')
       await expect(showFrameCheckbox).toBeVisible()
