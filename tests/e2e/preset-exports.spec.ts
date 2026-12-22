@@ -35,6 +35,15 @@ const QR_CODE_PRESETS = [
   'VueJS'
 ]
 
+const FRAME_PRESETS = [
+  'Default Frame',
+  'Dark Frame',
+  'Borderless Frame',
+  'Valentine Frame',
+  'Review Frame',
+  'Open House Frame'
+]
+
 // How long the app waits after a change to the data before it takes it up.
 const DATA_DEBOUNCE = 500
 
@@ -101,6 +110,35 @@ test.describe('QR code presets', () => {
       await page.getByRole('option', { name, exact: true }).click()
       await expect(select).toHaveText(name)
       expect(await exportSettled(page)).toMatchSnapshot(fileName(name), SNAPSHOT_OPTIONS)
+    })
+  }
+})
+
+// Their caption is drawn in a font of the system, so each platform has its own snapshots.
+test.describe('frame presets', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.getByRole('button', { name: /frame settings/i }).click()
+    await page.locator('#show-frame').check()
+  })
+
+  test('every preset in the list has a snapshot', async ({ page }) => {
+    await page.getByRole('combobox', { name: 'Select frame preset' }).click()
+    const names = await page.getByRole('option').allInnerTexts()
+    expect(names.map((name) => name.trim()).sort()).toEqual([...FRAME_PRESETS].sort())
+  })
+
+  for (const name of FRAME_PRESETS) {
+    test(`exports ${name}`, async ({ page }) => {
+      const select = page.getByRole('combobox', { name: 'Select frame preset' })
+      await select.click()
+      await page.getByRole('option', { name, exact: true }).click()
+      await expect(select).toHaveText(name)
+      expect(await exportSettled(page)).toMatchSnapshot(fileName(name), {
+        ...SNAPSHOT_OPTIONS,
+        // Fonts are smoothed slightly differently from one Linux machine to another.
+        maxDiffPixels: undefined,
+        maxDiffPixelRatio: 0.01
+      })
     })
   }
 })
