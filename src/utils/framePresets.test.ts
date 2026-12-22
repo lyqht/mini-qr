@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   builtInFramePresets,
   captionFramePresets,
+  FONT_OPTIONS,
   isValidFrameStyle,
   isValidFrameConfig
 } from './framePresets'
@@ -31,6 +32,12 @@ describe('built-in frame presets', () => {
       expect(contrastRatio(textColor, backgroundColor)).toBeGreaterThanOrEqual(4.5)
     }
   )
+
+  it('use fonts that the font picker offers, each a different one', () => {
+    const fonts = captionFramePresets.map(({ style }) => style.fontFamily)
+    expect(FONT_OPTIONS.map(({ value }) => value)).toEqual(expect.arrayContaining(fonts))
+    expect(new Set(fonts).size).toBe(fonts.length)
+  })
 })
 
 describe('isValidFrameStyle', () => {

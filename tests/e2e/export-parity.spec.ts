@@ -2,6 +2,7 @@ import { test as base, expect, type Page } from '@playwright/test'
 import { Buffer } from 'buffer'
 import fs from 'fs'
 import sharp from 'sharp'
+import { serveWebFontsLocally } from './helpers/fonts'
 
 /**
  * The preview is HTML/CSS and the export is an SVG drawn by the QR library, so
@@ -29,18 +30,6 @@ const WEB_FONTS: Record<string, string> = {
   "'Lato', sans-serif": 'Lato',
   "'Pacifico', cursive": 'Pacifico'
 }
-// What a test gets in place of any of them, so that no test depends on Google
-// Fonts being reachable: a monospace font installed on the machine, which
-// looks nothing like the fallback a caption gets when the font is missing.
-const WEB_FONT_SOURCES = [
-  'Liberation Mono',
-  'DejaVu Sans Mono',
-  'Courier New',
-  'CourierNewPSMT',
-  'Menlo-Regular'
-]
-  .map((name) => `local('${name}')`)
-  .join(', ')
 
 const svgLogo = (width: number, height: number) =>
   'data:image/svg+xml,' +
@@ -197,19 +186,6 @@ function toConfig(qr: QrCase, frame?: FrameCase, shape?: string) {
 
 type Config = ReturnType<typeof toConfig>
 type Rgb = { r: number; g: number; b: number }
-
-/** Answers the app's requests to Google Fonts with an installed font. */
-async function serveWebFontsLocally(page: Page) {
-  await page.route('https://fonts.googleapis.com/**', (route) => {
-    // css2?family=Lato:wght@400;600 asks for the family "Lato".
-    const family = new URL(route.request().url()).searchParams.get('family')?.split(':')[0]
-    return route.fulfill({
-      contentType: 'text/css',
-      headers: { 'access-control-allow-origin': '*' },
-      body: `@font-face { font-family: '${family}'; src: ${WEB_FONT_SOURCES}; }`
-    })
-  })
-}
 
 // Where a case leaves its config for the app's next start.
 const NEXT_CONFIG = 'export-parity-config'

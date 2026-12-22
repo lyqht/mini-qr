@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { Buffer } from 'buffer'
 import { download } from './helpers/capture'
+import { serveWebFontsLocally } from './helpers/fonts'
 
 /**
  * A snapshot of the PNG each built-in preset exports. After a change to a
@@ -39,9 +40,12 @@ const FRAME_PRESETS = [
   'Default Frame',
   'Dark Frame',
   'Borderless Frame',
-  'Valentine Frame',
-  'Review Frame',
-  'Open House Frame'
+  'Wedding Frame',
+  'Menu Frame',
+  'Payment Frame',
+  'Ticket Frame',
+  'WiFi Frame',
+  'Review Frame'
 ]
 
 // How long the app waits after a change to the data before it takes it up.
@@ -84,6 +88,7 @@ test.beforeEach(async ({ page }) => {
         })
       : route.abort()
   )
+  await serveWebFontsLocally(page)
   await page.goto('/')
 })
 
@@ -114,7 +119,8 @@ test.describe('QR code presets', () => {
   }
 })
 
-// Their caption is drawn in a font of the system, so each platform has its own snapshots.
+// Their caption is drawn in a font of the system, also in place of a web font, so
+// each platform has its own snapshots.
 test.describe('frame presets', () => {
   test.beforeEach(async ({ page }) => {
     await page.getByRole('button', { name: /frame settings/i }).click()
