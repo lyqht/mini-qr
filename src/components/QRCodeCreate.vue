@@ -1955,7 +1955,7 @@ const updateDataFromModal = (newData: string) => {
               id="width"
               type="number"
               min="1"
-              placeholder="200"
+              placeholder="300"
               v-model="width"
             />
           </div>
