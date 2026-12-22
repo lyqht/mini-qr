@@ -7,6 +7,7 @@ import {
   builtInPresets,
   defaultPreset,
   findPresetByName,
+  getRandomPreset,
   isValidQRCodeConfig,
   parsePresetsFromEnv,
   readHideBackgroundDots,
@@ -312,5 +313,24 @@ describe('parsePresetsFromEnv', () => {
     expect(parsePresetsFromEnv('[{"dotsOptions":{"color":"#ff0000"}}]')).toBeUndefined()
     expect(parsePresetsFromEnv('[]')).toBeUndefined()
     expect(parsePresetsFromEnv('{"name":"not an array"}')).toBeUndefined()
+  })
+})
+
+describe('getRandomPreset', () => {
+  it('can pick every preset but the current one', () => {
+    const picked = builtInPresets.map(
+      (_, i) => getRandomPreset(builtInPresets, 'Plain', () => i / builtInPresets.length)!.name
+    )
+    expect(new Set(picked)).toEqual(
+      new Set(builtInPresets.map(({ name }) => name).filter((name) => name !== 'Plain'))
+    )
+  })
+
+  it('picks from all presets when a loaded config is selected', () => {
+    expect(getRandomPreset(builtInPresets, 'Last saved locally', () => 0)).toBe(builtInPresets[0])
+  })
+
+  it('picks nothing when the current preset is the only one', () => {
+    expect(getRandomPreset([builtInPresets[0]], builtInPresets[0].name)).toBeUndefined()
   })
 })

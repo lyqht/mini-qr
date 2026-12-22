@@ -607,6 +607,16 @@ export function findPresetByName(presets: Preset[], name?: string): Preset | und
   )
 }
 
+/** A random preset other than the one named `current`, or undefined if there is none. */
+export function getRandomPreset(
+  presets: Preset[],
+  current: string,
+  random: () => number = Math.random
+): Preset | undefined {
+  const others = presets.filter(({ name }) => name !== current)
+  return others[Math.floor(random() * others.length)]
+}
+
 const baseDefaultPreset: Preset =
   findPresetByName(basePresets, getEnv('VITE_DEFAULT_PRESET')) ?? basePresets[0]
 

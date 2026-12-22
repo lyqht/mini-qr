@@ -26,7 +26,6 @@ import {
 } from '@/components/ui/drawer'
 import VCardPreview from '@/components/VCardPreview.vue'
 import { IS_COPY_IMAGE_TO_CLIPBOARD_SUPPORTED } from '@/utils/clipboard'
-import { createHarmoniousPalette, getRandomItemInArray } from '@/utils/color'
 import {
   hasInsufficientContrast,
   isColorContrastWarningEnabled,
@@ -69,6 +68,7 @@ import {
   allQrCodePresets,
   defaultPreset,
   getPresetCategory,
+  getRandomPreset,
   isSafeImageUrl,
   isValidQRCodeConfig,
   readHideBackgroundDots,
@@ -599,30 +599,10 @@ const renderedQRCodeProps = computed<StyledQRCodeProps>(() => {
   return props
 })
 
-function randomizeStyleSettings() {
-  const dotTypes: DotType[] = [
-    'dots',
-    'rounded',
-    'classy',
-    'classy-rounded',
-    'square',
-    'extra-rounded'
-  ]
-  const cornerSquareTypes: CornerSquareType[] = ['dot', 'square', 'rounded', 'extra-rounded']
-  const cornerDotTypes: CornerDotType[] = ['dot', 'square', 'rounded']
-
-  const palette = createHarmoniousPalette()
-
-  dotsOptionsType.value = getRandomItemInArray(dotTypes)
-  dotsOptionsColor.value = palette.dots
-
-  cornersSquareOptionsType.value = getRandomItemInArray(cornerSquareTypes)
-  cornersSquareOptionsColor.value = palette.cornersSquare
-
-  cornersDotOptionsType.value = getRandomItemInArray(cornerDotTypes)
-  cornersDotOptionsColor.value = palette.cornersDot
-
-  styleBackground.value = palette.background
+/** Picks another of the available presets, like choosing it from the list. */
+function pickRandomPreset() {
+  const preset = getRandomPreset(allQrCodePresets, selectedPresetKey.value)
+  if (preset) selectedPresetKey.value = preset.name
 }
 
 function uploadImage() {
@@ -2634,15 +2614,20 @@ const updateDataFromModal = (newData: string) => {
               <div class="field-reveal" v-show="isFieldVisible('preset')">
                 <label>{{ t('Preset') }}</label>
                 <div class="flex flex-row items-center justify-start gap-2">
-                  <Combobox
-                    :items="allPresetOptions"
-                    v-model:value="selectedPresetKey"
-                    v-model:open="isPresetSelectOpen"
-                    :button-label="t('Select QR code preset')"
-                  />
+                  <!-- One width for every name, so the dice stays under the pointer. -->
+                  <div class="w-0 max-w-64 grow [&>button]:w-full">
+                    <Combobox
+                      :items="allPresetOptions"
+                      v-model:value="selectedPresetKey"
+                      v-model:open="isPresetSelectOpen"
+                      :button-label="t('Select QR code preset')"
+                    />
+                  </div>
                   <button
-                    class="button grid size-10 place-items-center"
-                    @click="randomizeStyleSettings"
+                    v-if="allQrCodePresets.length > 1"
+                    id="random-preset"
+                    class="button grid size-10 shrink-0 place-items-center"
+                    @click="pickRandomPreset"
                     :aria-label="t('Randomize style')"
                   >
                     <svg

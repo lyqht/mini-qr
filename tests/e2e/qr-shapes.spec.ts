@@ -581,4 +581,17 @@ test.describe('QR code shapes', () => {
     await expect.poll(async () => isCornerBlank(await screenshotPreview(page))).toBe(true)
     await expect(page.locator('#custom-shape-hint')).toBeEmpty()
   })
+
+  test('the dice picks another preset each time, and stays in place', async ({ page }) => {
+    const dice = page.getByRole('button', { name: 'Randomize style' })
+    const preset = page.getByRole('combobox', { name: 'Select QR code preset' })
+    const before = await dice.boundingBox()
+    let name = await preset.innerText()
+    for (let i = 0; i < 6; i++) {
+      await dice.click()
+      await expect(preset).not.toHaveText(name)
+      name = await preset.innerText()
+      expect((await dice.boundingBox())!.x).toBe(before!.x)
+    }
+  })
 })
