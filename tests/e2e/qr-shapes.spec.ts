@@ -515,4 +515,110 @@ test.describe('QR code shapes', () => {
     await page.locator('#margin').focus()
     await expect(tip).toBeVisible()
   })
+
+  for (const [name, shape] of [
+    ['Game day circle', 'circle'],
+    ['Valentine heart', 'heart'],
+    ['Safety triangle', 'triangle'],
+    ['Speech bubble', 'custom']
+  ]) {
+    test(`the ${name} preset draws its shape and scans at its own size`, async ({ page }) => {
+      await page.locator('#data').fill(DATA)
+      await page.getByLabel('Select QR code preset').first().click()
+      await page
+        .getByRole('group', { name: 'Shapes' })
+        .getByRole('option', { name, exact: true })
+        .click()
+      await expect(shapeRadio(page, shape)).toBeChecked()
+      await expect(page.locator('#export-size-warning')).toBeHidden()
+      // The new data and a custom shape's image each take a moment to load.
+      await expect
+        .poll(async () => {
+          const png = await download(page, '#download-qr-image-button-png')
+          return (await isCornerBlank(png)) && (await decode(png)).jsQR
+        })
+        .toBe(DATA)
+    })
+  }
+
+  test('a design without a background leaves a colour to turn it back on with', async ({
+    page
+  }) => {
+    await loadConfigFile(page, {}, 'transparent')
+    await expect(page.locator('#with-background')).not.toBeChecked()
+    await page.locator('#with-background').check()
+    await expect(page.locator('#background-color')).toHaveValue('#ffffff')
+    // Another preset brings its own background.
+    await page.locator('#with-background').uncheck()
+    await page.getByLabel('Select QR code preset').first().click()
+    await page.getByRole('option', { name: 'Safety triangle', exact: true }).click()
+    await expect(page.locator('#with-background')).toBeChecked()
+    await expect(page.locator('#background-color')).toHaveValue('#facc15')
+  })
+
+  test('Try example fills in the address of a shape and draws it', async ({ page }) => {
+    // It comes with the app, so it also works on a network without internet access.
+    await page.route(/^https:/, (route) => route.abort())
+    await shapeRadio(page, 'custom').check()
+    await page.getByRole('button', { name: 'Try example' }).click()
+    await expect(page.locator('#shape-image-url')).toHaveValue(/^http:.*\/shapes\/tux\.svg$/)
+    await expect.poll(async () => isCornerBlank(await screenshotPreview(page))).toBe(true)
+    await expect(page.locator('#custom-shape-hint')).toBeEmpty()
+  })
+
+  test('the dice picks another preset each time, and stays in place', async ({ page }) => {
+    const dice = page.getByRole('button', { name: 'Randomize style' })
+    const preset = page.getByRole('combobox', { name: 'Select QR code preset' })
+    const before = await dice.boundingBox()
+    let name = await preset.innerText()
+    for (let i = 0; i < 6; i++) {
+      await dice.click()
+      await expect(preset).not.toHaveText(name)
+      name = await preset.innerText()
+      expect((await dice.boundingBox())!.x).toBe(before!.x)
+    }
+  })
+
+  test('the dice leaves the frame and the page where they are', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Frame settings' }).click()
+    await page.locator('#show-frame').check()
+    await page.locator('#frame-text').fill('Our own caption')
+    const dice = page.getByRole('button', { name: 'Randomize style' })
+    await dice.scrollIntoViewIfNeeded()
+    const before = await dice.boundingBox()
+    for (let i = 0; i < 4; i++) {
+      await dice.click()
+      expect(await dice.boundingBox()).toEqual(before)
+    }
+    await expect(page.locator('#show-frame')).toBeChecked()
+    await expect(page.locator('#frame-text')).toHaveValue('Our own caption')
+  })
+})
+
+test('picking a preset draws its custom shape at once, without a plain square first', async ({
+  page
+}) => {
+  await page.goto('/')
+  const select = page.getByLabel('Select QR code preset').first()
+  for (const name of ['Open house', 'Purple bell']) {
+    // Every drawing of the preview, as it changes.
+    await page.evaluate(() => {
+      const preview = document.querySelector('#element-to-export')!
+      const drawn = new Set<string>()
+      Object.assign(window, { drawn })
+      new window.MutationObserver(() => drawn.add(preview.querySelector('svg')!.outerHTML)).observe(
+        preview,
+        { childList: true, subtree: true }
+      )
+    })
+    await select.click()
+    await page.getByRole('option', { name, exact: true }).click()
+    await expect(select).toHaveText(name)
+    await page.waitForTimeout(500)
+    const count = await page.evaluate(
+      () => (window as unknown as { drawn: Set<string> }).drawn.size
+    )
+    expect(count, name).toBe(1)
+  }
 })

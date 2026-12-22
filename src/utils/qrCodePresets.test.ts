@@ -1,11 +1,18 @@
 import { describe, it, expect, vi } from 'vitest'
+import { contrastRatio } from './contrast'
 import {
   applyDefaultLogo,
   allQrCodePresets,
+  builtInPresetCategories,
+  builtInPresets,
+  defaultPreset,
+  findPresetByName,
+  getRandomPreset,
   isValidQRCodeConfig,
   parsePresetsFromEnv,
   readHideBackgroundDots,
-  readQrShape
+  readQrShape,
+  shapePresets
 } from './qrCodePresets'
 
 const validStyle = {
@@ -22,6 +29,82 @@ const validConfig = {
   style: { borderRadius: '8px', background: '#ffffff' },
   frame: null
 }
+
+describe('builtInPresets', () => {
+  // A smaller code warns that some shapes may not scan at its export size.
+  it.each(builtInPresets.map((preset) => [preset.name, preset] as const))(
+    '%s starts at 300px or more, and square',
+    (_name, preset) => {
+      expect(preset.width).toBeGreaterThanOrEqual(300)
+      expect(preset.height).toBe(preset.width)
+    }
+  )
+
+  it('starts with Plain as the default, then the shapes, then lyqht and the rest by name', () => {
+    expect(defaultPreset.name).toBe('Plain')
+    // Its quiet zone, so it also scans on a dark page.
+    expect(defaultPreset.margin).toBe(4)
+    expect(builtInPresetCategories.map(({ label }) => label)).toEqual([
+      'Default',
+      'Shapes',
+      'Community'
+    ])
+    const community = builtInPresetCategories[2].presets.map(({ name }) => name)
+    expect(community.slice(0, 2)).toEqual(['lyqht', 'GeeksHacking'])
+    const byName = [...community.slice(1)].sort((a, b) => a.localeCompare(b))
+    expect(community.slice(1)).toEqual(byName)
+  })
+
+  it('has unique names, which the preset list tells them apart by', () => {
+    expect(new Set(builtInPresets.map(({ name }) => name)).size).toBe(builtInPresets.length)
+  })
+
+  it('has one preset for each shape other than square, and custom ones that differ', () => {
+    const shapes = shapePresets.map((p) => readQrShape(p.shape, p.shapeOptions?.image))
+    expect(shapes.filter((shape) => shape !== 'custom')).toEqual(['circle', 'heart', 'triangle'])
+    const outlines = shapePresets.flatMap((p) => p.shapeOptions?.image ?? [])
+    expect(outlines.length).toBeGreaterThan(0)
+    expect(new Set(outlines).size).toBe(outlines.length)
+  })
+
+  it('has no frames, which have presets of their own', () => {
+    expect(builtInPresets.filter(({ frame }) => frame)).toEqual([])
+  })
+
+  it.each(shapePresets.map((preset) => [preset.name, preset] as const))(
+    '%s is a valid config whose colours are clear against the background',
+    (_name, preset) => {
+      const { style, ...props } = preset
+      expect(isValidQRCodeConfig({ props, style })).toBe(true)
+      // A light or dark page would show through a transparent one.
+      const paper = style.background
+      expect(paper).not.toBe('transparent')
+      for (const { color } of [
+        preset.dotsOptions,
+        preset.cornersSquareOptions,
+        preset.cornersDotOptions
+      ]) {
+        expect(contrastRatio(color, paper)).toBeGreaterThanOrEqual(4)
+      }
+    }
+  )
+})
+
+describe('findPresetByName', () => {
+  it.each([
+    ['Plain', 'Plain'],
+    ['plain', 'Plain'],
+    ['LYQHT', 'lyqht'],
+    // Its name while it was the default, which a deployment may still have set.
+    ['Default (lyqht)', 'lyqht']
+  ])('finds %s', (name, found) => {
+    expect(findPresetByName(builtInPresets, name)?.name).toBe(found)
+  })
+
+  it.each([undefined, '', 'nope'])('finds nothing for %s', (name) => {
+    expect(findPresetByName(builtInPresets, name)).toBeUndefined()
+  })
+})
 
 describe('isValidQRCodeConfig', () => {
   it('returns true for a valid config without a frame', () => {
@@ -218,6 +301,7 @@ describe('parsePresetsFromEnv', () => {
     expect(preset.name).toBe('Dots only')
     expect(preset.dotsOptions).toEqual({ color: '#ff0000', type: 'rounded' })
     expect(preset.imageOptions.margin).toBe(0)
+    expect(preset.margin).toBe(0)
     expect(preset.cornersSquareOptions.color).toBeDefined()
     expect(preset.cornersDotOptions.type).toBeDefined()
     expect(preset.style.borderRadius).toBe('0px')
@@ -237,5 +321,24 @@ describe('parsePresetsFromEnv', () => {
     expect(parsePresetsFromEnv('[{"dotsOptions":{"color":"#ff0000"}}]')).toBeUndefined()
     expect(parsePresetsFromEnv('[]')).toBeUndefined()
     expect(parsePresetsFromEnv('{"name":"not an array"}')).toBeUndefined()
+  })
+})
+
+describe('getRandomPreset', () => {
+  it('can pick every preset but the current one', () => {
+    const picked = builtInPresets.map(
+      (_, i) => getRandomPreset(builtInPresets, 'Plain', () => i / builtInPresets.length)!.name
+    )
+    expect(new Set(picked)).toEqual(
+      new Set(builtInPresets.map(({ name }) => name).filter((name) => name !== 'Plain'))
+    )
+  })
+
+  it('picks from all presets when a loaded config is selected', () => {
+    expect(getRandomPreset(builtInPresets, 'Last saved locally', () => 0)).toBe(builtInPresets[0])
+  })
+
+  it('picks nothing when the current preset is the only one', () => {
+    expect(getRandomPreset([builtInPresets[0]], builtInPresets[0].name)).toBeUndefined()
   })
 })

@@ -6,7 +6,9 @@ import DataTemplatesModal from '@/components/DataTemplatesModal.vue'
 import FrameFontPicker from '@/components/FrameFontPicker.vue'
 import InfoPopover from '@/components/InfoPopover.vue'
 import QRCodeFrame from '@/components/QRCodeFrame.vue'
+import SettingsGroup from '@/components/SettingsGroup.vue'
 import StyledQRCode from '@/components/StyledQRCode.vue'
+import { resolvePath } from '@/utils/basePath'
 import {
   Accordion,
   AccordionContent,
@@ -25,7 +27,6 @@ import {
 } from '@/components/ui/drawer'
 import VCardPreview from '@/components/VCardPreview.vue'
 import { IS_COPY_IMAGE_TO_CLIPBOARD_SUPPORTED } from '@/utils/clipboard'
-import { createHarmoniousPalette, getRandomItemInArray } from '@/utils/color'
 import {
   hasInsufficientContrast,
   isColorContrastWarningEnabled,
@@ -67,6 +68,8 @@ import {
 import {
   allQrCodePresets,
   defaultPreset,
+  getPresetCategory,
+  getRandomPreset,
   isSafeImageUrl,
   isValidQRCodeConfig,
   readHideBackgroundDots,
@@ -97,7 +100,7 @@ import {
   type QRViewMode,
   type SimpleFieldKey
 } from '@/utils/simpleModeFields'
-import { useMediaQuery } from '@vueuse/core'
+import { useMediaQuery, useMousePressed } from '@vueuse/core'
 import JSZip from 'jszip'
 import TextExportModal from '@/components/TextExportModal.vue'
 import QRCodeErrorPlaceholder from '@/components/QRCodeErrorPlaceholder.vue'
@@ -120,7 +123,7 @@ import {
   type QRShape,
   type ShapeType
 } from '@/lib/qr-code'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import 'vue-i18n'
 import { useI18n } from 'vue-i18n'
 import { getBoolEnv, getEnv } from '@/utils/runtimeConfig'
@@ -340,10 +343,11 @@ const includeBackground = ref(true)
 watch(
   includeBackground,
   (newIncludeBackground) => {
+    // A preset or config sets the background itself, before this runs.
     if (!newIncludeBackground) {
-      lastBackground.value = styleBackground.value
+      if (styleBackground.value !== 'transparent') lastBackground.value = styleBackground.value
       styleBackground.value = 'transparent'
-    } else {
+    } else if (styleBackground.value === 'transparent') {
       styleBackground.value = lastBackground.value
     }
   },
@@ -371,19 +375,31 @@ const style = computed(() =>
     ? { borderRadius: styledBorderRadiusFormatted.value, background: styleBackground.value }
     : { borderRadius: '0px', background: 'transparent' }
 )
+// What has been read from each image, so using it again draws it right at once.
+const knownAspectRatios = new Map<string, number>()
+const knownCustomShapes = new Map<string, ImageShape>()
+
 const imageAspectRatio = ref<number | undefined>()
-watch(
-  image,
-  (src) => {
-    imageAspectRatio.value = undefined
-    if (!src) return
+function readAspectRatio(src: string): Promise<void> {
+  return new Promise((resolve) => {
     const img = new Image()
     img.onload = () => {
-      if (image.value === src && img.naturalWidth > 0 && img.naturalHeight > 0) {
-        imageAspectRatio.value = img.naturalWidth / img.naturalHeight
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        knownAspectRatios.set(src, img.naturalWidth / img.naturalHeight)
       }
+      resolve()
     }
+    img.onerror = () => resolve()
     img.src = src
+  })
+}
+watch(
+  image,
+  async (src) => {
+    imageAspectRatio.value = src ? knownAspectRatios.get(src) : undefined
+    if (!src || imageAspectRatio.value) return
+    await readAspectRatio(src)
+    if (image.value === src) imageAspectRatio.value = knownAspectRatios.get(src)
   },
   { immediate: true }
 )
@@ -430,8 +446,13 @@ const qrCodeProps = computed<StyledQRCodeProps>(() => ({
 const customShape = ref<ImageShape | null>()
 async function loadCustomShape() {
   const src = shapeImage.value
-  const shape = await readImageShape(fixIconifyUrl(src))
+  const shape = await readCustomShape(src)
   if (shapeImage.value === src) customShape.value = shape
+}
+async function readCustomShape(src: string) {
+  const shape = await readImageShape(fixIconifyUrl(src))
+  if (shape) knownCustomShapes.set(src, shape)
+  return shape
 }
 // A new web address is read once it has stayed the same for a moment, so typing
 // one doesn't read it at every keystroke: the same wait as the data's
@@ -441,7 +462,7 @@ const SHAPE_URL_DEBOUNCE_MS = 500
 let customShapeTimer: ReturnType<typeof setTimeout> | undefined
 watch([shapeImage, usesCustomShape], ([src, usesShape], previous) => {
   const isNewImage = src !== previous?.[0]
-  if (isNewImage) customShape.value = undefined
+  if (isNewImage) customShape.value = knownCustomShapes.get(src)
   clearTimeout(customShapeTimer)
   if (!usesShape || customShape.value) return
   if (isNewImage && !src.startsWith('data:')) {
@@ -460,6 +481,9 @@ function retryCustomShape(shape: ShapeType) {
 function onShapeChange(shape: ShapeType) {
   if (shape === 'custom') nextTick(revealCustomShapeField)
 }
+// An example of a custom shape: Tux, the Linux mascot. A full web address, so that
+// it also shows what the field takes. The image comes with the app, so it works offline.
+const EXAMPLE_SHAPE_URL = new URL(resolvePath('/shapes/tux.svg'), document.baseURI).href
 const customShapeField = ref<HTMLElement | null>(null)
 /**
  * Custom needs an image, and its field opens below the shapes, often below the
@@ -500,6 +524,12 @@ const drawnShape = computed<QRShape>(() => {
 })
 // A custom shape without a usable image is drawn as a plain square too.
 const isDrawnAsSquare = computed(() => prepareShape(drawnShape.value) === null)
+// Border radius is hidden for a shape, so on its own it doesn't keep the group on screen.
+const isShapeGroupVisible = computed(
+  () =>
+    isGroupVisible(['qrShape', 'logoBackground', 'backgroundColor', 'margin']) ||
+    (isFieldVisible('borderRadius') && isDrawnAsSquare.value)
+)
 const customShapeHint = computed(() => {
   if (qrShape.value !== 'custom' || !shapeImage.value) return ''
   // An address it won't read (not an image, or half-typed) is as good as unreadable.
@@ -587,30 +617,10 @@ const renderedQRCodeProps = computed<StyledQRCodeProps>(() => {
   return props
 })
 
-function randomizeStyleSettings() {
-  const dotTypes: DotType[] = [
-    'dots',
-    'rounded',
-    'classy',
-    'classy-rounded',
-    'square',
-    'extra-rounded'
-  ]
-  const cornerSquareTypes: CornerSquareType[] = ['dot', 'square', 'rounded', 'extra-rounded']
-  const cornerDotTypes: CornerDotType[] = ['dot', 'square', 'rounded']
-
-  const palette = createHarmoniousPalette()
-
-  dotsOptionsType.value = getRandomItemInArray(dotTypes)
-  dotsOptionsColor.value = palette.dots
-
-  cornersSquareOptionsType.value = getRandomItemInArray(cornerSquareTypes)
-  cornersSquareOptionsColor.value = palette.cornersSquare
-
-  cornersDotOptionsType.value = getRandomItemInArray(cornerDotTypes)
-  cornersDotOptionsColor.value = palette.cornersDot
-
-  styleBackground.value = palette.background
+/** Picks another of the available presets, like choosing it from the list. */
+function pickRandomPreset() {
+  const preset = getRandomPreset(allQrCodePresets, selectedPresetKey.value)
+  if (preset) selectedPresetKey.value = preset.name
 }
 
 function uploadImage() {
@@ -655,7 +665,10 @@ const allPresetOptions = computed(() => {
   const options = lastCustomLoadedPreset.value
     ? [lastCustomLoadedPreset.value, ...allQrCodePresets]
     : allQrCodePresets
-  return options.map((preset) => ({ value: preset.name, label: t(preset.name) }))
+  return options.map((preset) => {
+    const category = getPresetCategory(preset.name)
+    return { value: preset.name, label: t(preset.name), group: category && t(category) }
+  })
 })
 const selectedPreset = ref<
   Preset & { key?: string; qrOptions?: { errorCorrectionLevel: ErrorCorrectionLevel } }
@@ -667,9 +680,23 @@ const selectedPresetKey = ref<string>(
     : defaultPreset.name
 )
 const lastCustomLoadedPreset = ref<Preset>()
+/**
+ * Reads the images that come with a preset before it is applied, so it doesn't
+ * flash as a plain square, or with its logo misplaced, until they are read. An
+ * image on the web could take long, so the preset doesn't wait for one.
+ */
+function readPresetImages(preset: Preset): Promise<unknown> | undefined {
+  const isUnread = (src: string | undefined, known: Map<string, unknown>): src is string =>
+    !!src?.startsWith('data:') && !known.has(src)
+  const reads: Promise<unknown>[] = []
+  const shapeSrc = preset.shape === 'custom' ? preset.shapeOptions?.image : undefined
+  if (isUnread(shapeSrc, knownCustomShapes)) reads.push(readCustomShape(shapeSrc))
+  if (isUnread(preset.image, knownAspectRatios)) reads.push(readAspectRatio(preset.image))
+  return reads.length > 0 ? Promise.all(reads) : undefined
+}
 watch(
   selectedPresetKey,
-  (newKey, prevKey) => {
+  async (newKey, prevKey) => {
     if (newKey === prevKey || !newKey) return
 
     if (
@@ -683,7 +710,9 @@ watch(
 
     const updatedPreset = allQrCodePresets.find((preset) => preset.name === newKey)
     if (updatedPreset) {
-      selectedPreset.value = updatedPreset
+      const reads = readPresetImages(updatedPreset)
+      if (reads) await reads
+      if (selectedPresetKey.value === newKey) selectedPreset.value = updatedPreset
     }
   },
   { immediate: true }
@@ -879,6 +908,11 @@ function loadFrameFont(fontFamily?: string) {
   }
 }
 
+// Frames have their own presets, so a QR code preset leaves the frame as it is,
+// unless it (a custom preset) has one, or the one before it did.
+let isStarting = true
+let isFrameFromPreset = false
+
 function applyFrameFromPreset(frame?: QRCodeFrameConfig) {
   if (!frame) return
   showFrame.value = true
@@ -965,15 +999,17 @@ function applySelectedPresetToState() {
   errorCorrectionLevel.value = preset.qrOptions?.errorCorrectionLevel
     ? preset.qrOptions.errorCorrectionLevel
     : 'Q'
-  const frame = (preset as Preset & { frame?: QRCodeFrameConfig }).frame
+  const { frame } = preset
   if (frame) {
     applyFrameFromPreset(frame)
+    isFrameFromPreset = true
     const framePresetName = getEnv('VITE_FRAME_PRESET') || preset.name
     if (allFramePresets.some((p) => p.name === framePresetName)) {
       selectedFramePresetKey.value = framePresetName
     }
-  } else {
+  } else if (isStarting || isFrameFromPreset) {
     showFrame.value = false
+    isFrameFromPreset = false
   }
   nextTick(() => {
     isApplyingPresetColors = false
@@ -1280,7 +1316,10 @@ function applyQRConfig(config: QRCodeConfig, key?: string, options?: { restoreDa
     data.value = config.props.data
   }
 
-  if (config.frame) {
+  isFrameFromPreset = false
+  if (!config.frame) {
+    showFrame.value = false
+  } else {
     showFrame.value = true
     frameText.value = config.frame.text || defaultFrameText.value
     frameTextPosition.value = config.frame.position || 'bottom'
@@ -1447,6 +1486,11 @@ onMounted(() => {
   } else if (data.value.trim() === '') {
     data.value = defaultQRCodeText.value
   }
+
+  // Once the preset watchers have run.
+  nextTick(() => {
+    isStarting = false
+  })
 })
 //#endregion
 
@@ -1482,6 +1526,27 @@ function openTextExportModal() {
   isTextExportModalOpen.value = true
 }
 const exportMode = ref(ExportMode.Single)
+
+// The warning takes up space, so it only changes once the width is entered, not
+// on each key. Leaving the field by pressing a button changes it on release, so
+// that the button doesn't move away from the pointer.
+const isEditingWidth = ref(false)
+const { pressed: isPointerPressed } = useMousePressed()
+const exportSizeWarning = ref('')
+watchEffect(() => {
+  if (isEditingWidth.value || isPointerPressed.value) return
+  exportSizeWarning.value = isExportSizeTooSmall.value
+    ? t(
+        'At {size}px, each square of this QR code is under {px}px wide, so it may not scan. Export at {recommended}px or larger.',
+        {
+          size: Number(width.value) || 0,
+          px: MIN_PX_PER_MODULE,
+          recommended: recommendedExportSize.value
+        }
+      )
+    : ''
+})
+
 const dataStringsFromCsv = ref<string[]>([])
 const frameTextsFromCsv = ref<string[]>([])
 const fileNamesFromCsv = ref<string[]>([])
@@ -1714,12 +1779,13 @@ const updateDataFromModal = (newData: string) => {
   <div class="flex items-start justify-center gap-4 md:flex-row md:gap-6 lg:gap-12 lg:pb-0">
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ dataTooLongAnnouncement }}</div>
     <div id="data-too-long-error" class="sr-only">{{ dataTooLongDescription }}</div>
-    <!-- Sticky sidebar on large screens -->
+    <!-- Sticky sidebar on large screens. It ends above the footer, so it can
+         scroll to its last buttons: 10rem is the header plus the footer. -->
     <div
       v-if="isLarge"
       ref="mainContentContainer"
       id="main-content-container"
-      class="sticky top-0 flex max-h-[calc(100vh-6.5rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 md:w-fit"
+      class="sticky top-0 flex max-h-[calc(100dvh-10rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 md:w-fit"
     ></div>
     <!-- Bottom sheet on small screens -->
     <Drawer v-else v-model:open="isMobileExportDrawerOpen">
@@ -1737,7 +1803,7 @@ const updateDataFromModal = (newData: string) => {
             with an exact box those negative margins would pull the Export hint
             up underneath the preview.
           -->
-          <div :class="['w-full', showFrame ? 'py-1' : '-my-8']">
+          <div :class="['w-full', showFrame ? 'pb-1 pt-2' : '-mb-7 -mt-5']">
             <div
               :class="[
                 'flex items-center justify-center',
@@ -1938,25 +2004,16 @@ const updateDataFromModal = (newData: string) => {
             :hint="dataTooLongHint"
           />
         </div>
-        <div class="mt-3 flex flex-col items-center gap-4">
+        <div class="mt-3 flex flex-col items-center gap-3">
           <!-- contain:inline-size: the warning wraps to the column instead of
                widening it, which would shift the whole settings column. -->
           <div
-            v-if="isExportSizeTooSmall"
+            v-if="exportSizeWarning"
             id="export-size-warning"
             role="status"
             class="w-full max-w-xs text-center text-sm text-amber-700 [contain:inline-size] dark:text-amber-400"
           >
-            {{
-              t(
-                'At {size}px, each square of this QR code is under {px}px wide, so it may not scan. Export at {recommended}px or larger.',
-                {
-                  size: Number(width) || 0,
-                  px: MIN_PX_PER_MODULE,
-                  recommended: recommendedExportSize
-                }
-              )
-            }}
+            {{ exportSizeWarning }}
           </div>
           <!-- Next to the exports it sizes. The code is square, so one size is enough. -->
           <div class="flex flex-row items-center gap-2" v-show="isFieldVisible('width')">
@@ -1968,6 +2025,8 @@ const updateDataFromModal = (newData: string) => {
               min="1"
               placeholder="300"
               v-model="width"
+              @focus="isEditingWidth = true"
+              @blur="isEditingWidth = false"
             />
           </div>
           <div class="flex flex-col items-center justify-center gap-2">
@@ -2044,20 +2103,25 @@ const updateDataFromModal = (newData: string) => {
           </div>
           <section
             id="export-options"
-            class="flex flex-col gap-4 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700"
+            class="mt-4 flex flex-col gap-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700"
           >
             <h2
-              class="mx-auto -mt-[30px] bg-white px-4 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100"
+              class="mx-auto -mt-[30px] bg-white px-4 text-zinc-900 dark:bg-background dark:text-zinc-100 md:dark:bg-zinc-900"
             >
               {{ t('Export QR code') }}
             </h2>
-            <div class="grid place-items-center gap-4">
-              <div v-if="exportMode === ExportMode.Single" class="flex w-full flex-col gap-2">
-                <label for="export-filename" class="label">{{ t('File name') }}</label>
+            <div class="grid place-items-center gap-3">
+              <div
+                v-if="exportMode === ExportMode.Single"
+                class="flex w-full flex-row flex-wrap items-center justify-center gap-2"
+              >
+                <label for="export-filename" class="!self-center text-base">{{
+                  t('File name')
+                }}</label>
                 <input
                   id="export-filename"
                   type="text"
-                  class="text-input"
+                  class="!w-32 grow !p-2 text-input"
                   v-model="exportFilename"
                 />
               </div>
@@ -2615,20 +2679,24 @@ const updateDataFromModal = (newData: string) => {
             ><span id="qr-code-settings-title">{{ t('QR code settings') }}</span></AccordionTrigger
           >
           <AccordionContent class="px-2 pb-8 pt-4">
-            <section class="w-full space-y-4">
+            <section class="flex w-full flex-col gap-8">
               <div class="field-reveal" v-show="isFieldVisible('preset')">
                 <label>{{ t('Preset') }}</label>
                 <div class="flex flex-row items-center justify-start gap-2">
-                  <Combobox
-                    :items="allPresetOptions"
-                    v-model:value="selectedPresetKey"
-                    v-model:open="isPresetSelectOpen"
-                    :button-label="t('Select QR code preset')"
-                    :insert-divider-at-indexes="[0, 2]"
-                  />
+                  <!-- One width for every name, so the dice stays under the pointer. -->
+                  <div class="w-0 max-w-64 grow [&>button]:w-full">
+                    <Combobox
+                      :items="allPresetOptions"
+                      v-model:value="selectedPresetKey"
+                      v-model:open="isPresetSelectOpen"
+                      :button-label="t('Select QR code preset')"
+                    />
+                  </div>
                   <button
-                    class="button grid size-10 place-items-center"
-                    @click="randomizeStyleSettings"
+                    v-if="allQrCodePresets.length > 1"
+                    id="random-preset"
+                    class="button grid size-10 shrink-0 place-items-center"
+                    @click="pickRandomPreset"
                     :aria-label="t('Randomize style')"
                   >
                     <svg
@@ -2645,358 +2713,621 @@ const updateDataFromModal = (newData: string) => {
                   </button>
                 </div>
               </div>
-              <div class="w-full">
-                <div class="flex w-full flex-col flex-wrap gap-4 sm:flex-row sm:gap-x-8">
-                  <!-- Data to encode area -->
-                  <div class="w-full sm:grow">
-                    <!-- Header row: Label + Mode Toggles + Batch Options -->
-                    <div class="mb-2 flex items-center gap-4">
-                      <label for="data">{{ t('Data to encode') }}</label>
-                      <!-- Mode Toggle Buttons -->
-                      <div class="flex grow items-center gap-2">
-                        <button
-                          :class="[
-                            'secondary-button',
-                            // Dimmed when active, in a grey that keeps enough contrast
-                            exportMode === ExportMode.Single && '!text-zinc-500 dark:!text-zinc-400'
-                          ]"
-                          :aria-pressed="exportMode === ExportMode.Single"
-                          @click="exportMode = ExportMode.Single"
-                        >
-                          {{ $t('Single export') }}
-                        </button>
-                        <button
-                          :class="[
-                            'secondary-button',
-                            // Dimmed when active, in a grey that keeps enough contrast
-                            exportMode === ExportMode.Batch && '!text-zinc-500 dark:!text-zinc-400'
-                          ]"
-                          :aria-pressed="exportMode === ExportMode.Batch"
-                          @click="exportMode = ExportMode.Batch"
-                        >
-                          {{ $t('Batch export') }}
-                        </button>
-                        <!-- Batch specific options -->
-                        <div
-                          v-if="exportMode === ExportMode.Batch"
-                          :class="[
-                            'flex grow items-center justify-end gap-2',
-                            dataStringsFromCsv.length > 0 && 'opacity-80'
-                          ]"
-                        ></div>
-                      </div>
-                    </div>
-                    <!-- Single Mode Input -->
-                    <div v-if="exportMode === ExportMode.Single" class="flex flex-col items-start">
-                      <textarea
-                        id="data"
-                        v-model="data"
-                        :aria-invalid="isDataTooLong || undefined"
-                        :aria-describedby="isDataTooLong ? 'data-too-long-error' : undefined"
-                        class="me-2 grow text-input"
-                        :placeholder="t('data to encode e.g. a URL or a string')"
-                      ></textarea>
-                      <button
-                        @click="openDataModal"
-                        aria-haspopup="dialog"
-                        :aria-expanded="isDataModalVisible"
-                        class="secondary-button mt-2 flex items-center gap-1 self-end"
-                      >
-                        <span>{{ t('Data templates') }}</span>
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                        >
-                          <!-- Icon from Tabler Icons by Paweł Kuna - https://github.com/tabler/tabler-icons/blob/master/LICENSE -->
-                          <path
-                            fill="none"
-                            stroke="#888888"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="m7 7l5 5l-5 5m6-10l5 5l-5 5"
-                          />
-                        </svg>
-                      </button>
-                    </div>
-                    <template v-if="exportMode === ExportMode.Batch">
-                      <template v-if="!inputFileForBatchEncoding">
-                        <BatchExportFieldsGuide />
-                        <button
-                          class="!ms-0 mt-4 flex items-center justify-center rounded-lg border-2 border-dashed border-gray-300 p-1 py-4 text-center text-input"
-                          :aria-label="t('Choose a CSV file containing data to encode')"
-                          @click="fileInput?.click()"
-                          @keyup.enter="fileInput?.click()"
-                          @keyup.space="fileInput?.click()"
-                          @dragover.prevent
-                          @drop.prevent="onBatchInputFileUpload"
-                        >
-                          <div class="flex flex-col items-center">
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="48"
-                              height="48"
-                              viewBox="0 0 24 24"
-                              class="mb-2 text-gray-400"
-                            >
-                              <path
-                                fill="currentColor"
-                                d="M11 16V7.85l-2.6 2.6L7 9l5-5l5 5l-1.4 1.45l-2.6-2.6V16h-2Zm-5 4q-.825 0-1.413-.588T4 18v-3h2v3h12v-3h2v3q0 .825-.588 1.413T18 20H6Z"
-                              />
-                            </svg>
-                            <p aria-hidden="true" class="text-sm">
-                              {{ $t('Upload a CSV file') }}
-                            </p>
-                          </div>
-                          <input
-                            ref="fileInput"
-                            type="file"
-                            accept=".csv,.txt"
-                            class="hidden"
-                            @change="onBatchInputFileUpload"
-                          />
-                        </button>
-                      </template>
-                      <div v-else-if="isValidCsv" class="p-4 text-center">
-                        <div v-if="isBatchExportSuccess">
-                          <p>{{ $t('QR codes have been successfully exported.') }}</p>
-                          <button class="button mt-4" @click="inputFileForBatchEncoding = null">
-                            {{ $t('Start new batch export') }}
+              <SettingsGroup :title="t('Content')">
+                <div class="w-full">
+                  <div class="flex w-full flex-col flex-wrap gap-4 sm:flex-row sm:gap-x-8">
+                    <!-- Data to encode area -->
+                    <div class="w-full sm:grow">
+                      <!-- Header row: Label + Mode Toggles + Batch Options -->
+                      <div class="mb-2 flex items-center gap-4">
+                        <label for="data">{{ t('Data to encode') }}</label>
+                        <!-- Mode Toggle Buttons -->
+                        <div class="flex grow items-center gap-2">
+                          <button
+                            :class="[
+                              'secondary-button',
+                              // Dimmed when active, in a grey that keeps enough contrast
+                              exportMode === ExportMode.Single &&
+                                '!text-zinc-500 dark:!text-zinc-400'
+                            ]"
+                            :aria-pressed="exportMode === ExportMode.Single"
+                            @click="exportMode = ExportMode.Single"
+                          >
+                            {{ $t('Single export') }}
                           </button>
+                          <button
+                            :class="[
+                              'secondary-button',
+                              // Dimmed when active, in a grey that keeps enough contrast
+                              exportMode === ExportMode.Batch &&
+                                '!text-zinc-500 dark:!text-zinc-400'
+                            ]"
+                            :aria-pressed="exportMode === ExportMode.Batch"
+                            @click="exportMode = ExportMode.Batch"
+                          >
+                            {{ $t('Batch export') }}
+                          </button>
+                          <!-- Batch specific options -->
+                          <div
+                            v-if="exportMode === ExportMode.Batch"
+                            :class="[
+                              'flex grow items-center justify-end gap-2',
+                              dataStringsFromCsv.length > 0 && 'opacity-80'
+                            ]"
+                          ></div>
                         </div>
-                        <div v-else-if="currentExportedQrCodeIndex == null && !isExportingBatchQRs">
-                          <div v-if="dataStringsFromCsv.length > 0" class="mt-4">
-                            <div
-                              class="flex flex-col gap-2 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800"
-                            >
-                              <div v-if="previewRow && 'firstName' in previewRow">
-                                <VCardPreview :vCard="previewRow" />
-                              </div>
-                              <div v-else>
-                                <div class="space-y-2">
-                                  <div class="flex flex-col gap-1">
-                                    <span
-                                      class="text-xs font-medium text-gray-500 dark:text-gray-400"
-                                      >{{ $t('Data') }}</span
-                                    >
-                                    <code
-                                      class="rounded bg-white px-2 py-1 font-mono text-sm dark:bg-gray-900"
-                                    >
-                                      {{ dataStringsFromCsv[previewRowIndex] }}
-                                    </code>
-                                  </div>
-                                  <div v-if="frameTextsFromCsv[previewRowIndex]">
-                                    <span
-                                      class="text-xs font-medium text-gray-500 dark:text-gray-400"
-                                      >{{ $t('Frame text') }}</span
-                                    >
-                                    <code
-                                      class="rounded bg-white px-2 py-1 font-mono text-sm dark:bg-gray-900"
-                                    >
-                                      {{ frameTextsFromCsv[previewRowIndex] }}
-                                    </code>
-                                  </div>
-                                  <div v-if="fileNamesFromCsv[previewRowIndex]">
-                                    <span
-                                      class="text-xs font-medium text-gray-500 dark:text-gray-400"
-                                      >{{ $t('File name') }}</span
-                                    >
-                                    <code
-                                      class="rounded bg-white px-2 py-1 font-mono text-sm dark:bg-gray-900"
-                                    >
-                                      {{ fileNamesFromCsv[previewRowIndex] }}
-                                    </code>
-                                  </div>
-                                  <div v-if="fontFamiliesFromCsv[previewRowIndex]">
-                                    <span
-                                      class="text-xs font-medium text-gray-500 dark:text-gray-400"
-                                      >{{ $t('Font family') }}</span
-                                    >
-                                    <code
-                                      class="rounded bg-white px-2 py-1 font-mono text-sm dark:bg-gray-900"
-                                    >
-                                      {{ fontFamiliesFromCsv[previewRowIndex] }}
-                                    </code>
+                      </div>
+                      <!-- Single Mode Input -->
+                      <div
+                        v-if="exportMode === ExportMode.Single"
+                        class="flex flex-col items-start"
+                      >
+                        <textarea
+                          id="data"
+                          v-model="data"
+                          :aria-invalid="isDataTooLong || undefined"
+                          :aria-describedby="isDataTooLong ? 'data-too-long-error' : undefined"
+                          class="me-2 grow text-input"
+                          :placeholder="t('data to encode e.g. a URL or a string')"
+                        ></textarea>
+                        <button
+                          @click="openDataModal"
+                          aria-haspopup="dialog"
+                          :aria-expanded="isDataModalVisible"
+                          class="secondary-button mt-2 flex items-center gap-1 self-end"
+                        >
+                          <span>{{ t('Data templates') }}</span>
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                          >
+                            <!-- Icon from Tabler Icons by Paweł Kuna - https://github.com/tabler/tabler-icons/blob/master/LICENSE -->
+                            <path
+                              fill="none"
+                              stroke="#888888"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="m7 7l5 5l-5 5m6-10l5 5l-5 5"
+                            />
+                          </svg>
+                        </button>
+                      </div>
+                      <template v-if="exportMode === ExportMode.Batch">
+                        <template v-if="!inputFileForBatchEncoding">
+                          <BatchExportFieldsGuide />
+                          <button
+                            class="!ms-0 mt-4 flex items-center justify-center rounded-lg border-2 border-dashed border-gray-300 p-1 py-4 text-center text-input"
+                            :aria-label="t('Choose a CSV file containing data to encode')"
+                            @click="fileInput?.click()"
+                            @keyup.enter="fileInput?.click()"
+                            @keyup.space="fileInput?.click()"
+                            @dragover.prevent
+                            @drop.prevent="onBatchInputFileUpload"
+                          >
+                            <div class="flex flex-col items-center">
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="48"
+                                height="48"
+                                viewBox="0 0 24 24"
+                                class="mb-2 text-gray-400"
+                              >
+                                <path
+                                  fill="currentColor"
+                                  d="M11 16V7.85l-2.6 2.6L7 9l5-5l5 5l-1.4 1.45l-2.6-2.6V16h-2Zm-5 4q-.825 0-1.413-.588T4 18v-3h2v3h12v-3h2v3q0 .825-.588 1.413T18 20H6Z"
+                                />
+                              </svg>
+                              <p aria-hidden="true" class="text-sm">
+                                {{ $t('Upload a CSV file') }}
+                              </p>
+                            </div>
+                            <input
+                              ref="fileInput"
+                              type="file"
+                              accept=".csv,.txt"
+                              class="hidden"
+                              @change="onBatchInputFileUpload"
+                            />
+                          </button>
+                        </template>
+                        <div v-else-if="isValidCsv" class="p-4 text-center">
+                          <div v-if="isBatchExportSuccess">
+                            <p>{{ $t('QR codes have been successfully exported.') }}</p>
+                            <button class="button mt-4" @click="inputFileForBatchEncoding = null">
+                              {{ $t('Start new batch export') }}
+                            </button>
+                          </div>
+                          <div
+                            v-else-if="currentExportedQrCodeIndex == null && !isExportingBatchQRs"
+                          >
+                            <div v-if="dataStringsFromCsv.length > 0" class="mt-4">
+                              <div
+                                class="flex flex-col gap-2 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800"
+                              >
+                                <div v-if="previewRow && 'firstName' in previewRow">
+                                  <VCardPreview :vCard="previewRow" />
+                                </div>
+                                <div v-else>
+                                  <div class="space-y-2">
+                                    <div class="flex flex-col gap-1">
+                                      <span
+                                        class="text-xs font-medium text-gray-500 dark:text-gray-400"
+                                        >{{ $t('Data') }}</span
+                                      >
+                                      <code
+                                        class="rounded bg-white px-2 py-1 font-mono text-sm dark:bg-gray-900"
+                                      >
+                                        {{ dataStringsFromCsv[previewRowIndex] }}
+                                      </code>
+                                    </div>
+                                    <div v-if="frameTextsFromCsv[previewRowIndex]">
+                                      <span
+                                        class="text-xs font-medium text-gray-500 dark:text-gray-400"
+                                        >{{ $t('Frame text') }}</span
+                                      >
+                                      <code
+                                        class="rounded bg-white px-2 py-1 font-mono text-sm dark:bg-gray-900"
+                                      >
+                                        {{ frameTextsFromCsv[previewRowIndex] }}
+                                      </code>
+                                    </div>
+                                    <div v-if="fileNamesFromCsv[previewRowIndex]">
+                                      <span
+                                        class="text-xs font-medium text-gray-500 dark:text-gray-400"
+                                        >{{ $t('File name') }}</span
+                                      >
+                                      <code
+                                        class="rounded bg-white px-2 py-1 font-mono text-sm dark:bg-gray-900"
+                                      >
+                                        {{ fileNamesFromCsv[previewRowIndex] }}
+                                      </code>
+                                    </div>
+                                    <div v-if="fontFamiliesFromCsv[previewRowIndex]">
+                                      <span
+                                        class="text-xs font-medium text-gray-500 dark:text-gray-400"
+                                        >{{ $t('Font family') }}</span
+                                      >
+                                      <code
+                                        class="rounded bg-white px-2 py-1 font-mono text-sm dark:bg-gray-900"
+                                      >
+                                        {{ fontFamiliesFromCsv[previewRowIndex] }}
+                                      </code>
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                              <div class="mt-2 flex items-center justify-between">
-                                <button
-                                  class="rounded bg-gray-200 px-2 py-1 text-gray-700 disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:disabled:opacity-60"
-                                  :disabled="previewRowIndex === 0"
-                                  @click="previewRowIndex--"
-                                >
-                                  &lt;
-                                </button>
-                                <span class="text-xs text-gray-500 dark:text-gray-400"
-                                  >{{ previewRowIndex + 1 }} / {{ dataStringsFromCsv.length }}</span
-                                >
-                                <button
-                                  class="rounded bg-gray-200 px-2 py-1 text-gray-700 disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:disabled:opacity-60"
-                                  :disabled="previewRowIndex === dataStringsFromCsv.length - 1"
-                                  @click="previewRowIndex++"
-                                >
-                                  &gt;
-                                </button>
+                                <div class="mt-2 flex items-center justify-between">
+                                  <button
+                                    class="rounded bg-gray-200 px-2 py-1 text-gray-700 disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:disabled:opacity-60"
+                                    :disabled="previewRowIndex === 0"
+                                    @click="previewRowIndex--"
+                                  >
+                                    &lt;
+                                  </button>
+                                  <span class="text-xs text-gray-500 dark:text-gray-400"
+                                    >{{ previewRowIndex + 1 }} /
+                                    {{ dataStringsFromCsv.length }}</span
+                                  >
+                                  <button
+                                    class="rounded bg-gray-200 px-2 py-1 text-gray-700 disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:disabled:opacity-60"
+                                    :disabled="previewRowIndex === dataStringsFromCsv.length - 1"
+                                    @click="previewRowIndex++"
+                                  >
+                                    &gt;
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           </div>
+                          <div v-else-if="currentExportedQrCodeIndex != null">
+                            <p>{{ $t('Creating QR codes... This may take a while.') }}</p>
+                            <p>
+                              {{
+                                $t('{index} / {count} QR codes have been created.', {
+                                  index: currentExportedQrCodeIndex + 1,
+                                  count: dataStringsFromCsv.length
+                                })
+                              }}
+                            </p>
+                          </div>
                         </div>
-                        <div v-else-if="currentExportedQrCodeIndex != null">
-                          <p>{{ $t('Creating QR codes... This may take a while.') }}</p>
-                          <p>
-                            {{
-                              $t('{index} / {count} QR codes have been created.', {
-                                index: currentExportedQrCodeIndex + 1,
-                                count: dataStringsFromCsv.length
-                              })
-                            }}
-                          </p>
+                        <div v-else class="p-4 text-center text-red-500">
+                          <p>{{ $t('Invalid CSV') }}</p>
                         </div>
-                      </div>
-                      <div v-else class="p-4 text-center text-red-500">
-                        <p>{{ $t('Invalid CSV') }}</p>
-                      </div>
-                    </template>
+                      </template>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div class="field-reveal w-full" v-show="isFieldVisible('logoImage')">
-                <div class="mb-2 flex flex-row items-center gap-2">
-                  <label for="image-url">
-                    {{ t('Logo image URL') }}
-                  </label>
-                  <button class="icon-button flex flex-row items-center" @click="uploadImage">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
+                <!-- Named by id: a legend names its fieldset only as a direct child. -->
+                <fieldset
+                  class="field-reveal"
+                  aria-labelledby="error-correction-legend"
+                  v-show="isFieldVisible('errorCorrectionLevel')"
+                >
+                  <div class="flex flex-row items-center gap-2">
+                    <legend id="error-correction-legend">{{ t('Error correction level') }}</legend>
+                    <a
+                      href="https://docs.uniqode.com/en/articles/7219782-what-is-the-recommended-error-correction-level-for-printing-a-qr-code"
+                      target="_blank"
+                      class="icon-button flex flex-row items-center"
+                      :aria-label="t('What is error correction level?')"
                     >
-                      <g
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
+                      <svg
+                        class="me-1"
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
                       >
-                        <path d="M14 3v4a1 1 0 0 0 1 1h4" />
                         <path
-                          d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zm-5-10v6"
+                          fill="#888888"
+                          d="M11.95 18q.525 0 .888-.363t.362-.887t-.362-.888t-.888-.362t-.887.363t-.363.887t.363.888t.887.362m.05 4q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2t3.9.788t3.175 2.137T21.213 8.1T22 12t-.788 3.9t-2.137 3.175t-3.175 2.138T12 22m0-2q3.35 0 5.675-2.325T20 12t-2.325-5.675T12 4T6.325 6.325T4 12t2.325 5.675T12 20m.1-12.3q.625 0 1.088.4t.462 1q0 .55-.337.975t-.763.8q-.575.5-1.012 1.1t-.438 1.35q0 .35.263.588t.612.237q.375 0 .638-.25t.337-.625q.1-.525.45-.937t.75-.788q.575-.55.988-1.2t.412-1.45q0-1.275-1.037-2.087T12.1 6q-.95 0-1.812.4T8.975 7.625q-.175.3-.112.638t.337.512q.35.2.725.125t.625-.425q.275-.375.688-.575t.862-.2"
                         />
-                        <path d="M9.5 13.5L12 11l2.5 2.5" />
-                      </g>
-                    </svg>
-                    <span>{{ t('Upload image') }}</span>
-                  </button>
-                </div>
-                <textarea
-                  name="image-url"
-                  class="text-input"
-                  id="image-url"
-                  rows="1"
-                  :placeholder="t('Logo image URL')"
-                  v-model="image"
-                />
-              </div>
-              <fieldset class="field-reveal" v-show="isFieldVisible('logoImage') && !!image">
-                <legend>{{ t('Logo display') }}</legend>
-                <div class="flex flex-row flex-wrap items-center gap-4">
+                      </svg>
+                    </a>
+                  </div>
                   <div
-                    class="flex flex-row items-center"
-                    v-for="mode in LOGO_CLEAR_MODES"
-                    :key="mode.id"
+                    class="grid grid-cols-1 min-[400px]:grid-cols-2 xl:flex xl:flex-wrap xl:gap-x-4"
                   >
-                    <div
-                      class="radio"
-                      :class="{ '!grid-cols-[1em_auto_auto]': mode.value === 'shape' }"
-                    >
+                    <div v-for="level in errorCorrectionLevels" class="radio" :key="level">
                       <input
-                        :id="'logo-clear-mode-' + mode.id"
+                        :id="'errorCorrectionLevel-' + level"
                         type="radio"
-                        :value="mode.value"
-                        name="logo-clear-mode"
-                        v-model="logoClearMode"
-                        @click="retryLogoShape(mode.value)"
+                        name="error-correction-level"
+                        v-model="errorCorrectionLevel"
+                        :value="level"
+                        :aria-describedby="
+                          level === recommendedErrorCorrectionLevel ? 'recommended-text' : undefined
+                        "
                       />
-                      <label :for="'logo-clear-mode-' + mode.id">{{ t(mode.label) }}</label>
-                      <InfoPopover
-                        v-if="mode.value === 'shape'"
-                        id="logo-shape-info"
-                        :label="logoShapeInfoLabel"
-                      >
-                        {{
-                          t(
-                            'Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.'
-                          )
-                        }}
-                      </InfoPopover>
+                      <div class="flex items-center gap-2">
+                        <label :for="'errorCorrectionLevel-' + level">{{
+                          t(ERROR_CORRECTION_LEVEL_LABELS[level])
+                        }}</label>
+                        <span
+                          v-if="level === recommendedErrorCorrectionLevel"
+                          class="inline-flex items-center rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-800 dark:bg-zinc-700 dark:text-zinc-200"
+                        >
+                          {{ t('Suggested') }}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <p v-if="logoClearHint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  {{ logoClearHint }}
-                </p>
-              </fieldset>
-              <fieldset
-                id="qr-shape-settings"
-                class="field-reveal"
-                v-show="isFieldVisible('qrShape')"
-              >
-                <legend>{{ t('QR code shape') }}</legend>
-                <div class="flex flex-row flex-wrap items-center gap-4">
-                  <div
-                    class="flex flex-row items-center"
-                    v-for="option in QR_SHAPES"
-                    :key="option.value"
+                  <p
+                    v-if="isErrorCorrectionBoostedForLogo"
+                    class="ms-1 mt-2 text-xs font-normal text-zinc-500 dark:text-zinc-400"
                   >
+                    {{
+                      t(
+                        'A logo needs more error correction to stay scannable — using High (25%) instead.'
+                      )
+                    }}
+                  </p>
+                </fieldset>
+              </SettingsGroup>
+              <SettingsGroup :title="t('Shape and background')" v-show="isShapeGroupVisible">
+                <fieldset
+                  id="qr-shape-settings"
+                  class="field-reveal"
+                  v-show="isFieldVisible('qrShape')"
+                >
+                  <legend>{{ t('QR code shape') }}</legend>
+                  <div class="mt-1 flex flex-row flex-wrap items-center gap-x-4">
                     <div
-                      class="radio"
-                      :class="{ '!grid-cols-[1em_auto_auto]': option.value === 'custom' }"
+                      class="flex flex-row items-center"
+                      v-for="option in QR_SHAPES"
+                      :key="option.value"
                     >
-                      <input
-                        :id="'qr-shape-' + option.value"
-                        type="radio"
-                        :value="option.value"
-                        name="qr-shape"
-                        v-model="qrShape"
-                        @click="retryCustomShape(option.value)"
-                        @change="onShapeChange(option.value)"
-                      />
-                      <label :for="'qr-shape-' + option.value">{{ t(option.label) }}</label>
-                      <InfoPopover
-                        v-if="option.value === 'custom'"
-                        id="custom-shape-info"
-                        :label="t('About custom shapes')"
+                      <div
+                        class="radio"
+                        :class="{ '!grid-cols-[1em_auto_auto]': option.value === 'custom' }"
                       >
-                        {{
-                          t(
-                            'Use an image of the shape, ideally a silhouette with a transparent background. For images without one, white areas are treated as transparent. The QR code goes in the largest square that fits.'
-                          )
-                        }}
-                      </InfoPopover>
+                        <input
+                          :id="'qr-shape-' + option.value"
+                          type="radio"
+                          :value="option.value"
+                          name="qr-shape"
+                          v-model="qrShape"
+                          @click="retryCustomShape(option.value)"
+                          @change="onShapeChange(option.value)"
+                        />
+                        <label :for="'qr-shape-' + option.value">{{ t(option.label) }}</label>
+                        <InfoPopover
+                          v-if="option.value === 'custom'"
+                          id="custom-shape-info"
+                          :label="t('About custom shapes')"
+                        >
+                          {{
+                            t(
+                              'Use an image of the shape, ideally a silhouette with a transparent background. For images without one, white areas are treated as transparent. The QR code goes in the largest square that fits.'
+                            )
+                          }}
+                        </InfoPopover>
+                      </div>
                     </div>
+                  </div>
+                  <div
+                    v-if="qrShape === 'custom'"
+                    id="custom-shape-field"
+                    ref="customShapeField"
+                    class="mt-3 w-full rounded-lg"
+                    @animationend="customShapeField?.classList.remove('field-highlight')"
+                  >
+                    <div class="mb-2 flex flex-row flex-wrap items-center gap-2">
+                      <label for="shape-image-url">
+                        {{ t('Custom Shape Image URL') }}
+                      </label>
+                      <button
+                        id="upload-shape-image"
+                        type="button"
+                        class="icon-button flex flex-row items-center"
+                        @click="uploadShapeImage"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                        >
+                          <g
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                          >
+                            <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+                            <path
+                              d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zm-5-10v6"
+                            />
+                            <path d="M9.5 13.5L12 11l2.5 2.5" />
+                          </g>
+                        </svg>
+                        <span>{{ t('Upload image') }}</span>
+                      </button>
+                      <button
+                        id="try-shape-example"
+                        type="button"
+                        class="secondary-button"
+                        @click="shapeImage = EXAMPLE_SHAPE_URL"
+                      >
+                        {{ t('Try example') }}
+                      </button>
+                    </div>
+                    <textarea
+                      name="shape-image-url"
+                      class="text-input"
+                      id="shape-image-url"
+                      rows="1"
+                      :placeholder="t('Custom Shape Image URL')"
+                      v-model.trim="shapeImage"
+                      aria-describedby="custom-shape-hint"
+                    />
+                  </div>
+                  <!-- Shown, empty, whatever the shape: screen readers announce a
+                     hint only when it changes in a region already on screen. -->
+                  <p
+                    id="custom-shape-hint"
+                    aria-live="polite"
+                    class="text-xs text-gray-500 dark:text-gray-400"
+                    :class="{ 'mt-1': customShapeHint }"
+                  >
+                    {{ customShapeHint }}
+                  </p>
+                </fieldset>
+                <div
+                  class="field-reveal flex w-full flex-row flex-wrap items-center gap-x-6 gap-y-3"
+                  v-show="isGroupVisible(['logoBackground', 'backgroundColor'])"
+                >
+                  <div
+                    class="flex flex-row items-center gap-2"
+                    v-show="isFieldVisible('logoBackground')"
+                  >
+                    <label for="with-background">
+                      {{ t('With background') }}
+                    </label>
+                    <input id="with-background" type="checkbox" v-model="includeBackground" />
+                  </div>
+                  <div
+                    v-show="isFieldVisible('backgroundColor')"
+                    :inert="!includeBackground"
+                    :class="[
+                      !includeBackground && 'opacity-30',
+                      'flex flex-row items-center gap-2'
+                    ]"
+                  >
+                    <label for="background-color">{{ t('Background color') }}</label>
+                    <input
+                      id="background-color"
+                      type="color"
+                      class="color-input"
+                      v-model="styleBackground"
+                    />
                   </div>
                 </div>
                 <div
-                  v-if="qrShape === 'custom'"
-                  id="custom-shape-field"
-                  ref="customShapeField"
-                  class="mt-3 w-full rounded-lg"
-                  @animationend="customShapeField?.classList.remove('field-highlight')"
+                  class="field-reveal grid w-full grid-cols-2 items-end gap-4 sm:grid-cols-3"
+                  v-show="
+                    (isFieldVisible('borderRadius') && isDrawnAsSquare) || isFieldVisible('margin')
+                  "
                 >
-                  <div class="mb-2 flex flex-row items-center gap-2">
-                    <label for="shape-image-url">
-                      {{ t('Custom Shape Image URL') }}
+                  <div class="min-w-0" v-show="isFieldVisible('borderRadius') && isDrawnAsSquare">
+                    <label for="border-radius">
+                      {{ t('Border radius (px)') }}
                     </label>
-                    <button
-                      id="upload-shape-image"
-                      type="button"
-                      class="icon-button flex flex-row items-center"
-                      @click="uploadShapeImage"
+                    <input
+                      class="text-input"
+                      id="border-radius"
+                      type="number"
+                      placeholder="24"
+                      v-model="styleBorderRadius"
+                    />
+                  </div>
+                  <div class="min-w-0" v-show="isFieldVisible('margin')">
+                    <label for="margin">
+                      {{ t('Margin (modules)') }}
+                    </label>
+                    <!-- The quiet-zone tip is about the space around the code itself;
+                       with a shape, the margin goes around the whole shape. -->
+                    <Popover :open="showMarginHint && isDrawnAsSquare">
+                      <PopoverAnchor as-child>
+                        <input
+                          class="text-input"
+                          id="margin"
+                          type="number"
+                          placeholder="0"
+                          v-model="margin"
+                          @focus="showMarginHint = true"
+                          @blur="showMarginHint = false"
+                        />
+                      </PopoverAnchor>
+                      <PopoverContent
+                        class="w-64 p-3 text-sm"
+                        side="bottom"
+                        align="start"
+                        @open-auto-focus="(e: Event) => e.preventDefault()"
+                      >
+                        {{
+                          t(
+                            'Suggested: 4 modules — the ISO/IEC 18004 quiet zone minimum for reliable scanning.'
+                          )
+                        }}
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                </div>
+              </SettingsGroup>
+              <SettingsGroup
+                :title="t('Dots and corners')"
+                v-show="
+                  isGroupVisible([
+                    'dotsColor',
+                    'cornersSquareColor',
+                    'cornersDotColor',
+                    'dotsType',
+                    'cornersSquareType',
+                    'cornersDotType'
+                  ])
+                "
+              >
+                <div
+                  id="color-settings"
+                  class="field-reveal flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-x-6"
+                  v-show="isGroupVisible(['dotsColor', 'cornersSquareColor', 'cornersDotColor'])"
+                >
+                  <div
+                    class="flex flex-row items-center justify-between gap-2 sm:justify-start"
+                    v-show="isFieldVisible('dotsColor')"
+                  >
+                    <label for="dots-color">{{ t('Dots color') }}</label>
+                    <input
+                      id="dots-color"
+                      type="color"
+                      class="color-input"
+                      v-model="dotsOptionsColor"
+                    />
+                  </div>
+                  <div
+                    class="flex flex-row items-center justify-between gap-2 sm:justify-start"
+                    v-show="isFieldVisible('cornersSquareColor')"
+                  >
+                    <label for="corners-square-color">{{ t('Corners Square color') }}</label>
+                    <input
+                      id="corners-square-color"
+                      type="color"
+                      class="color-input"
+                      v-model="cornersSquareOptionsColor"
+                    />
+                  </div>
+                  <div
+                    class="flex flex-row items-center justify-between gap-2 sm:justify-start"
+                    v-show="isFieldVisible('cornersDotColor')"
+                  >
+                    <label for="corners-dot-color">{{ t('Corners Dot color') }}</label>
+                    <input
+                      id="corners-dot-color"
+                      type="color"
+                      class="color-input"
+                      v-model="cornersDotOptionsColor"
+                    />
+                  </div>
+                </div>
+                <div
+                  id="dots-squares-settings"
+                  class="field-reveal grid w-full grid-cols-2 gap-4 sm:grid-cols-3"
+                  v-show="isGroupVisible(['dotsType', 'cornersSquareType', 'cornersDotType'])"
+                >
+                  <fieldset
+                    class="col-span-2 grid grid-cols-2 sm:col-span-1 sm:block"
+                    v-show="isFieldVisible('dotsType')"
+                  >
+                    <legend>{{ t('Dots type') }}</legend>
+                    <div
+                      class="radio"
+                      v-for="type in [
+                        'dots',
+                        'rounded',
+                        'classy',
+                        'classy-rounded',
+                        'square',
+                        'extra-rounded'
+                      ]"
+                      :key="type"
                     >
+                      <input
+                        :id="'dotsOptionsType-' + type"
+                        type="radio"
+                        name="dots-type"
+                        v-model="dotsOptionsType"
+                        :value="type"
+                      />
+                      <label :for="'dotsOptionsType-' + type">{{ t(type) }}</label>
+                    </div>
+                  </fieldset>
+                  <fieldset class="flex-1" v-show="isFieldVisible('cornersSquareType')">
+                    <legend>{{ t('Corners Square type') }}</legend>
+                    <div
+                      class="radio"
+                      v-for="type in ['dot', 'square', 'rounded', 'extra-rounded']"
+                      :key="type"
+                    >
+                      <input
+                        :id="'cornersSquareOptionsType-' + type"
+                        type="radio"
+                        name="corners-square-type"
+                        v-model="cornersSquareOptionsType"
+                        :value="type"
+                      />
+                      <label :for="'cornersSquareOptionsType-' + type">{{ t(type) }}</label>
+                    </div>
+                  </fieldset>
+                  <fieldset class="flex-1" v-show="isFieldVisible('cornersDotType')">
+                    <legend>{{ t('Corners Dot type') }}</legend>
+                    <div class="radio" v-for="type in ['dot', 'square', 'rounded']" :key="type">
+                      <input
+                        :id="'cornersDotOptionsType-' + type"
+                        type="radio"
+                        name="corners-dot-type"
+                        v-model="cornersDotOptionsType"
+                        :value="type"
+                      />
+                      <label :for="'cornersDotOptionsType-' + type">{{ t(type) }}</label>
+                    </div>
+                  </fieldset>
+                </div>
+              </SettingsGroup>
+              <SettingsGroup
+                :title="t('Logo')"
+                v-show="isGroupVisible(['logoImage', 'imageSize', 'imageMargin'])"
+              >
+                <div class="field-reveal w-full" v-show="isFieldVisible('logoImage')">
+                  <div class="mb-2 flex flex-row items-center gap-2">
+                    <label for="image-url">
+                      {{ t('Logo image URL') }}
+                    </label>
+                    <button class="icon-button flex flex-row items-center" @click="uploadImage">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
                         width="24"
@@ -3021,309 +3352,95 @@ const updateDataFromModal = (newData: string) => {
                     </button>
                   </div>
                   <textarea
-                    name="shape-image-url"
+                    name="image-url"
                     class="text-input"
-                    id="shape-image-url"
+                    id="image-url"
                     rows="1"
-                    :placeholder="t('Custom Shape Image URL')"
-                    v-model.trim="shapeImage"
-                    aria-describedby="custom-shape-hint"
+                    :placeholder="t('Logo image URL')"
+                    v-model="image"
                   />
                 </div>
-                <!-- Shown, empty, whatever the shape: screen readers announce a
-                     hint only when it changes in a region already on screen. -->
-                <p
-                  id="custom-shape-hint"
-                  aria-live="polite"
-                  class="text-xs text-gray-500 dark:text-gray-400"
-                  :class="{ 'mt-1': customShapeHint }"
-                >
-                  {{ customShapeHint }}
-                </p>
-              </fieldset>
-              <div
-                class="field-reveal flex flex-row items-center gap-2"
-                v-show="isFieldVisible('logoBackground')"
-              >
-                <label for="with-background">
-                  {{ t('With background') }}
-                </label>
-                <input id="with-background" type="checkbox" v-model="includeBackground" />
-              </div>
-              <div
-                id="color-settings"
-                class="field-reveal"
-                :class="'flex w-full flex-row flex-wrap gap-4'"
-                v-show="
-                  isGroupVisible([
-                    'backgroundColor',
-                    'dotsColor',
-                    'cornersSquareColor',
-                    'cornersDotColor'
-                  ])
-                "
-              >
-                <div
-                  v-show="isFieldVisible('backgroundColor')"
-                  :inert="!includeBackground"
-                  :class="[!includeBackground && 'opacity-30', 'flex flex-row items-center gap-2']"
-                >
-                  <label for="background-color">{{ t('Background color') }}</label>
-                  <input
-                    id="background-color"
-                    type="color"
-                    class="color-input"
-                    v-model="styleBackground"
-                  />
-                </div>
-                <div class="flex flex-row items-center gap-2" v-show="isFieldVisible('dotsColor')">
-                  <label for="dots-color">{{ t('Dots color') }}</label>
-                  <input
-                    id="dots-color"
-                    type="color"
-                    class="color-input"
-                    v-model="dotsOptionsColor"
-                  />
-                </div>
-                <div
-                  class="flex flex-row items-center gap-2"
-                  v-show="isFieldVisible('cornersSquareColor')"
-                >
-                  <label for="corners-square-color">{{ t('Corners Square color') }}</label>
-                  <input
-                    id="corners-square-color"
-                    type="color"
-                    class="color-input"
-                    v-model="cornersSquareOptionsColor"
-                  />
-                </div>
-                <div
-                  class="flex flex-row items-center gap-2"
-                  v-show="isFieldVisible('cornersDotColor')"
-                >
-                  <label for="corners-dot-color">{{ t('Corners Dot color') }}</label>
-                  <input
-                    id="corners-dot-color"
-                    type="color"
-                    class="color-input"
-                    v-model="cornersDotOptionsColor"
-                  />
-                </div>
-              </div>
-              <div
-                class="field-reveal flex w-full flex-col gap-4 sm:flex-row sm:gap-8"
-                v-show="isGroupVisible(['borderRadius']) && isDrawnAsSquare"
-              >
-                <div class="w-full sm:w-1/3" v-show="isFieldVisible('borderRadius')">
-                  <label for="border-radius">
-                    {{ t('Border radius (px)') }}
-                  </label>
-                  <input
-                    class="text-input"
-                    id="border-radius"
-                    type="number"
-                    placeholder="24"
-                    v-model="styleBorderRadius"
-                  />
-                </div>
-              </div>
-              <div
-                class="field-reveal flex w-full flex-col gap-4 sm:flex-row sm:gap-8"
-                v-show="isGroupVisible(['margin', 'imageMargin', 'imageSize'])"
-              >
-                <div class="w-full sm:w-1/3" v-show="isFieldVisible('margin')">
-                  <label for="margin">
-                    {{ t('Margin (modules)') }}
-                  </label>
-                  <!-- The quiet-zone tip is about the space around the code itself;
-                       with a shape, the margin goes around the whole shape. -->
-                  <Popover :open="showMarginHint && isDrawnAsSquare">
-                    <PopoverAnchor as-child>
-                      <input
-                        class="text-input"
-                        id="margin"
-                        type="number"
-                        placeholder="0"
-                        v-model="margin"
-                        @focus="showMarginHint = true"
-                        @blur="showMarginHint = false"
-                      />
-                    </PopoverAnchor>
-                    <PopoverContent
-                      class="w-64 p-3 text-sm"
-                      side="bottom"
-                      align="start"
-                      @open-auto-focus="(e: Event) => e.preventDefault()"
+                <fieldset class="field-reveal" v-show="isFieldVisible('logoImage') && !!image">
+                  <legend>{{ t('Logo display') }}</legend>
+                  <div class="mt-1 flex flex-row flex-wrap items-center gap-x-4">
+                    <div
+                      class="flex flex-row items-center"
+                      v-for="mode in LOGO_CLEAR_MODES"
+                      :key="mode.id"
                     >
-                      {{
-                        t(
-                          'Suggested: 4 modules — the ISO/IEC 18004 quiet zone minimum for reliable scanning.'
-                        )
-                      }}
-                    </PopoverContent>
-                  </Popover>
-                </div>
-                <div class="w-full sm:w-1/3" v-show="isFieldVisible('imageMargin')">
-                  <label for="image-margin">
-                    {{ t('Image margin (px)') }}
-                  </label>
-                  <input
-                    class="text-input"
-                    id="image-margin"
-                    type="number"
-                    placeholder="0"
-                    v-model="imageMargin"
-                  />
-                </div>
-                <div class="w-full sm:w-1/3" v-show="isFieldVisible('imageSize')">
-                  <label for="image-size">
-                    {{ t('Image size (ratio)') }}
-                  </label>
-                  <input
-                    class="text-input"
-                    id="image-size"
-                    type="number"
-                    min="0"
-                    :max="MAX_SAFE_IMAGE_SIZE"
-                    step="0.05"
-                    placeholder="0.4"
-                    v-model.number="imageSize"
-                    :aria-invalid="isImageSizeOutOfRange"
-                    aria-describedby="image-size-error"
-                  />
-                  <p
-                    v-if="isImageSizeOutOfRange"
-                    id="image-size-error"
-                    class="ms-1 mt-1 text-xs font-normal text-red-600 dark:text-red-400"
-                  >
-                    {{ t('Must be between 0 and {max}', { max: MAX_SAFE_IMAGE_SIZE }) }}
-                  </p>
-                </div>
-              </div>
-              <div
-                id="dots-squares-settings"
-                class="field-reveal mb-4 flex w-full flex-col flex-wrap gap-6 md:flex-row"
-                v-show="
-                  isGroupVisible([
-                    'dotsType',
-                    'cornersSquareType',
-                    'cornersDotType',
-                    'errorCorrectionLevel'
-                  ])
-                "
-              >
-                <fieldset class="flex-1" v-show="isFieldVisible('dotsType')">
-                  <legend>{{ t('Dots type') }}</legend>
-                  <div
-                    class="radio"
-                    v-for="type in [
-                      'dots',
-                      'rounded',
-                      'classy',
-                      'classy-rounded',
-                      'square',
-                      'extra-rounded'
-                    ]"
-                    :key="type"
-                  >
-                    <input
-                      :id="'dotsOptionsType-' + type"
-                      type="radio"
-                      name="dots-type"
-                      v-model="dotsOptionsType"
-                      :value="type"
-                    />
-                    <label :for="'dotsOptionsType-' + type">{{ t(type) }}</label>
-                  </div>
-                </fieldset>
-                <fieldset class="flex-1" v-show="isFieldVisible('cornersSquareType')">
-                  <legend>{{ t('Corners Square type') }}</legend>
-                  <div
-                    class="radio"
-                    v-for="type in ['dot', 'square', 'rounded', 'extra-rounded']"
-                    :key="type"
-                  >
-                    <input
-                      :id="'cornersSquareOptionsType-' + type"
-                      type="radio"
-                      name="corners-square-type"
-                      v-model="cornersSquareOptionsType"
-                      :value="type"
-                    />
-                    <label :for="'cornersSquareOptionsType-' + type">{{ t(type) }}</label>
-                  </div>
-                </fieldset>
-                <fieldset class="flex-1" v-show="isFieldVisible('cornersDotType')">
-                  <legend>{{ t('Corners Dot type') }}</legend>
-                  <div class="radio" v-for="type in ['dot', 'square', 'rounded']" :key="type">
-                    <input
-                      :id="'cornersDotOptionsType-' + type"
-                      type="radio"
-                      name="corners-dot-type"
-                      v-model="cornersDotOptionsType"
-                      :value="type"
-                    />
-                    <label :for="'cornersDotOptionsType-' + type">{{ t(type) }}</label>
-                  </div>
-                </fieldset>
-                <fieldset class="flex-1" v-show="isFieldVisible('errorCorrectionLevel')">
-                  <div class="flex flex-row items-center gap-2">
-                    <legend>{{ t('Error correction level') }}</legend>
-                    <a
-                      href="https://docs.uniqode.com/en/articles/7219782-what-is-the-recommended-error-correction-level-for-printing-a-qr-code"
-                      target="_blank"
-                      class="icon-button flex flex-row items-center"
-                      :aria-label="t('What is error correction level?')"
-                    >
-                      <svg
-                        class="me-1"
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
+                      <div
+                        class="radio"
+                        :class="{ '!grid-cols-[1em_auto_auto]': mode.value === 'shape' }"
                       >
-                        <path
-                          fill="#888888"
-                          d="M11.95 18q.525 0 .888-.363t.362-.887t-.362-.888t-.888-.362t-.887.363t-.363.887t.363.888t.887.362m.05 4q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2t3.9.788t3.175 2.137T21.213 8.1T22 12t-.788 3.9t-2.137 3.175t-3.175 2.138T12 22m0-2q3.35 0 5.675-2.325T20 12t-2.325-5.675T12 4T6.325 6.325T4 12t2.325 5.675T12 20m.1-12.3q.625 0 1.088.4t.462 1q0 .55-.337.975t-.763.8q-.575.5-1.012 1.1t-.438 1.35q0 .35.263.588t.612.237q.375 0 .638-.25t.337-.625q.1-.525.45-.937t.75-.788q.575-.55.988-1.2t.412-1.45q0-1.275-1.037-2.087T12.1 6q-.95 0-1.812.4T8.975 7.625q-.175.3-.112.638t.337.512q.35.2.725.125t.625-.425q.275-.375.688-.575t.862-.2"
+                        <input
+                          :id="'logo-clear-mode-' + mode.id"
+                          type="radio"
+                          :value="mode.value"
+                          name="logo-clear-mode"
+                          v-model="logoClearMode"
+                          @click="retryLogoShape(mode.value)"
                         />
-                      </svg>
-                    </a>
-                  </div>
-                  <div v-for="level in errorCorrectionLevels" class="radio" :key="level">
-                    <input
-                      :id="'errorCorrectionLevel-' + level"
-                      type="radio"
-                      name="error-correction-level"
-                      v-model="errorCorrectionLevel"
-                      :value="level"
-                      :aria-describedby="
-                        level === recommendedErrorCorrectionLevel ? 'recommended-text' : undefined
-                      "
-                    />
-                    <div class="flex items-center gap-2">
-                      <label :for="'errorCorrectionLevel-' + level">{{
-                        t(ERROR_CORRECTION_LEVEL_LABELS[level])
-                      }}</label>
-                      <span
-                        v-if="level === recommendedErrorCorrectionLevel"
-                        class="inline-flex items-center rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-800 dark:bg-zinc-700 dark:text-zinc-200"
-                      >
-                        {{ t('Suggested') }}
-                      </span>
+                        <label :for="'logo-clear-mode-' + mode.id">{{ t(mode.label) }}</label>
+                        <InfoPopover
+                          v-if="mode.value === 'shape'"
+                          id="logo-shape-info"
+                          :label="logoShapeInfoLabel"
+                        >
+                          {{
+                            t(
+                              'Works best with a logo that has a transparent background (PNG or SVG). For images without one, white areas are treated as transparent.'
+                            )
+                          }}
+                        </InfoPopover>
+                      </div>
                     </div>
                   </div>
-                  <p
-                    v-if="isErrorCorrectionBoostedForLogo"
-                    class="ms-1 mt-2 text-xs font-normal text-zinc-500 dark:text-zinc-400"
-                  >
-                    {{
-                      t(
-                        'A logo needs more error correction to stay scannable — using High (25%) instead.'
-                      )
-                    }}
+                  <p v-if="logoClearHint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    {{ logoClearHint }}
                   </p>
                 </fieldset>
-              </div>
+                <div
+                  class="field-reveal grid w-full grid-cols-2 items-start gap-4 sm:grid-cols-3"
+                  v-show="isGroupVisible(['imageSize', 'imageMargin'])"
+                >
+                  <div class="min-w-0" v-show="isFieldVisible('imageSize')">
+                    <label for="image-size">
+                      {{ t('Image size (ratio)') }}
+                    </label>
+                    <input
+                      class="text-input"
+                      id="image-size"
+                      type="number"
+                      min="0"
+                      :max="MAX_SAFE_IMAGE_SIZE"
+                      step="0.05"
+                      placeholder="0.4"
+                      v-model.number="imageSize"
+                      :aria-invalid="isImageSizeOutOfRange"
+                      aria-describedby="image-size-error"
+                    />
+                    <p
+                      v-if="isImageSizeOutOfRange"
+                      id="image-size-error"
+                      class="ms-1 mt-1 text-xs font-normal text-red-600 dark:text-red-400"
+                    >
+                      {{ t('Must be between 0 and {max}', { max: MAX_SAFE_IMAGE_SIZE }) }}
+                    </p>
+                  </div>
+                  <div class="min-w-0" v-show="isFieldVisible('imageMargin')">
+                    <label for="image-margin">
+                      {{ t('Image margin (px)') }}
+                    </label>
+                    <input
+                      class="text-input"
+                      id="image-margin"
+                      type="number"
+                      placeholder="0"
+                      v-model="imageMargin"
+                    />
+                  </div>
+                </div>
+              </SettingsGroup>
             </section>
           </AccordionContent>
         </AccordionItem>

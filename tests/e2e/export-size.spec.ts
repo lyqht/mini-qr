@@ -87,4 +87,80 @@ test.describe('Radio buttons', () => {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await expect(radio).toBeChecked()
   })
+
+  test('are drawn under the footer, like their labels', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 })
+    await page.goto('/')
+    const footer = page.locator('footer')
+    await expect(footer).toBeVisible()
+    const footerBox = (await footer.boundingBox())!
+    const radio = page.locator('#dotsOptionsType-dots')
+    await radio.scrollIntoViewIfNeeded()
+    const radioBox = (await radio.boundingBox())!
+    const targetY = footerBox.y + footerBox.height / 2
+    await page.locator('#app').evaluate((app, by) => app.scrollBy(0, by), radioBox.y - targetY)
+
+    // The footer lets clicks through, so let it take them to see what is on top.
+    await footer.evaluate((el) => (el.style.pointerEvents = 'auto'))
+    const box = (await radio.boundingBox())!
+    const isFooterOnTop = await page.evaluate(
+      ([x, y]) => !!document.elementFromPoint(x, y)?.closest('footer'),
+      [box.x + box.width / 2, box.y + box.height / 2]
+    )
+    expect(isFooterOnTop).toBe(true)
+  })
+})
+
+test('the warning waits until the width is entered', async ({ page }) => {
+  await page.goto('/')
+  const warning = page.locator('#export-size-warning')
+  const width = page.locator('#width')
+  await width.fill('20')
+  await expect(page.locator('#width')).toBeFocused()
+  await expect(warning).toHaveCount(0)
+  await width.blur()
+  await expect(warning).toContainText('At 20px')
+  // Nor does it change or go away while a new width is typed.
+  await width.fill('500')
+  await expect(warning).toContainText('At 20px')
+  await width.blur()
+  await expect(warning).toHaveCount(0)
+  // Leaving the field by pressing a button still presses that button.
+  await width.fill('20')
+  expect(await sizeOf(await download(page, '#download-qr-image-button-png'))).toEqual({
+    width: 20,
+    height: 20
+  })
+  await expect(warning).toBeVisible()
+})
+
+test('on a phone, the preview stays clear of the handle and the Export label', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const sheet = page.locator('#drawer-preview-container')
+  const code = (await sheet.locator('[role="img"]').boundingBox())!
+  const handle = (await sheet.locator('.rounded-full').first().boundingBox())!
+  const label = (await sheet.getByText('Export', { exact: true }).boundingBox())!
+  expect(code.y - (handle.y + handle.height)).toBeGreaterThanOrEqual(6)
+  expect(code.y + code.height).toBeLessThanOrEqual(label.y)
+})
+
+test('the sidebar shows its last button above the footer', async ({ page }) => {
+  await page.setViewportSize({ width: 1492, height: 822 })
+  await page.goto('/')
+  const report = page.locator('#main-content-container').getByRole('link', {
+    name: 'Report an issue'
+  })
+  const bottomOf = async (locator: typeof report) => {
+    const box = (await locator.boundingBox())!
+    return box.y + box.height
+  }
+  const footer = page.locator('footer')
+  await expect(footer).toBeVisible()
+  expect(await bottomOf(report)).toBeLessThan((await footer.boundingBox())!.y)
+
+  // On a shorter window it scrolls there.
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.locator('#main-content-container').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  expect(await bottomOf(report)).toBeLessThan((await footer.boundingBox())!.y)
 })
