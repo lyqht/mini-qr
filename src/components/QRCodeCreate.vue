@@ -2879,9 +2879,14 @@ const updateDataFromModal = (newData: string) => {
                     </div>
                   </div>
                 </div>
-                <fieldset class="field-reveal" v-show="isFieldVisible('errorCorrectionLevel')">
+                <!-- Named by id: a legend names its fieldset only as a direct child. -->
+                <fieldset
+                  class="field-reveal"
+                  aria-labelledby="error-correction-legend"
+                  v-show="isFieldVisible('errorCorrectionLevel')"
+                >
                   <div class="flex flex-row items-center gap-2">
-                    <legend>{{ t('Error correction level') }}</legend>
+                    <legend id="error-correction-legend">{{ t('Error correction level') }}</legend>
                     <a
                       href="https://docs.uniqode.com/en/articles/7219782-what-is-the-recommended-error-correction-level-for-printing-a-qr-code"
                       target="_blank"
@@ -2948,7 +2953,7 @@ const updateDataFromModal = (newData: string) => {
                   v-show="isFieldVisible('qrShape')"
                 >
                   <legend>{{ t('QR code shape') }}</legend>
-                  <div class="flex flex-row flex-wrap items-center gap-4">
+                  <div class="mt-1 flex flex-row flex-wrap items-center gap-x-4">
                     <div
                       class="flex flex-row items-center"
                       v-for="option in QR_SHAPES"
@@ -3074,15 +3079,12 @@ const updateDataFromModal = (newData: string) => {
                   </div>
                 </div>
                 <div
-                  class="field-reveal flex w-full flex-row items-end gap-4"
+                  class="field-reveal grid w-full grid-cols-2 items-end gap-4 sm:grid-cols-3"
                   v-show="
                     (isFieldVisible('borderRadius') && isDrawnAsSquare) || isFieldVisible('margin')
                   "
                 >
-                  <div
-                    class="min-w-0 flex-1"
-                    v-show="isFieldVisible('borderRadius') && isDrawnAsSquare"
-                  >
+                  <div class="min-w-0" v-show="isFieldVisible('borderRadius') && isDrawnAsSquare">
                     <label for="border-radius">
                       {{ t('Border radius (px)') }}
                     </label>
@@ -3094,7 +3096,7 @@ const updateDataFromModal = (newData: string) => {
                       v-model="styleBorderRadius"
                     />
                   </div>
-                  <div class="min-w-0 flex-1" v-show="isFieldVisible('margin')">
+                  <div class="min-w-0" v-show="isFieldVisible('margin')">
                     <label for="margin">
                       {{ t('Margin (modules)') }}
                     </label>
@@ -3291,7 +3293,7 @@ const updateDataFromModal = (newData: string) => {
                 </div>
                 <fieldset class="field-reveal" v-show="isFieldVisible('logoImage') && !!image">
                   <legend>{{ t('Logo display') }}</legend>
-                  <div class="flex flex-row flex-wrap items-center gap-4">
+                  <div class="mt-1 flex flex-row flex-wrap items-center gap-x-4">
                     <div
                       class="flex flex-row items-center"
                       v-for="mode in LOGO_CLEAR_MODES"
@@ -3329,10 +3331,10 @@ const updateDataFromModal = (newData: string) => {
                   </p>
                 </fieldset>
                 <div
-                  class="field-reveal flex w-full flex-row items-start gap-4"
+                  class="field-reveal grid w-full grid-cols-2 items-start gap-4 sm:grid-cols-3"
                   v-show="isGroupVisible(['imageSize', 'imageMargin'])"
                 >
-                  <div class="min-w-0 flex-1" v-show="isFieldVisible('imageSize')">
+                  <div class="min-w-0" v-show="isFieldVisible('imageSize')">
                     <label for="image-size">
                       {{ t('Image size (ratio)') }}
                     </label>
@@ -3356,7 +3358,7 @@ const updateDataFromModal = (newData: string) => {
                       {{ t('Must be between 0 and {max}', { max: MAX_SAFE_IMAGE_SIZE }) }}
                     </p>
                   </div>
-                  <div class="min-w-0 flex-1" v-show="isFieldVisible('imageMargin')">
+                  <div class="min-w-0" v-show="isFieldVisible('imageMargin')">
                     <label for="image-margin">
                       {{ t('Image margin (px)') }}
                     </label>
