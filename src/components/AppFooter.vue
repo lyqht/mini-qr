@@ -56,7 +56,7 @@ onMounted(() => {
 <template>
   <footer
     v-if="!hideCredits"
-    class="pointer-events-none fixed inset-x-0 bottom-0 hidden p-4 text-sm text-zinc-600 dark:text-zinc-400 md:flex md:justify-center"
+    class="pointer-events-none fixed bottom-0 end-0 hidden px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 md:block"
   >
     <div class="flex items-center gap-2">
       <span>{{ t('Created by') }}</span>
@@ -133,18 +133,35 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* Restore original footer background styles */
-footer {
-  background: rgba(255, 255, 255, 0.8);
+/* A wave that rises to the corner, clear of the sidebar. On narrower windows
+   its flat end is cut short and fades out, and the curve over the credits stays. */
+footer::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  bottom: 0;
+  inset-inline-end: 0;
+  width: min(1170px, max(62vw, 100% + 5rem));
+  height: 185px;
+  background: rgba(244, 244, 245, 0.8);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1170 185'%3E%3Cpath d='M0 185V170C200 160 330 166 500 156C780 140 1000 110 1170 0V185Z'/%3E%3C/svg%3E")
+      right bottom / 1170px 185px no-repeat,
+    linear-gradient(to right, transparent, #000 6rem);
+  mask-composite: intersect;
 }
 
-.dark footer {
-  background: rgba(24, 24, 27, 0.8);
+.dark footer::before {
+  background: rgba(39, 39, 42, 0.8);
 }
 
-/* The bar lies over the settings as they scroll by: only its links and
+[dir='rtl'] footer::before {
+  transform: scaleX(-1);
+}
+
+/* The wave lies over the settings as they scroll by: only its links and
    buttons take clicks, so a setting showing through it still gets them. */
 footer a,
 footer button {

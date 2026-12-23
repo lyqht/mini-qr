@@ -504,7 +504,7 @@ function revealCustomShapeField() {
 /** Whether all of an element shows: in the window, above the footer, and not scrolled out of a container. */
 function isFullyInView(el: HTMLElement): boolean {
   const rect = el.getBoundingClientRect()
-  // On wide screens the footer is a fixed bar over the bottom of the page.
+  // On wide screens the footer is fixed over the bottom of the page.
   const footer = document.querySelector('footer')
   const footerTop =
     footer && window.getComputedStyle(footer).position === 'fixed'
@@ -1807,13 +1807,14 @@ const updateDataFromModal = (newData: string) => {
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ dataTooLongAnnouncement }}</div>
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ batchAnnouncement }}</div>
     <div id="data-too-long-error" class="sr-only">{{ dataTooLongDescription }}</div>
-    <!-- Sticky sidebar on large screens. It ends above the footer, so it can
-         scroll to its last buttons: 10rem is the header plus the footer. -->
+    <!-- Sticky sidebar on large screens. It ends at the bottom of the window, so
+         it can scroll to its last buttons: 6rem is the header. On tablets the credits
+         can reach under it in some languages, so there it ends above them. -->
     <div
       v-if="isLarge"
       ref="mainContentContainer"
       id="main-content-container"
-      class="sticky top-0 flex max-h-[calc(100dvh-10rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 md:w-fit"
+      class="sticky top-0 flex max-h-[calc(100dvh-10rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 md:w-fit lg:max-h-[calc(100dvh-6rem)]"
     ></div>
     <!-- Bottom sheet on small screens -->
     <Drawer v-else v-model:open="isMobileExportDrawerOpen">
