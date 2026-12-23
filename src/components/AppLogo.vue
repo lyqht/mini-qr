@@ -6,7 +6,7 @@ const iconSrc = resolvePath('/favicon.svg')
 
 <template>
   <!-- Sized by the font size. -->
-  <span dir="ltr" class="flex items-center gap-[0.25em] text-[#46575a] dark:text-[#f1f5f5]">
+  <span dir="ltr" class="flex items-center gap-[0.25em] text-brand dark:text-[#f1f5f5]">
     <img :src="iconSrc" alt="" class="size-[1.3em] shrink-0" />
     <!-- "MiniQR" in Righteous (SIL Open Font License), as outlines so that no font has to load. -->
     <svg

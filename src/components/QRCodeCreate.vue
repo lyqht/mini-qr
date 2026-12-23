@@ -2196,7 +2196,7 @@ const updateDataFromModal = (newData: string) => {
               <div class="flex flex-row items-center justify-center gap-2">
                 <button
                   id="download-qr-image-button-png"
-                  class="button"
+                  class="primary-button"
                   @click="() => downloadQRImage('png')"
                   :disabled="isExportButtonDisabled"
                   :title="
@@ -2229,7 +2229,7 @@ const updateDataFromModal = (newData: string) => {
                 </button>
                 <button
                   id="download-qr-image-button-jpg"
-                  class="button"
+                  class="primary-button"
                   @click="() => downloadQRImage('jpg')"
                   :disabled="isExportButtonDisabled"
                   :title="
@@ -2262,7 +2262,7 @@ const updateDataFromModal = (newData: string) => {
                 </button>
                 <button
                   id="download-qr-image-button-svg"
-                  class="button"
+                  class="primary-button"
                   @click="() => downloadQRImage('svg')"
                   :disabled="isExportButtonDisabled"
                   :title="
@@ -2295,7 +2295,7 @@ const updateDataFromModal = (newData: string) => {
                 </button>
                 <button
                   id="download-qr-text-button"
-                  class="button"
+                  class="primary-button"
                   @click="openTextExportModal"
                   :disabled="isExportButtonDisabled"
                   :title="
@@ -2415,7 +2415,7 @@ const updateDataFromModal = (newData: string) => {
               class="rounded-md px-3 py-1 text-sm font-medium transition-colors"
               :class="
                 isSimpleMode
-                  ? 'bg-zinc-200 text-gray-900 dark:bg-zinc-700 dark:text-gray-100'
+                  ? 'selected'
                   : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
               "
               @click="setViewMode('simple')"
@@ -2430,7 +2430,7 @@ const updateDataFromModal = (newData: string) => {
               class="rounded-md px-3 py-1 text-sm font-medium transition-colors"
               :class="
                 !isSimpleMode
-                  ? 'bg-zinc-200 text-gray-900 dark:bg-zinc-700 dark:text-gray-100'
+                  ? 'selected'
                   : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
               "
               @click="setViewMode('full')"
@@ -2796,7 +2796,7 @@ const updateDataFromModal = (newData: string) => {
                       viewBox="0 0 640 512"
                     >
                       <path
-                        fill="#888888"
+                        fill="currentColor"
                         d="M274.9 34.3c-28.1-28.1-73.7-28.1-101.8 0L34.3 173.1c-28.1 28.1-28.1 73.7 0 101.8l138.8 138.8c28.1 28.1 73.7 28.1 101.8 0l138.8-138.8c28.1-28.1 28.1-73.7 0-101.8L274.9 34.3zM200 224a24 24 0 1 1 48 0a24 24 0 1 1-48 0zM96 200a24 24 0 1 1 0 48a24 24 0 1 1 0-48zm128 176a24 24 0 1 1 0-48a24 24 0 1 1 0 48zm128-176a24 24 0 1 1 0 48a24 24 0 1 1 0-48zm-128-80a24 24 0 1 1 0-48a24 24 0 1 1 0 48zm96 328c0 35.3 28.7 64 64 64h192c35.3 0 64-28.7 64-64V256c0-35.3-28.7-64-64-64H461.7c11.6 36 3.1 77-25.4 105.5L320 413.8V448zm160-120a24 24 0 1 1 0 48a24 24 0 1 1 0-48z"
                       />
                     </svg>
@@ -2816,9 +2816,7 @@ const updateDataFromModal = (newData: string) => {
                           <button
                             :class="[
                               'secondary-button',
-                              // Dimmed when active, in a grey that keeps enough contrast
-                              exportMode === ExportMode.Single &&
-                                '!text-zinc-500 dark:!text-zinc-400'
+                              exportMode === ExportMode.Single && 'selected'
                             ]"
                             :aria-pressed="exportMode === ExportMode.Single"
                             @click="exportMode = ExportMode.Single"
@@ -2828,9 +2826,7 @@ const updateDataFromModal = (newData: string) => {
                           <button
                             :class="[
                               'secondary-button',
-                              // Dimmed when active, in a grey that keeps enough contrast
-                              exportMode === ExportMode.Batch &&
-                                '!text-zinc-500 dark:!text-zinc-400'
+                              exportMode === ExportMode.Batch && 'selected'
                             ]"
                             :aria-pressed="exportMode === ExportMode.Batch"
                             @click="exportMode = ExportMode.Batch"
