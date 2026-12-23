@@ -2196,7 +2196,7 @@ const updateDataFromModal = (newData: string) => {
               <div class="flex flex-row items-center justify-center gap-2">
                 <button
                   id="download-qr-image-button-png"
-                  class="button"
+                  class="primary-button"
                   @click="() => downloadQRImage('png')"
                   :disabled="isExportButtonDisabled"
                   :title="
@@ -2229,7 +2229,7 @@ const updateDataFromModal = (newData: string) => {
                 </button>
                 <button
                   id="download-qr-image-button-jpg"
-                  class="button"
+                  class="primary-button"
                   @click="() => downloadQRImage('jpg')"
                   :disabled="isExportButtonDisabled"
                   :title="
@@ -2262,7 +2262,7 @@ const updateDataFromModal = (newData: string) => {
                 </button>
                 <button
                   id="download-qr-image-button-svg"
-                  class="button"
+                  class="primary-button"
                   @click="() => downloadQRImage('svg')"
                   :disabled="isExportButtonDisabled"
                   :title="
@@ -2295,7 +2295,7 @@ const updateDataFromModal = (newData: string) => {
                 </button>
                 <button
                   id="download-qr-text-button"
-                  class="button"
+                  class="primary-button"
                   @click="openTextExportModal"
                   :disabled="isExportButtonDisabled"
                   :title="
@@ -2415,7 +2415,7 @@ const updateDataFromModal = (newData: string) => {
               class="rounded-md px-3 py-1 text-sm font-medium transition-colors"
               :class="
                 isSimpleMode
-                  ? 'bg-zinc-200 text-gray-900 dark:bg-zinc-700 dark:text-gray-100'
+                  ? 'selected'
                   : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
               "
               @click="setViewMode('simple')"
@@ -2430,7 +2430,7 @@ const updateDataFromModal = (newData: string) => {
               class="rounded-md px-3 py-1 text-sm font-medium transition-colors"
               :class="
                 !isSimpleMode
-                  ? 'bg-zinc-200 text-gray-900 dark:bg-zinc-700 dark:text-gray-100'
+                  ? 'selected'
                   : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
               "
               @click="setViewMode('full')"
@@ -2816,9 +2816,7 @@ const updateDataFromModal = (newData: string) => {
                           <button
                             :class="[
                               'secondary-button',
-                              // Dimmed when active, in a grey that keeps enough contrast
-                              exportMode === ExportMode.Single &&
-                                '!text-zinc-500 dark:!text-zinc-400'
+                              exportMode === ExportMode.Single && 'selected'
                             ]"
                             :aria-pressed="exportMode === ExportMode.Single"
                             @click="exportMode = ExportMode.Single"
@@ -2828,9 +2826,7 @@ const updateDataFromModal = (newData: string) => {
                           <button
                             :class="[
                               'secondary-button',
-                              // Dimmed when active, in a grey that keeps enough contrast
-                              exportMode === ExportMode.Batch &&
-                                '!text-zinc-500 dark:!text-zinc-400'
+                              exportMode === ExportMode.Batch && 'selected'
                             ]"
                             :aria-pressed="exportMode === ExportMode.Batch"
                             @click="exportMode = ExportMode.Batch"

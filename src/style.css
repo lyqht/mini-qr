@@ -156,6 +156,10 @@ input[type='radio']::before {
   background: radial-gradient(circle closest-side, currentColor 66%, transparent 72%);
 }
 
+input[type='radio']:checked {
+  @apply text-brand dark:text-brand-light;
+}
+
 input[type='radio']:checked::before {
   @apply scale-100;
 }
@@ -232,7 +236,7 @@ input[type='checkbox']::before {
   @apply h-3 w-3;
   @apply scale-0 transform transition-transform duration-100 ease-in-out;
   @apply origin-bottom-left;
-  @apply bg-zinc-800 dark:bg-zinc-200;
+  @apply bg-white dark:bg-zinc-900;
   clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
 }
 
@@ -255,10 +259,21 @@ input[type='checkbox']:hover {
   @apply border-zinc-400 dark:border-zinc-500;
 }
 
+input[type='checkbox']:checked {
+  @apply border-brand bg-brand dark:border-brand-light dark:bg-brand-light;
+}
+
 .button {
   @apply bg-zinc-100 text-zinc-900 dark:bg-zinc-700 dark:text-zinc-200;
   @apply rounded-lg p-2 shadow-sm hover:shadow focus-visible:shadow-md;
   @apply outline-none focus-visible:ring-1 focus-visible:ring-zinc-700 dark:focus-visible:ring-zinc-200;
+  @apply disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.primary-button {
+  @apply bg-brand text-white dark:bg-brand-light dark:text-zinc-900;
+  @apply rounded-lg p-2 shadow-sm hover:shadow-md;
+  @apply outline-none focus-visible:ring-2 focus-visible:ring-zinc-700 focus-visible:ring-offset-2 dark:focus-visible:ring-zinc-200 dark:focus-visible:ring-offset-zinc-900;
   @apply disabled:cursor-not-allowed disabled:opacity-50;
 }
 
@@ -273,6 +288,13 @@ input[type='checkbox']:hover {
   @apply p-1;
   @apply rounded-sm outline-none hover:shadow focus-visible:ring-1 focus-visible:ring-zinc-700 dark:focus-visible:ring-zinc-200;
   @apply text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100;
+}
+
+/* The chosen button of a group, such as Create and Scan. The gap keeps the
+   focus ring apart from the fill. */
+.selected {
+  @apply bg-brand text-white dark:bg-brand-light dark:text-zinc-900;
+  @apply focus-visible:ring-offset-1 dark:focus-visible:ring-offset-zinc-900;
 }
 
 /* Pressed state, for buttons and links that look like one. An outline inside

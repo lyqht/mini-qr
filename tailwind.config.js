@@ -20,6 +20,11 @@ export default {
     },
     extend: {
       colors: {
+        /* The logo's blue: the dark one for light mode, and the light one for dark mode. */
+        brand: {
+          DEFAULT: '#46575a',
+          light: '#abcbca'
+        },
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
