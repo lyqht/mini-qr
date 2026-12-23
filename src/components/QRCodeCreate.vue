@@ -1586,6 +1586,23 @@ const previewRow = computed(() => {
   return null
 })
 
+/**
+ * What screen readers hear during a batch export. Each QR code takes about a
+ * second, so the progress is read at every quarter and not for each QR code.
+ */
+const batchAnnouncement = computed(() => {
+  if (exportMode.value !== ExportMode.Batch) return ''
+  if (!isValidCsv.value) return t('Invalid CSV')
+  if (isBatchExportSuccess.value) return t('QR codes have been successfully exported.')
+  if (currentExportedQrCodeIndex.value === null) return ''
+  const count = dataStringsFromCsv.value.length
+  const quarter = Math.ceil(count / 4)
+  const index = Math.floor((currentExportedQrCodeIndex.value + 1) / quarter) * quarter
+  return index === 0 || count <= 4
+    ? t('Creating QR codes... This may take a while.')
+    : t('{index} / {count} QR codes have been created.', { index, count })
+})
+
 const resetBatchExportProgress = () => {
   isExportingBatchQRs.value = false
   currentExportedQrCodeIndex.value = null
@@ -1788,6 +1805,7 @@ const updateDataFromModal = (newData: string) => {
 <template>
   <div class="flex items-start justify-center gap-4 md:flex-row md:gap-6 lg:gap-12 lg:pb-0">
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ dataTooLongAnnouncement }}</div>
+    <div class="sr-only" aria-live="polite" aria-atomic="true">{{ batchAnnouncement }}</div>
     <div id="data-too-long-error" class="sr-only">{{ dataTooLongDescription }}</div>
     <!-- Sticky sidebar on large screens. It ends above the footer, so it can
          scroll to its last buttons: 10rem is the header plus the footer. -->
@@ -2791,6 +2809,7 @@ const updateDataFromModal = (newData: string) => {
                             xmlns="http://www.w3.org/2000/svg"
                             width="16"
                             height="16"
+                            class="rtl:-scale-x-100"
                             viewBox="0 0 24 24"
                           >
                             <!-- Icon from Tabler Icons by Paweł Kuna - https://github.com/tabler/tabler-icons/blob/master/LICENSE -->
@@ -2810,10 +2829,8 @@ const updateDataFromModal = (newData: string) => {
                           <BatchExportFieldsGuide />
                           <button
                             class="!ms-0 mt-4 flex items-center justify-center rounded-lg border-2 border-dashed border-gray-300 p-1 py-4 text-center text-input"
-                            :aria-label="t('Choose a CSV file containing data to encode')"
+                            :aria-label="`${t('Upload a CSV file')}. ${t('Choose a CSV file containing data to encode')}`"
                             @click="fileInput?.click()"
-                            @keyup.enter="fileInput?.click()"
-                            @keyup.space="fileInput?.click()"
                             @dragover.prevent
                             @drop.prevent="onBatchInputFileUpload"
                           >
@@ -2911,17 +2928,22 @@ const updateDataFromModal = (newData: string) => {
                                 <div class="mt-2 flex items-center justify-between">
                                   <button
                                     class="rounded bg-gray-200 px-2 py-1 text-gray-700 disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:disabled:opacity-60"
+                                    :aria-label="t('Previous row')"
                                     :disabled="previewRowIndex === 0"
                                     @click="previewRowIndex--"
                                   >
                                     &lt;
                                   </button>
-                                  <span class="text-xs text-gray-500 dark:text-gray-400"
+                                  <span
+                                    class="text-xs text-gray-500 dark:text-gray-400"
+                                    aria-live="polite"
+                                    aria-atomic="true"
                                     >{{ previewRowIndex + 1 }} /
                                     {{ dataStringsFromCsv.length }}</span
                                   >
                                   <button
                                     class="rounded bg-gray-200 px-2 py-1 text-gray-700 disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:disabled:opacity-60"
+                                    :aria-label="t('Next row')"
                                     :disabled="previewRowIndex === dataStringsFromCsv.length - 1"
                                     @click="previewRowIndex++"
                                   >
@@ -3469,7 +3491,7 @@ const updateDataFromModal = (newData: string) => {
 
   <!-- Fallback modal for manual copy in Safari -->
   <CopyImageModal
-    v-if="showSafariCopyImageModal"
+    :open="showSafariCopyImageModal"
     :is-loading="copyModalIsLoading"
     :image-src="copyModalImageSrc"
     @close="closeCopyModal"

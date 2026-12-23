@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { DialogContent } from 'radix-vue'
+import { DialogTitle, Modal } from '@/components/ui/dialog'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import JSZip from 'jszip'
@@ -155,17 +157,14 @@ watch(
 </script>
 
 <template>
-  <div
-    v-if="open"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-    role="dialog"
-    aria-modal="true"
-    @click.self="$emit('close')"
-  >
-    <div class="relative w-full max-w-2xl rounded-lg bg-white p-6 shadow-lg dark:bg-zinc-900">
+  <Modal :open="open" class="p-4" @close="$emit('close')">
+    <DialogContent
+      :aria-describedby="undefined"
+      class="relative w-full max-w-2xl rounded-lg bg-white p-6 shadow-lg dark:bg-zinc-900"
+    >
       <button
         type="button"
-        class="absolute right-2 top-2 text-gray-500 hover:text-gray-700"
+        class="absolute end-2 top-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
         @click="$emit('close')"
         :aria-label="t('Close')"
       >
@@ -184,7 +183,10 @@ watch(
           />
         </svg>
       </button>
-      <h3 class="mb-4 text-lg font-medium">{{ t('Export as text') }}</h3>
+      <DialogTitle class="mb-4 font-medium leading-7 tracking-normal">{{
+        t('Export as text')
+      }}</DialogTitle>
+      <div class="sr-only" aria-live="polite">{{ copiedFormat ? t('Copied') : '' }}</div>
       <div
         v-if="hasFrame"
         role="note"
@@ -201,7 +203,7 @@ watch(
         >
           <div class="mb-2 flex items-baseline justify-between gap-2">
             <strong>{{ card.label }}</strong>
-            <span class="text-xs text-zinc-500">{{ card.description }}</span>
+            <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ card.description }}</span>
           </div>
           <p
             v-if="card.warning"
@@ -210,7 +212,7 @@ watch(
           >
             {{ card.warning }}
           </p>
-          <p v-if="isBatch" class="mb-1 text-xs text-zinc-500">
+          <p v-if="isBatch" class="mb-1 text-xs text-zinc-500 dark:text-zinc-400">
             {{ t('Preview of first row') }}
           </p>
           <pre
@@ -252,9 +254,9 @@ watch(
           </div>
         </div>
       </div>
-      <p v-if="isBatchDownloading" class="mt-3 text-sm text-zinc-500">
+      <p v-if="isBatchDownloading" class="mt-3 text-sm text-zinc-500 dark:text-zinc-400">
         {{ t('Generating') }} {{ batchProgress.current }} / {{ batchProgress.total }}…
       </p>
-    </div>
-  </div>
+    </DialogContent>
+  </Modal>
 </template>

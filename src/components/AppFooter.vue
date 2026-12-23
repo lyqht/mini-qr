@@ -101,7 +101,7 @@ onMounted(() => {
           <DialogHeader>
             <DialogTitle>{{ t('Changelog') }}</DialogTitle>
             <DialogClose
-              class="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
+              class="absolute end-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
             >
               <X class="size-4" />
               <span class="sr-only">{{ t('Close') }}</span>
@@ -114,7 +114,7 @@ onMounted(() => {
               class="prose prose-sm max-w-none text-start dark:prose-invert prose-li:my-1"
             >
               <div v-if="isLoading">Loading...</div>
-              <div v-else-if="changelogContent" v-html="changelogContent"></div>
+              <div v-else-if="changelogContent" lang="en" dir="ltr" v-html="changelogContent"></div>
               <div v-else>{{ t('Failed to load changelog') }}</div>
             </DialogDescription>
           </div>

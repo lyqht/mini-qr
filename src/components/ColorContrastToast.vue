@@ -67,7 +67,7 @@ onUnmounted(() => {
         role="status"
         aria-live="polite"
         data-testid="color-contrast-toast"
-        class="fixed inset-x-4 top-20 z-[60] mx-auto flex max-w-md items-start gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 md:inset-x-auto md:bottom-6 md:right-6 md:top-auto"
+        class="fixed inset-x-4 top-20 z-[60] mx-auto flex max-w-md items-start gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 md:inset-x-auto md:bottom-6 md:end-6 md:top-auto"
       >
         <p class="m-0 flex-1 text-sm">{{ shownMessage }}</p>
         <button

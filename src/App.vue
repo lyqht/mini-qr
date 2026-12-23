@@ -5,10 +5,17 @@ import QRCodeScan from '@/components/QRCodeScan.vue'
 import QRCodeCreate from '@/components/QRCodeCreate.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import useDarkModePreference from '@/utils/useDarkModePreference'
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { getLanguageTag, getTextDirection } from '@/utils/language'
+import { computed, ref, onMounted, onUnmounted, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+watchEffect(() => {
+  document.documentElement.lang = getLanguageTag(locale.value)
+  document.documentElement.dir = getTextDirection(locale.value)
+})
+
 const { isDarkMode, isDarkModePreferenceSetBySystem, toggleDarkModePreference } =
   useDarkModePreference()
 
@@ -94,6 +101,7 @@ const isModeToggleDisabled = computed(() => {
                 : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
             ]"
             @click="setAppMode(AppMode.Create)"
+            :aria-pressed="appMode === AppMode.Create"
             :disabled="isModeToggleDisabled"
             :aria-label="t('Switch to Create Mode')"
           >
@@ -113,6 +121,7 @@ const isModeToggleDisabled = computed(() => {
                 : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
             ]"
             @click="setAppMode(AppMode.Scan)"
+            :aria-pressed="appMode === AppMode.Scan"
             :disabled="isModeToggleDisabled"
             :aria-label="t('Switch to Scan Mode')"
           >
@@ -191,6 +200,7 @@ const isModeToggleDisabled = computed(() => {
       class="scroll-header-container fixed inset-x-0 top-0 z-50 md:hidden"
       :class="{ 'header-collapsed': isHeaderCollapsed }"
     >
+      <h1 class="sr-only">MiniQR</h1>
       <div class="flex justify-center">
         <div
           class="relative flex items-center gap-1 rounded-lg border border-zinc-300 bg-zinc-100 p-1 shadow-lg transition-all duration-300 dark:border-zinc-700 dark:bg-zinc-800 dark:shadow-slate-800"
@@ -204,6 +214,7 @@ const isModeToggleDisabled = computed(() => {
               isHeaderCollapsed ? 'py-0.5 text-xs' : 'py-1 text-sm'
             ]"
             @click="setAppMode(AppMode.Create)"
+            :aria-pressed="appMode === AppMode.Create"
             :disabled="isModeToggleDisabled"
             :aria-label="t('Switch to Create Mode')"
           >
@@ -229,6 +240,7 @@ const isModeToggleDisabled = computed(() => {
               isHeaderCollapsed ? 'py-0.5 text-xs' : 'py-1 text-sm'
             ]"
             @click="setAppMode(AppMode.Scan)"
+            :aria-pressed="appMode === AppMode.Scan"
             :disabled="isModeToggleDisabled"
             :aria-label="t('Switch to Scan Mode')"
           >

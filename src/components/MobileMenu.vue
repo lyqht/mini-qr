@@ -148,7 +148,7 @@ onUnmounted(() => {
           <DialogHeader>
             <DialogTitle>{{ t('Changelog') }}</DialogTitle>
             <DialogClose
-              class="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
+              class="absolute end-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
             >
               <X class="size-4" />
               <span class="sr-only">{{ t('Close') }}</span>
@@ -161,7 +161,7 @@ onUnmounted(() => {
               class="prose prose-sm max-w-none text-start dark:prose-invert prose-li:my-1"
             >
               <div v-if="isLoadingChangelog">Loading...</div>
-              <div v-else-if="changelogContent" v-html="changelogContent"></div>
+              <div v-else-if="changelogContent" lang="en" dir="ltr" v-html="changelogContent"></div>
               <div v-else>{{ t('Failed to load changelog') }}</div>
             </DialogDescription>
           </div>
@@ -170,7 +170,7 @@ onUnmounted(() => {
       <div class="flex flex-col gap-4">
         <!-- App title -->
         <div class="flex items-center">
-          <h1 class="text-xl text-gray-700 dark:text-gray-100">MiniQR</h1>
+          <p class="text-xl text-gray-700 dark:text-gray-100">MiniQR</p>
         </div>
 
         <!-- Dark mode toggle -->

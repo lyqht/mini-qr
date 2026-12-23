@@ -97,8 +97,18 @@ label {
   @apply self-start text-balance;
 }
 
+/* Code, and QR codes made of text, which would be mirrored on a right-to-left page. */
+pre {
+  direction: ltr;
+}
+
 svg {
   @apply shrink-0;
+}
+
+/* Text in an icon is placed from its left side, on right-to-left pages too. */
+svg text {
+  direction: ltr;
 }
 
 p {
