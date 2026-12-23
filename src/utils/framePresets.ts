@@ -295,13 +295,12 @@ const RENAMED_FRAME_PRESETS: Record<string, string> = {
   'Dark Frame': 'Plain dark'
 }
 
-const findFramePreset = (name = '') => allFramePresets.find((p) => p.name === name)
+export function findDefaultFramePreset(name = ''): FramePreset {
+  const find = (key: string) => allFramePresets.find((p) => p.name === key)
+  return find(name) ?? find(RENAMED_FRAME_PRESETS[name]) ?? allFramePresets[0]
+}
 
-const envFramePresetName = getEnv('VITE_FRAME_PRESET')
-export const defaultFramePreset: FramePreset =
-  findFramePreset(envFramePresetName) ??
-  findFramePreset(RENAMED_FRAME_PRESETS[envFramePresetName ?? '']) ??
-  allFramePresets[0]
+export const defaultFramePreset = findDefaultFramePreset(getEnv('VITE_FRAME_PRESET'))
 
 export const VALID_FRAME_POSITIONS = ['top', 'bottom', 'left', 'right'] as const
 

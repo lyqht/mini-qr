@@ -1,7 +1,8 @@
-import { afterEach, describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   builtInFramePresets,
   captionFramePresets,
+  findDefaultFramePreset,
   FONT_OPTIONS,
   isValidFrameStyle,
   isValidFrameConfig
@@ -18,11 +19,6 @@ const validStyle = {
 }
 
 describe('default frame preset', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
-    vi.resetModules()
-  })
-
   it.each([
     ['', 'Plain'],
     ['Menu Frame', 'Menu Frame'],
@@ -30,11 +26,8 @@ describe('default frame preset', () => {
     ['Default Frame', 'Plain'],
     ['Dark Frame', 'Plain dark'],
     ['Borderless Frame', 'Plain']
-  ])('VITE_FRAME_PRESET=%j selects %s', async (value, name) => {
-    vi.stubEnv('VITE_FRAME_PRESET', value)
-    vi.resetModules()
-    const { defaultFramePreset } = await import('./framePresets')
-    expect(defaultFramePreset.name).toBe(name)
+  ])('VITE_FRAME_PRESET=%j selects %s', (value, name) => {
+    expect(findDefaultFramePreset(value).name).toBe(name)
   })
 })
 
