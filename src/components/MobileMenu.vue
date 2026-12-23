@@ -236,7 +236,7 @@ onUnmounted(() => {
 
         <!-- General feedback / questions / ideas → GitHub Discussions. -->
         <a
-          class="flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          class="pressable flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
           href="https://github.com/lyqht/mini-qr/discussions"
           target="_blank"
           rel="noopener noreferrer"
@@ -260,7 +260,7 @@ onUnmounted(() => {
 
         <!-- Concrete bugs → structured issue form. -->
         <a
-          class="flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          class="pressable flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
           href="https://github.com/lyqht/mini-qr/issues/new?template=qr-lib-bug.yml"
           target="_blank"
           rel="noopener noreferrer"
@@ -286,7 +286,7 @@ onUnmounted(() => {
 
         <!-- GitHub repo -->
         <a
-          class="flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          class="pressable flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
           href="https://github.com/lyqht/mini-qr"
           target="_blank"
           :aria-label="t('GitHub repository for this project')"
