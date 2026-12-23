@@ -2171,7 +2171,7 @@ const updateDataFromModal = (newData: string) => {
           </div>
           <section
             id="export-options"
-            class="mt-4 flex flex-col gap-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700"
+            class="mt-4 flex flex-col gap-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700 md:mt-3 md:pb-3"
           >
             <h2
               class="mx-auto -mt-[30px] bg-white px-4 text-zinc-900 dark:bg-background dark:text-zinc-100 md:dark:bg-zinc-900"
@@ -2332,7 +2332,7 @@ const updateDataFromModal = (newData: string) => {
             </div>
           </section>
 
-          <div class="mt-2 hidden flex-wrap items-center justify-center gap-2 md:flex">
+          <div class="hidden flex-wrap items-center justify-center gap-2 md:flex">
             <a
               href="https://github.com/lyqht/mini-qr/discussions"
               target="_blank"

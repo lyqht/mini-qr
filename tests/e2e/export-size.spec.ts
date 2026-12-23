@@ -219,6 +219,8 @@ test('on a phone, the preview stays clear of the handle and the Export label', a
 })
 
 test('the sidebar shows its last button with a frame on, clear of the footer', async ({ page }) => {
+  // The frame opens at once, so that its final height is measured.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 1492, height: 822 })
   await page.goto('/')
   await page.getByRole('button', { name: 'Frame settings' }).click()
@@ -247,6 +249,9 @@ test('the sidebar shows its last button with a frame on, clear of the footer', a
 
   // On an even shorter one it scrolls there.
   await page.setViewportSize({ width: 1280, height: 600 })
-  await page.locator('#main-content-container').evaluate((el) => el.scrollTo(0, el.scrollHeight))
-  await expectInView()
+  // Retried, as the sidebar takes up the new height just after the window has it.
+  await expect(async () => {
+    await page.locator('#main-content-container').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    await expectInView()
+  }).toPass({ timeout: 5000 })
 })

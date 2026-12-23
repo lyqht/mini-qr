@@ -42,8 +42,8 @@ describe('builtInPresets', () => {
 
   it('starts with Plain as the default, then the shapes, then lyqht and the rest by name', () => {
     expect(defaultPreset.name).toBe('Plain')
-    // Its quiet zone, so it also scans on a dark page.
-    expect(defaultPreset.margin).toBe(4)
+    // A small margin, so it also scans on a dark page.
+    expect(defaultPreset.margin).toBe(2)
     expect(builtInPresetCategories.map(({ label }) => label)).toEqual([
       'Default',
       'Shapes',
