@@ -30,11 +30,8 @@ const fit = useFitScale(contentEl, () => ({
 </script>
 
 <template>
-  <div
-    :style="
-      fit ? { width: `${fit.width}px`, height: `${fit.height}px`, overflow: 'hidden' } : undefined
-    "
-  >
+  <!-- Not clipped: sizes are rounded to whole pixels, which would cut a thin border. -->
+  <div :style="fit ? { width: `${fit.width}px`, height: `${fit.height}px` } : undefined">
     <div
       :style="fit ? { transform: `scale(${fit.scale})`, transformOrigin: 'top left' } : undefined"
     >
