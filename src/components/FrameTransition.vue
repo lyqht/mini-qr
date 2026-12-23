@@ -101,13 +101,14 @@ watch(
         content.animate({ opacity: [0, 0] }, TIMING)
       )
     } else {
-      // Keeps its final width while the box around it is still narrower.
-      const width = `${after.width}px`
+      // Keeps its final width, from the left in RTL too, while the box around it
+      // is still narrower.
+      const placed = { position: 'absolute', top: 0, left: 0, width: `${after.width}px` }
       animations.push(
         content.animate(
           [
-            { width, transform: alignQRCode(after, start), clipPath: clipToQRCode(after) },
-            { width, transform: 'none', clipPath: 'inset(0px 0px 0px 0px)' }
+            { ...placed, transform: alignQRCode(after, start), clipPath: clipToQRCode(after) },
+            { ...placed, transform: 'none', clipPath: 'inset(0px 0px 0px 0px)' }
           ],
           TIMING
         )
