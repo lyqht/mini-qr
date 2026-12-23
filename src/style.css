@@ -270,10 +270,15 @@ input[type='checkbox']:checked {
   @apply disabled:cursor-not-allowed disabled:opacity-50;
 }
 
+/* Icons carry the logo's blue in light mode, while labels stay dark. */
+.button svg {
+  @apply text-brand dark:text-current;
+}
+
 /* The export buttons. Grey in light mode, where the logo's dark blue is too heavy
    for four filled buttons in a row. */
 .primary-button {
-  @apply bg-zinc-100 text-zinc-900 dark:bg-brand-light dark:text-zinc-900;
+  @apply bg-zinc-100 text-brand dark:bg-brand-light dark:text-zinc-900;
   @apply rounded-lg p-2 shadow-sm hover:shadow focus-visible:shadow-md;
   @apply outline-none focus-visible:ring-1 focus-visible:ring-zinc-700 dark:focus-visible:ring-2 dark:focus-visible:ring-zinc-200 dark:focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900;
   @apply disabled:cursor-not-allowed disabled:opacity-50;
