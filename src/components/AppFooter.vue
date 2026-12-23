@@ -134,7 +134,9 @@ onMounted(() => {
 
 <style scoped>
 /* A wave that rises to the corner, clear of the sidebar. On narrower windows
-   its flat end is cut short and fades out, and the curve over the credits stays. */
+   its flat end is cut short, and the curve over the credits stays. It fades out
+   to the left and the top, but not behind the credits: there it is solid enough
+   to keep their contrast over any setting. */
 footer::before {
   content: '';
   position: absolute;
@@ -143,18 +145,19 @@ footer::before {
   inset-inline-end: 0;
   width: min(1170px, max(62vw, 100% + 5rem));
   height: 185px;
-  background: rgba(244, 244, 245, 0.8);
+  background: rgba(244, 244, 245, 0.92);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   mask:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1170 185'%3E%3Cpath d='M0 185V170C200 160 330 166 500 156C780 140 1000 110 1170 0V185Z'/%3E%3C/svg%3E")
       right bottom / 1170px 185px no-repeat,
-    linear-gradient(to right, transparent, #000 6rem);
+    linear-gradient(to right, transparent, #000 max(5rem, 100% - 36rem)),
+    linear-gradient(to top, #000 3rem, transparent);
   mask-composite: intersect;
 }
 
 .dark footer::before {
-  background: rgba(39, 39, 42, 0.8);
+  background: rgba(39, 39, 42, 0.92);
 }
 
 [dir='rtl'] footer::before {
