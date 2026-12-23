@@ -730,16 +730,11 @@ const ERROR_CORRECTION_LEVEL_LABELS: Record<ErrorCorrectionLevel, string> = {
   H: `Highest (30%)`
 }
 const recommendedErrorCorrectionLevel = computed<ErrorCorrectionLevel | null>(() => {
-  if (!data.value) return null
-  if (data.value.length <= 50) {
-    return 'H'
-  } else if (data.value.length <= 150) {
-    return 'Q'
-  } else if (data.value.length <= 500) {
-    return 'M'
-  } else {
-    return 'L'
-  }
+  const length = data.value?.length
+  if (!length) return null
+  const level = length <= 50 ? 'H' : length <= 150 ? 'Q' : length <= 500 ? 'M' : 'L'
+  // Never one that a logo would raise anyway.
+  return resolveEffectiveErrorCorrectionLevel(Boolean(image.value), level)
 })
 // A logo needs a real error-correction budget to survive the hidden centre
 // area — 'L' and 'M' can leave a code unscannable once a logo is added
