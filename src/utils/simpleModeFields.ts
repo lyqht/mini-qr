@@ -87,6 +87,7 @@ export const SIMPLE_MODE_FIELD_GROUPS: SimpleFieldGroup[] = [
         fields: [
           { key: 'frameText', labelKey: 'Text' },
           { key: 'framePosition', labelKey: 'Position' },
+          { key: 'frameWidth', labelKey: 'Caption width' },
           { key: 'frameTextColor', labelKey: 'Text color' },
           { key: 'frameFontSize', labelKey: 'Font size' },
           { key: 'frameFontFamily', labelKey: 'Font family' }
@@ -95,7 +96,6 @@ export const SIMPLE_MODE_FIELD_GROUPS: SimpleFieldGroup[] = [
       {
         labelKey: 'Frame style',
         fields: [
-          { key: 'frameWidth', labelKey: 'Frame width' },
           { key: 'frameBackground', labelKey: 'Background' },
           { key: 'frameBorderColor', labelKey: 'Border color' },
           { key: 'frameBorderWidth', labelKey: 'Border width' },

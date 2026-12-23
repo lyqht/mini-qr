@@ -1,5 +1,5 @@
 import { fromLegacyOptions } from './legacy-adapter'
-import { DEFAULT_FRAME, renderFramed } from './frame'
+import { DEFAULT_FRAME, frameOuterWidth, renderFramed } from './frame'
 import { renderQrFragment, escapeAttr } from './render/svg'
 import { prepareShape } from './render/shapes'
 import type { Options as LegacyOptions } from './legacy-types'
@@ -56,6 +56,13 @@ export interface SvgExportInput {
   qrBorderRadius?: string
   /** Target export size — picks the smaller of width/height (square-only in v1). */
   size?: { width: number; height: number }
+  /** With a frame: the width of the whole image, in place of `size`. */
+  frameWidth?: number
+}
+
+/** How wide a frame is in the preview, where the QR code is PREVIEW_QR_SIZE wide. */
+export function previewFrameWidth(frame: Omit<LegacyFrameInput, 'text'>): number {
+  return frameOuterWidth(toFrameConfig({ text: '', ...frame }), PREVIEW_QR_SIZE)
 }
 
 /**
@@ -96,16 +103,19 @@ export function buildSvgExportString(input: SvgExportInput): string {
         parsePxLength(input.borderRadius),
         input.outerBackground ?? resolved.background.color
       )
-  return resizeSvg(svg, exportSize)
+  return input.frame && input.frameWidth !== undefined
+    ? resizeSvg(svg, input.frameWidth, previewFrameWidth(input.frame))
+    : resizeSvg(svg, exportSize)
 }
 
 /**
- * Set the size the SVG is displayed at so that the QR, laid out at the
- * preview's size, comes out `qrSize` wide. Its own coordinates stay as they are.
+ * Set the size the SVG is displayed at so that what is `from` wide in it, by
+ * default the QR laid out at the preview's size, comes out `to` wide. Its own
+ * coordinates stay as they are.
  */
-function resizeSvg(svg: string, qrSize: number): string {
+function resizeSvg(svg: string, to: number, from = PREVIEW_QR_SIZE): string {
   // Multiply before dividing: 230 / 200 * 200 is not quite 230.
-  const scaled = (length: string) => (Number(length) * qrSize) / PREVIEW_QR_SIZE
+  const scaled = (length: string) => (Number(length) * to) / from
   return svg.replace(
     /^(<svg\b[^>]*?) width="([0-9.]+)" height="([0-9.]+)"/,
     (_match, start: string, width: string, height: string) =>
