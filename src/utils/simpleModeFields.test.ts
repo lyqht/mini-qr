@@ -8,6 +8,7 @@ import {
   isFieldVisibleInMode,
   parseVisibleFields,
   hasFrameField,
+  fieldsInGroup,
   type SimpleFieldKey
 } from './simpleModeFields'
 
@@ -49,7 +50,7 @@ describe('simple mode field registry', () => {
   })
 
   it('groups cover every field key exactly once', () => {
-    const grouped = SIMPLE_MODE_FIELD_GROUPS.flatMap((g) => g.fields.map((f) => f.key))
+    const grouped = SIMPLE_MODE_FIELD_GROUPS.flatMap((g) => fieldsInGroup(g).map((f) => f.key))
     expect([...grouped].sort()).toEqual([...SIMPLE_MODE_FIELD_KEYS].sort())
     expect(new Set(grouped).size).toBe(grouped.length)
   })
@@ -57,7 +58,7 @@ describe('simple mode field registry', () => {
   it('every field has a translation label key', () => {
     for (const group of SIMPLE_MODE_FIELD_GROUPS) {
       expect(group.labelKey.length).toBeGreaterThan(0)
-      for (const field of group.fields) {
+      for (const field of fieldsInGroup(group)) {
         expect(field.labelKey.length).toBeGreaterThan(0)
       }
     }
@@ -66,7 +67,11 @@ describe('simple mode field registry', () => {
   it('groups the frame fields behind an enable toggle', () => {
     const frameGroup = SIMPLE_MODE_FIELD_GROUPS.find((g) => g.labelKey === 'Frame settings')
     expect(frameGroup?.enableToggleLabelKey).toBe('Add frame')
-    expect(frameGroup?.fields.map((f) => f.key).sort()).toEqual([...FRAME_FIELD_KEYS].sort())
+    expect(
+      fieldsInGroup(frameGroup!)
+        .map((f) => f.key)
+        .sort()
+    ).toEqual([...FRAME_FIELD_KEYS].sort())
   })
 
   it('only the frame group is gated by an enable toggle', () => {
