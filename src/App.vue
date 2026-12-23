@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppLogo from '@/components/AppLogo.vue'
 import LanguageSelector from '@/components/LanguageSelector.vue'
 import MobileMenu from '@/components/MobileMenu.vue'
 import QRCodeScan from '@/components/QRCodeScan.vue'
@@ -87,7 +88,7 @@ const isModeToggleDisabled = computed(() => {
     <!-- Desktop header - only visible on desktop -->
     <div class="hidden md:mx-auto md:my-4 md:flex md:w-5/6 md:flex-row md:justify-between md:ps-4">
       <div class="flex items-center">
-        <h1 class="text-3xl text-gray-700 dark:text-gray-100">MiniQR</h1>
+        <h1 class="shrink-0 text-xl lg:text-3xl"><AppLogo /></h1>
 
         <!-- Mode toggle button - only visible on desktop -->
         <div
@@ -143,8 +144,14 @@ const isModeToggleDisabled = computed(() => {
           :aria-label="t('Toggle dark mode')"
         >
           <span v-if="isDarkModePreferenceSetBySystem">
-            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
-              <g fill="#abcabc">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="text-[#46575a] dark:text-[#abcbca]"
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+            >
+              <g fill="currentColor">
                 <path d="M12 16a4 4 0 0 0 0-8z" />
                 <path
                   fill-rule="evenodd"
@@ -183,7 +190,7 @@ const isModeToggleDisabled = computed(() => {
               height="28"
             >
               <path
-                fill="#abcbca"
+                fill="#46575a"
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"

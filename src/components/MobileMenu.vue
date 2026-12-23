@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useFloating, offset, flip, shift, autoUpdate } from '@floating-ui/vue'
+import AppLogo from '@/components/AppLogo.vue'
 import LanguageSelector from '@/components/LanguageSelector.vue'
 import { useI18n } from 'vue-i18n'
 import DOMPurify from 'dompurify'
@@ -170,7 +171,7 @@ onUnmounted(() => {
       <div class="flex flex-col gap-4">
         <!-- App title -->
         <div class="flex items-center">
-          <p class="text-xl text-gray-700 dark:text-gray-100">MiniQR</p>
+          <p class="text-xl"><AppLogo /></p>
         </div>
 
         <!-- Dark mode toggle -->

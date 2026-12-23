@@ -2,7 +2,7 @@ import sharp from 'sharp'
 import path from 'path'
 import process from 'process'
 
-const SOURCE_ICON = 'public/app_icons/web/icon-512.png'
+const SOURCE_ICON = 'public/favicon.svg'
 const OUTPUT_DIR = 'public/app_icons/web'
 
 // Common sizes for iOS and Android splash screens with device pixel ratios
@@ -23,9 +23,9 @@ async function generateSplashScreens() {
     for (const size of SPLASH_SCREENS) {
       const outputFile = path.join(OUTPUT_DIR, `splash-${size.name}.png`)
 
-      // Calculate icon size (40% of the smallest dimension)
+      // Calculate icon size (27% of the smallest dimension)
       const minDimension = Math.min(size.width, size.height)
-      const iconSize = Math.floor(minDimension * 0.4)
+      const iconSize = Math.floor(minDimension * 0.27)
 
       // Create a new image with white background
       await sharp({
@@ -38,7 +38,7 @@ async function generateSplashScreens() {
       })
         .composite([
           {
-            input: await sharp(SOURCE_ICON)
+            input: await sharp(SOURCE_ICON, { density: 1200 })
               .resize({
                 width: iconSize,
                 height: iconSize,
@@ -63,7 +63,7 @@ async function generateSplashScreens() {
     ]
 
     for (const size of screenshotSizes) {
-      const iconSize = Math.min(size.width, size.height) * 0.4 // Reduced to 40% for better proportion
+      const iconSize = Math.min(size.width, size.height) * 0.27
 
       // Create a new image with white background
       await sharp({
@@ -76,7 +76,7 @@ async function generateSplashScreens() {
       })
         .composite([
           {
-            input: await sharp(SOURCE_ICON)
+            input: await sharp(SOURCE_ICON, { density: 1200 })
               .resize({
                 width: Math.floor(iconSize),
                 height: Math.floor(iconSize),
