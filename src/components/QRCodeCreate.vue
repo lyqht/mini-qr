@@ -855,13 +855,18 @@ const frameStyle = ref<FrameStyle>({
 
 // Up to the edges of the main content's box, less its 1rem padding on large screens
 // and what lies outside the window: on tablets the page is too wide in some languages.
-const { width: windowWidth } = useWindowSize()
+const { width: windowWidth, height: windowHeight } = useWindowSize()
 const framePreviewMaxWidth = computed(() => {
   const { left, right, width: contentWidth } = mainContentBounds
   if (!isLarge.value) return contentWidth.value
   const outside = Math.max(0, -left.value) + Math.max(0, right.value - windowWidth.value)
   return Math.max(0, contentWidth.value - outside - 32)
 })
+
+// The sidebar ends at the bottom of the window, also once the header has scrolled away.
+const sidebarMaxHeight = computed(
+  () => `${windowHeight.value - Math.max(0, mainContentBounds.top.value)}px`
+)
 
 // A frame counts towards the exported width, so the code in it is smaller.
 const widthPerQrWidth = computed(() =>
@@ -1815,14 +1820,14 @@ const updateDataFromModal = (newData: string) => {
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ batchAnnouncement }}</div>
     <div id="data-too-long-error" class="sr-only">{{ dataTooLongDescription }}</div>
     <!-- Sticky sidebar on large screens. Its box reaches out to the edge of the window
-         (its margin and padding cancel out), so that a wide frame can too. It ends at the bottom of the window, so
-         it can scroll to its last buttons: 6rem is the header. On tablets the credits
-         can reach under it in some languages, so there it ends above them. -->
+         (its margin and padding cancel out), so that a wide frame can too. On tablets the
+         credits can reach under it in some languages, so there it ends above them. -->
     <div
       v-if="isLarge"
       ref="mainContentContainer"
       id="main-content-container"
-      class="sticky top-0 flex max-h-[calc(100dvh-10rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 [--gutter:calc(50vw-50%)] [margin-inline-start:calc(var(--gutter)*-1)] [padding-inline-start:calc(var(--gutter)+1rem)] md:w-fit lg:max-h-[calc(100dvh-6rem)]"
+      class="sticky top-0 flex max-h-[calc(var(--max-height)-5rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 pb-2 [--gutter:calc(50vw-50%)] [margin-inline-start:calc(var(--gutter)*-1)] [padding-inline-start:calc(var(--gutter)+1rem)] md:w-fit lg:max-h-[var(--max-height)]"
+      :style="{ '--max-height': sidebarMaxHeight }"
     ></div>
     <!-- Bottom sheet on small screens -->
     <Drawer v-else v-model:open="isMobileExportDrawerOpen">
@@ -2070,7 +2075,7 @@ const updateDataFromModal = (newData: string) => {
               showFrame ? t('Frame width (px)') : t('Width (px)')
             }}</label>
             <input
-              class="!w-28 !p-2 text-input"
+              class="!w-28 !px-2 !py-1 text-input"
               :id="showFrame ? 'frame-width' : 'width'"
               type="number"
               min="1"
@@ -2084,7 +2089,7 @@ const updateDataFromModal = (newData: string) => {
                 t('QR code width (px)')
               }}</label>
               <input
-                class="!w-28 cursor-not-allowed !p-2 text-input opacity-60"
+                class="!w-28 cursor-not-allowed !px-2 !py-1 text-input opacity-60"
                 id="width"
                 type="number"
                 disabled
@@ -2184,7 +2189,7 @@ const updateDataFromModal = (newData: string) => {
                 <input
                   id="export-filename"
                   type="text"
-                  class="!w-32 grow !p-2 text-input"
+                  class="!w-32 grow !px-2 !py-1 text-input"
                   v-model="exportFilename"
                 />
               </div>
@@ -3174,7 +3179,7 @@ const updateDataFromModal = (newData: string) => {
                         class="secondary-button"
                         @click="shapeImage = EXAMPLE_SHAPE_URL"
                       >
-                        {{ t('Try example') }}
+                        {{ t('Use example') }}
                       </button>
                     </div>
                     <textarea

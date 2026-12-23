@@ -235,7 +235,17 @@ test('the sidebar shows its last button with a frame on, clear of the footer', a
   }
   await expectInView()
 
-  // On a shorter window it scrolls there.
+  // A shorter window has room for it once the header has scrolled away.
+  await page.setViewportSize({ width: 1492, height: 770 })
+  await page.locator('#app').evaluate((el) => el.scrollTo(0, 400))
+  await expect
+    .poll(() =>
+      page.locator('#main-content-container').evaluate((el) => el.scrollHeight - el.clientHeight)
+    )
+    .toBe(0)
+  await expectInView()
+
+  // On an even shorter one it scrolls there.
   await page.setViewportSize({ width: 1280, height: 600 })
   await page.locator('#main-content-container').evaluate((el) => el.scrollTo(0, el.scrollHeight))
   await expectInView()

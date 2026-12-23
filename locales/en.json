@@ -53,7 +53,6 @@
   "About custom shapes": "About custom shapes",
   "Use an image of the shape, ideally a silhouette with a transparent background. For images without one, white areas are treated as transparent. The QR code goes in the largest square that fits.": "Use an image of the shape, ideally a silhouette with a transparent background. For images without one, white areas are treated as transparent. The QR code goes in the largest square that fits.",
   "Custom Shape Image URL": "Custom Shape Image URL",
-  "Try example": "Try example",
   "This shape leaves too little room for the QR code.": "This shape leaves too little room for the QR code.",
   "ptBR": "Portuguese (Brazil)",
   "ptPT": "Portuguese (Portugal)",
