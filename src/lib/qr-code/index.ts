@@ -6,7 +6,7 @@ export { resolveEffectiveErrorCorrectionLevel } from './render/image'
 export { canvasModules, prepareShape, shapeGridSize } from './render/shapes'
 export { rasterizeSvg } from './render/canvas'
 export { fixIconifyUrl, fromLegacyOptions } from './legacy-adapter'
-export { buildSvgExportString } from './svg-export'
+export { buildSvgExportString, previewFrameWidth } from './svg-export'
 export {
   PREVIEW_QR_SIZE,
   PREVIEW_FRAME_FONT_FAMILY,

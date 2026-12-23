@@ -102,7 +102,7 @@ import {
   type QRViewMode,
   type SimpleFieldKey
 } from '@/utils/simpleModeFields'
-import { useMediaQuery, useMousePressed } from '@vueuse/core'
+import { useElementBounding, useMediaQuery, useMousePressed, useWindowSize } from '@vueuse/core'
 import JSZip from 'jszip'
 import TextExportModal from '@/components/TextExportModal.vue'
 import QRCodeErrorPlaceholder from '@/components/QRCodeErrorPlaceholder.vue'
@@ -113,6 +113,7 @@ import {
   MAX_DATA_BYTES,
   measureQRCapacity,
   prepareShape,
+  previewFrameWidth,
   PREVIEW_FRAME_FONT_SIZE,
   PREVIEW_QR_SIZE as PREVIEW_QRCODE_DIM_UNIT,
   resolveEffectiveErrorCorrectionLevel,
@@ -135,6 +136,7 @@ const props = defineProps<{
 }>()
 
 const mainContentContainer = ref<HTMLElement | null>(null)
+const mainContentBounds = useElementBounding(mainContentContainer)
 const isLarge = useMediaQuery('(min-width: 768px)')
 const isLikelyMobileDevice = computed(() => {
   return typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0
@@ -283,7 +285,8 @@ watch(
   { immediate: true }
 )
 const image = ref()
-// The export size. The code is square: the saved config's height is the same.
+// The width of the exported image, with the frame when there is one. The code
+// is square: the saved config's height is the same.
 const width = ref()
 const margin = ref()
 const showMarginHint = ref(false)
@@ -427,8 +430,8 @@ const qrOptions = computed(() => ({
 const qrCodeProps = computed<StyledQRCodeProps>(() => ({
   data: previewData.value,
   image: image.value,
-  width: width.value,
-  height: width.value,
+  width: Math.round(qrWidth.value),
+  height: Math.round(qrWidth.value),
   margin: margin.value,
   dotsOptions: dotsOptions.value,
   cornersSquareOptions: cornersSquareOptions.value,
@@ -558,7 +561,7 @@ const logoShape = ref<LogoShape | null>()
 // code's width), and no less than the preview's.
 const svgLogoSize = computed(() => {
   if (!image.value || !isSvgLogo(image.value)) return 0
-  const exportSize = Number(width.value) || 0
+  const exportSize = qrWidth.value
   return Math.max(exportSize / 2, PREVIEW_QRCODE_DIM_UNIT)
 })
 async function loadLogoShape() {
@@ -795,7 +798,7 @@ function exportModules(count: number) {
 }
 const exportPxPerModule = computed(() => {
   const count = qrCapacity.value.moduleCount
-  const size = Number(width.value) || 0
+  const size = qrWidth.value
   if (!count || !size) return null
   return size / exportModules(count)
 })
@@ -808,7 +811,8 @@ const isExportSizeTooSmall = computed(
 const recommendedExportSize = computed(() => {
   const count = qrCapacity.value.moduleCount
   if (!count) return null
-  return Math.ceil((RECOMMENDED_PX_PER_MODULE * exportModules(count)) / 100) * 100
+  const size = RECOMMENDED_PX_PER_MODULE * exportModules(count) * widthPerQrWidth.value
+  return Math.ceil(size / 100) * 100
 })
 //#endregion
 
@@ -816,37 +820,29 @@ const recommendedExportSize = computed(() => {
 const defaultFrameText = computed(() => t('Scan for more info'))
 const frameText = ref<string>('')
 const frameTextPosition = ref<'top' | 'bottom' | 'left' | 'right'>('bottom')
-// Side captions only: the user sets the overall "Frame width"; the caption
-// column derives from it via the simplified relation
-//   caption width = frame width − QR width (200 preview px).
-// Invalid input (out of range / empty) shows an error and leaves the last
-// valid caption width applied.
-const FRAME_WIDTH_MIN = 250
-const FRAME_WIDTH_MAX = 800
-const frameWidth = ref(400)
+// Side captions only: the width of the caption's column, in preview px like the
+// other frame settings. Invalid input (out of range / empty) shows an error and
+// leaves the last valid width applied.
+const CAPTION_WIDTH_MIN = 50
+const CAPTION_WIDTH_MAX = 600
+const captionWidthInput = ref(200)
 const hasSideCaption = computed(
   () => frameTextPosition.value === 'left' || frameTextPosition.value === 'right'
 )
-const isFrameWidthValid = computed(
+const isCaptionWidthValid = computed(
   () =>
-    typeof frameWidth.value === 'number' &&
-    Number.isFinite(frameWidth.value) &&
-    frameWidth.value >= FRAME_WIDTH_MIN &&
-    frameWidth.value <= FRAME_WIDTH_MAX
+    typeof captionWidthInput.value === 'number' &&
+    Number.isFinite(captionWidthInput.value) &&
+    captionWidthInput.value >= CAPTION_WIDTH_MIN &&
+    captionWidthInput.value <= CAPTION_WIDTH_MAX
 )
 const frameCaptionWidth = ref(200)
-watch(frameWidth, () => {
-  if (isFrameWidthValid.value) {
-    frameCaptionWidth.value = frameWidth.value - PREVIEW_QRCODE_DIM_UNIT
+watch(captionWidthInput, () => {
+  if (isCaptionWidthValid.value) {
+    frameCaptionWidth.value = captionWidthInput.value
   }
 })
 const showFrame = ref(false)
-
-// Cap the framed preview's layout footprint (via FitScaleBox) so wide side
-// captions can't grow the (content-sized) preview column, push the settings
-// aside, or overflow the viewport on mobile. #element-to-export keeps its
-// natural size, so export measurements (getExportDimensions) are unaffected.
-const FRAME_PREVIEW_MAX_WIDTH = 450
 
 const frameStyle = ref<FrameStyle>({
   textColor: '#000000',
@@ -856,6 +852,35 @@ const frameStyle = ref<FrameStyle>({
   borderRadius: '8px',
   padding: '16px'
 })
+
+// Up to the edges of the main content's box, less its 1rem padding on large screens
+// and what lies outside the window: on tablets the page is too wide in some languages.
+const { width: windowWidth } = useWindowSize()
+const framePreviewMaxWidth = computed(() => {
+  const { left, right, width: contentWidth } = mainContentBounds
+  if (!isLarge.value) return contentWidth.value
+  const outside = Math.max(0, -left.value) + Math.max(0, right.value - windowWidth.value)
+  return Math.max(0, contentWidth.value - outside - 32)
+})
+
+// A frame counts towards the exported width, so the code in it is smaller.
+const widthPerQrWidth = computed(() =>
+  showFrame.value
+    ? previewFrameWidth({
+        position: frameTextPosition.value,
+        style: frameStyle.value,
+        captionWidth: frameCaptionWidth.value
+      }) / PREVIEW_QRCODE_DIM_UNIT
+    : 1
+)
+const qrWidth = computed(() => (Number(width.value) || 0) / widthPerQrWidth.value)
+
+// Before frames had a width of their own, a config's width was that of the code.
+function widthWithFrame(savedWidth: number, frame: QRCodeFrameConfig) {
+  return typeof frame.width === 'number' && frame.width > 0
+    ? frame.width
+    : Math.round(savedWidth * widthPerQrWidth.value)
+}
 
 const selectedFramePresetKey = ref<string>(defaultFramePreset.name)
 
@@ -1002,6 +1027,7 @@ function applySelectedPresetToState() {
   const { frame } = preset
   if (frame) {
     applyFrameFromPreset(frame)
+    width.value = widthWithFrame(width.value, frame)
     isFrameFromPreset = true
     const framePresetName = getEnv('VITE_FRAME_PRESET') || preset.name
     if (allFramePresets.some((p) => p.name === framePresetName)) {
@@ -1084,7 +1110,8 @@ const frameSettings = computed(() => ({
   text: frameText.value,
   position: frameTextPosition.value,
   style: frameStyle.value,
-  captionWidth: frameCaptionWidth.value
+  captionWidth: frameCaptionWidth.value,
+  width: Number(width.value) || 0
 }))
 
 const FONT_CATEGORY_LABELS: Record<FontCategory, string> = {
@@ -1182,27 +1209,6 @@ const exportDisabledReason = computed(() =>
   isDataTooLong.value ? t('Too much data for one QR code') : t('Please enter data to encode first')
 )
 
-/**
- * Calculates the dimensions for QR code export
- * The QR is square, so it is exported at the configured width on each side.
- * When frame is enabled (showFrame = true), dimensions are calculated from the actual rendered
- * element to include the frame's size, scaled by the same factor.
- */
-function getExportDimensions() {
-  const size = width.value
-  const el = showFrame.value ? document.getElementById('element-to-export') : null
-  if (!el) {
-    return { width: size, height: size }
-  }
-
-  // Get the actual dimensions including the frame and apply the scale factor
-  // (multiplied first, so whole numbers stay whole)
-  return {
-    width: (el.offsetWidth * size) / PREVIEW_QRCODE_DIM_UNIT,
-    height: (el.offsetHeight * size) / PREVIEW_QRCODE_DIM_UNIT
-  }
-}
-
 // #region Copy image modal (Safari fallback)
 const showSafariCopyImageModal = ref(false)
 const copyModalIsLoading = ref(false)
@@ -1271,9 +1277,8 @@ function buildSvgExportInput() {
     outerBackground: styleBackground.value,
     borderRadius: exportBorderRadius.value,
     qrBorderRadius: styledBorderRadiusFormatted.value,
-    // SVG natural size: the QR's intrinsic dimensions. Frame chrome is added
-    // by the lib's renderFramed primitive on top of this.
-    size: { width: width.value, height: width.value }
+    size: { width: width.value, height: width.value },
+    frameWidth: Number(width.value) || 0
   }
 }
 
@@ -1286,9 +1291,6 @@ function buildImageExportInput() {
       : styleBackground.value
   return {
     ...buildSvgExportInput(),
-    // PNG/JPG final raster output dimensions — include any frame chrome
-    // expansion that the in-app preview shows.
-    targetSize: getExportDimensions(),
     jpgBackground
   }
 }
@@ -1337,17 +1339,18 @@ function applyQRConfig(config: QRCodeConfig, key?: string, options?: { restoreDa
     showFrame.value = true
     frameText.value = config.frame.text || defaultFrameText.value
     frameTextPosition.value = config.frame.position || 'bottom'
-    // Stored configs keep the derived caption width; restore the user-facing
-    // frame width from it (clamped to the valid range).
-    frameWidth.value = Math.min(
-      FRAME_WIDTH_MAX,
-      Math.max(
-        FRAME_WIDTH_MIN,
-        Math.round((config.frame.captionWidth ?? 200) + PREVIEW_QRCODE_DIM_UNIT)
-      )
+    frameCaptionWidth.value = Math.min(
+      CAPTION_WIDTH_MAX,
+      Math.max(CAPTION_WIDTH_MIN, Math.round(config.frame.captionWidth ?? 200))
     )
-    frameCaptionWidth.value = frameWidth.value - PREVIEW_QRCODE_DIM_UNIT
+    captionWidthInput.value = frameCaptionWidth.value
     frameStyle.value = { ...frameStyle.value, ...config.frame.style }
+    // The style is applied after this, with the width in it.
+    preset.width = widthWithFrame(
+      Math.min(preset.width, preset.height ?? preset.width),
+      config.frame
+    )
+    preset.height = preset.width
 
     const restoredFontFamily = config.frame.style.fontFamily
     if (restoredFontFamily) {
@@ -1811,14 +1814,15 @@ const updateDataFromModal = (newData: string) => {
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ dataTooLongAnnouncement }}</div>
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ batchAnnouncement }}</div>
     <div id="data-too-long-error" class="sr-only">{{ dataTooLongDescription }}</div>
-    <!-- Sticky sidebar on large screens. It ends at the bottom of the window, so
+    <!-- Sticky sidebar on large screens. Its box reaches out to the edge of the window
+         (its margin and padding cancel out), so that a wide frame can too. It ends at the bottom of the window, so
          it can scroll to its last buttons: 6rem is the header. On tablets the credits
          can reach under it in some languages, so there it ends above them. -->
     <div
       v-if="isLarge"
       ref="mainContentContainer"
       id="main-content-container"
-      class="sticky top-0 flex max-h-[calc(100dvh-10rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 md:w-fit lg:max-h-[calc(100dvh-6rem)]"
+      class="sticky top-0 flex max-h-[calc(100dvh-10rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 [--gutter:calc(50vw-50%)] [margin-inline-start:calc(var(--gutter)*-1)] [padding-inline-start:calc(var(--gutter)+1rem)] md:w-fit lg:max-h-[calc(100dvh-6rem)]"
     ></div>
     <!-- Bottom sheet on small screens -->
     <Drawer v-else v-model:open="isMobileExportDrawerOpen">
@@ -1958,85 +1962,86 @@ const updateDataFromModal = (newData: string) => {
       <div id="main-content">
         <div id="qr-code-container" class="relative grid origin-center place-items-center">
           <!--
-            When the framed preview is wider than the cap, FitScaleBox renders
-            it scaled inside a wrapper sized to the scaled footprint — the
-            layout box never exceeds the cap, so the settings column stays put
-            and nothing overflows the viewport.
+            The preview never widens the sidebar, so the settings stay put. A frame
+            wider than the sidebar reaches out over its start, into the empty space
+            next to the page, and is scaled down to what fits there.
           -->
-          <FrameTransition :framed="showFrame">
-            <FitScaleBox v-if="showFrame" :max-width="FRAME_PREVIEW_MAX_WIDTH">
-              <div id="element-to-export" class="w-fit">
-                <QRCodeFrame
-                  :frame-text="frameText"
-                  :text-position="frameTextPosition"
-                  :frame-style="frameStyle"
-                  :caption-width="frameCaptionWidth"
-                >
-                  <template #qr-code>
-                    <div id="qr-code-container" class="grid place-items-center">
-                      <div
-                        data-preview-qr
-                        :class="[
-                          'grid place-items-center overflow-hidden',
-                          isDataTooLong &&
-                            'outline outline-2 outline-offset-2 outline-red-600 dark:outline-red-500'
-                        ]"
-                        :style="[
-                          style,
-                          {
-                            width: `${PREVIEW_QRCODE_DIM_UNIT}px`,
-                            height: `${PREVIEW_QRCODE_DIM_UNIT}px`
-                          }
-                        ]"
-                      >
-                        <QRCodeErrorPlaceholder v-if="isDataTooLong" />
-                        <StyledQRCode
-                          v-else
-                          v-bind="{
-                            ...renderedQRCodeProps,
-                            width: PREVIEW_QRCODE_DIM_UNIT,
-                            height: PREVIEW_QRCODE_DIM_UNIT
-                          }"
-                          role="img"
-                          aria-label="QR code"
-                        />
+          <div class="flex w-0 min-w-full justify-end">
+            <FrameTransition class="mx-auto shrink-0" :framed="showFrame">
+              <FitScaleBox v-if="showFrame" :max-width="framePreviewMaxWidth">
+                <div id="element-to-export" class="w-fit">
+                  <QRCodeFrame
+                    :frame-text="frameText"
+                    :text-position="frameTextPosition"
+                    :frame-style="frameStyle"
+                    :caption-width="frameCaptionWidth"
+                  >
+                    <template #qr-code>
+                      <div id="qr-code-container" class="grid place-items-center">
+                        <div
+                          data-preview-qr
+                          :class="[
+                            'grid place-items-center overflow-hidden',
+                            isDataTooLong &&
+                              'outline outline-2 outline-offset-2 outline-red-600 dark:outline-red-500'
+                          ]"
+                          :style="[
+                            style,
+                            {
+                              width: `${PREVIEW_QRCODE_DIM_UNIT}px`,
+                              height: `${PREVIEW_QRCODE_DIM_UNIT}px`
+                            }
+                          ]"
+                        >
+                          <QRCodeErrorPlaceholder v-if="isDataTooLong" />
+                          <StyledQRCode
+                            v-else
+                            v-bind="{
+                              ...renderedQRCodeProps,
+                              width: PREVIEW_QRCODE_DIM_UNIT,
+                              height: PREVIEW_QRCODE_DIM_UNIT
+                            }"
+                            role="img"
+                            aria-label="QR code"
+                          />
+                        </div>
                       </div>
-                    </div>
-                  </template>
-                </QRCodeFrame>
-              </div>
-            </FitScaleBox>
-            <div
-              v-else
-              id="element-to-export"
-              data-preview-qr
-              :class="[
-                'grid place-items-center overflow-hidden',
-                isDataTooLong &&
-                  'outline outline-2 outline-offset-2 outline-red-600 dark:outline-red-500'
-              ]"
-              :style="[
-                style,
-                {
-                  width: `${PREVIEW_QRCODE_DIM_UNIT}px`,
-                  height: `${PREVIEW_QRCODE_DIM_UNIT}px`
-                }
-              ]"
-            >
-              <QRCodeErrorPlaceholder v-if="isDataTooLong" />
-              <StyledQRCode
+                    </template>
+                  </QRCodeFrame>
+                </div>
+              </FitScaleBox>
+              <div
                 v-else
-                v-bind="{
-                  ...renderedQRCodeProps,
-                  data: data?.length > 0 ? data : t('Have nice day!'),
-                  width: PREVIEW_QRCODE_DIM_UNIT,
-                  height: PREVIEW_QRCODE_DIM_UNIT
-                }"
-                role="img"
-                aria-label="QR code"
-              />
-            </div>
-          </FrameTransition>
+                id="element-to-export"
+                data-preview-qr
+                :class="[
+                  'grid place-items-center overflow-hidden',
+                  isDataTooLong &&
+                    'outline outline-2 outline-offset-2 outline-red-600 dark:outline-red-500'
+                ]"
+                :style="[
+                  style,
+                  {
+                    width: `${PREVIEW_QRCODE_DIM_UNIT}px`,
+                    height: `${PREVIEW_QRCODE_DIM_UNIT}px`
+                  }
+                ]"
+              >
+                <QRCodeErrorPlaceholder v-if="isDataTooLong" />
+                <StyledQRCode
+                  v-else
+                  v-bind="{
+                    ...renderedQRCodeProps,
+                    data: data?.length > 0 ? data : t('Have nice day!'),
+                    width: PREVIEW_QRCODE_DIM_UNIT,
+                    height: PREVIEW_QRCODE_DIM_UNIT
+                  }"
+                  role="img"
+                  aria-label="QR code"
+                />
+              </div>
+            </FrameTransition>
+          </div>
           <QRDataTooLongNotice
             v-if="isDataTooLong"
             :byte-length="qrCapacity.byteLength"
@@ -2057,11 +2062,16 @@ const updateDataFromModal = (newData: string) => {
             {{ exportSizeWarning }}
           </div>
           <!-- Next to the exports it sizes. The code is square, so one size is enough. -->
-          <div class="flex flex-row items-center gap-2" v-show="isFieldVisible('width')">
-            <label for="width" class="!self-center text-base">{{ t('Width (px)') }}</label>
+          <div
+            v-show="isFieldVisible('width')"
+            class="grid w-0 min-w-full grid-cols-[minmax(0,auto)_auto] items-center justify-center gap-2"
+          >
+            <label :for="showFrame ? 'frame-width' : 'width'" class="!self-center text-base">{{
+              showFrame ? t('Frame width (px)') : t('Width (px)')
+            }}</label>
             <input
               class="!w-28 !p-2 text-input"
-              id="width"
+              :id="showFrame ? 'frame-width' : 'width'"
               type="number"
               min="1"
               placeholder="300"
@@ -2069,6 +2079,18 @@ const updateDataFromModal = (newData: string) => {
               @focus="isEditingWidth = true"
               @blur="isEditingWidth = false"
             />
+            <template v-if="showFrame">
+              <label for="width" class="!self-center text-base">{{
+                t('QR code width (px)')
+              }}</label>
+              <input
+                class="!w-28 cursor-not-allowed !p-2 text-input opacity-60"
+                id="width"
+                type="number"
+                disabled
+                :value="Math.round(qrWidth)"
+              />
+            </template>
           </div>
           <div class="flex flex-col items-center justify-center gap-2">
             <button
@@ -2480,6 +2502,7 @@ const updateDataFromModal = (newData: string) => {
                         :title="t('Caption')"
                         class="field-reveal"
                         v-show="
+                          (isFieldVisible('frameWidth') && hasSideCaption) ||
                           isGroupVisible([
                             'frameText',
                             'framePosition',
@@ -2524,9 +2547,42 @@ const updateDataFromModal = (newData: string) => {
                         <div
                           class="grid grid-cols-1 gap-4 sm:grid-cols-2"
                           v-show="
-                            isGroupVisible(['frameTextColor', 'frameFontSize', 'frameFontFamily'])
+                            isGroupVisible([
+                              'frameTextColor',
+                              'frameFontSize',
+                              'frameFontFamily'
+                            ]) ||
+                            (isFieldVisible('frameWidth') && hasSideCaption)
                           "
                         >
+                          <div v-if="isFieldVisible('frameWidth') && hasSideCaption">
+                            <label for="frame-caption-width" class="mb-1 block text-sm">{{
+                              t('Caption width')
+                            }}</label>
+                            <input
+                              id="frame-caption-width"
+                              type="number"
+                              class="text-input"
+                              :min="CAPTION_WIDTH_MIN"
+                              :max="CAPTION_WIDTH_MAX"
+                              step="10"
+                              v-model.number="captionWidthInput"
+                              :aria-invalid="!isCaptionWidthValid"
+                              aria-describedby="frame-caption-width-error"
+                            />
+                            <p
+                              v-if="!isCaptionWidthValid"
+                              id="frame-caption-width-error"
+                              class="mt-1 text-sm font-normal text-red-600 dark:text-red-400"
+                            >
+                              {{
+                                t('Must be between {min} and {max} px', {
+                                  min: CAPTION_WIDTH_MIN,
+                                  max: CAPTION_WIDTH_MAX
+                                })
+                              }}
+                            </p>
+                          </div>
                           <div v-show="isFieldVisible('frameTextColor')">
                             <label for="frame-text-color" class="mb-1 block text-sm">{{
                               t('Text color')
@@ -2568,7 +2624,6 @@ const updateDataFromModal = (newData: string) => {
                         :title="t('Frame style')"
                         class="field-reveal"
                         v-show="
-                          (isFieldVisible('frameWidth') && hasSideCaption) ||
                           isGroupVisible([
                             'frameBackground',
                             'frameBorderColor',
@@ -2579,34 +2634,6 @@ const updateDataFromModal = (newData: string) => {
                         "
                       >
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                          <div v-if="isFieldVisible('frameWidth') && hasSideCaption">
-                            <label for="frame-width" class="mb-1 block text-sm">{{
-                              t('Frame width')
-                            }}</label>
-                            <input
-                              id="frame-width"
-                              type="number"
-                              class="text-input"
-                              :min="FRAME_WIDTH_MIN"
-                              :max="FRAME_WIDTH_MAX"
-                              step="10"
-                              v-model.number="frameWidth"
-                              :aria-invalid="!isFrameWidthValid"
-                              aria-describedby="frame-width-error"
-                            />
-                            <p
-                              v-if="!isFrameWidthValid"
-                              id="frame-width-error"
-                              class="mt-1 text-sm font-normal text-red-600 dark:text-red-400"
-                            >
-                              {{
-                                t('Must be between {min} and {max} px', {
-                                  min: FRAME_WIDTH_MIN,
-                                  max: FRAME_WIDTH_MAX
-                                })
-                              }}
-                            </p>
-                          </div>
                           <fieldset v-show="isFieldVisible('frameBackground')">
                             <legend class="mb-1 block text-sm">{{ t('Background') }}</legend>
                             <div class="flex flex-row items-center gap-4">

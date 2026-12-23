@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSvgExportString, type SvgExportInput } from './svg-export'
+import { buildSvgExportString, previewFrameWidth, type SvgExportInput } from './svg-export'
 
 function viewBoxOf(svg: string): { width: number; height: number } {
   const m = /viewBox="0 0 ([0-9.]+) ([0-9.]+)"/.exec(svg)
@@ -199,5 +199,29 @@ describe('exporting a shaped code', () => {
     } as SvgExportInput)
     expect(svg).toMatch(/<rect[^>]*fill="#123456"/)
     expect(svg).toContain('<clipPath')
+  })
+})
+
+describe('buildSvgExportString — frameWidth', () => {
+  const style = { padding: '16px', borderWidth: '1px' }
+
+  it.each([
+    ['top', 234],
+    ['bottom', 234],
+    ['left', 350],
+    ['right', 350]
+  ] as const)('sizes the whole image for a %s caption', (position, previewWidth) => {
+    const frame = { text: 'Scan me', position, style, captionWidth: 100 }
+    expect(previewFrameWidth(frame)).toBe(previewWidth)
+    const svg = buildSvgExportString({
+      options: { data: 'https://example.com' },
+      frame,
+      size: { width: 300, height: 300 },
+      frameWidth: 777
+    } as SvgExportInput)
+    const { width, height } = viewBoxOf(svg)
+    expect(width).toBe(previewWidth)
+    expect(numberAttr(svg, 'width')).toBe(777)
+    expect(numberAttr(svg, 'height')).toBeCloseTo((height * 777) / width)
   })
 })

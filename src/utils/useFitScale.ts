@@ -16,7 +16,7 @@ export interface FitBox {
  * overflowing the viewport: the caller renders an explicitly sized wrapper
  * (width/height from FitBox) around a transform-scaled inner element, so the
  * layout footprint is capped while the content itself keeps its natural
- * size — offsetWidth-based export sizing (getExportDimensions) is unaffected.
+ * size — measurements inside it are unaffected.
  */
 export function useFitScale(
   content: Ref<HTMLElement | null>,
@@ -64,6 +64,7 @@ export function useFitScale(
     },
     { immediate: true, flush: 'post' }
   )
+  watch(() => Object.values(maxSize()), update, { flush: 'post' })
 
   onMounted(() => window.addEventListener('resize', update))
   onBeforeUnmount(() => {

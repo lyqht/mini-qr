@@ -36,67 +36,76 @@ test.describe('Frame caption settings', () => {
     expect(textY).toBeLessThan(positionY)
   })
 
-  test('shows the Frame width input only for side captions', async ({ page }) => {
+  test('shows the Caption width input only for side captions', async ({ page }) => {
     await enableSideCaption(page)
-    await expect(page.locator('#frame-width')).toBeVisible()
+    await expect(page.locator('#frame-caption-width')).toBeVisible()
 
     await page.locator('#frameTextPosition-bottom').check()
-    await expect(page.locator('#frame-width')).toHaveCount(0)
+    await expect(page.locator('#frame-caption-width')).toHaveCount(0)
   })
 
-  test('derives the caption width as frame width − QR width', async ({ page }) => {
+  test('sets the width of the caption', async ({ page }) => {
     await enableSideCaption(page)
 
-    await expect(page.locator('#frame-width')).toHaveValue('400')
+    await expect(page.locator('#frame-caption-width')).toHaveValue('200')
     expect(await captionWidth(page)).toBe(200)
 
-    await page.locator('#frame-width').fill('500')
+    await page.locator('#frame-caption-width').fill('300')
     await expect.poll(() => captionWidth(page)).toBe(300)
   })
 
-  test('rejects out-of-range frame widths and keeps the last valid value', async ({ page }) => {
+  test('rejects out-of-range caption widths and keeps the last valid value', async ({ page }) => {
     await enableSideCaption(page)
-    const input = page.locator('#frame-width')
+    const input = page.locator('#frame-caption-width')
 
-    await input.fill('500')
+    await input.fill('300')
     await expect.poll(() => captionWidth(page)).toBe(300)
 
     await input.fill('900')
-    await expect(page.locator('#frame-width-error')).toContainText('between 250 and 800 px')
+    await expect(page.locator('#frame-caption-width-error')).toContainText('between 50 and 600 px')
     expect(await captionWidth(page)).toBe(300)
 
     await input.fill('')
-    await expect(page.locator('#frame-width-error')).toBeVisible()
+    await expect(page.locator('#frame-caption-width-error')).toBeVisible()
     expect(await captionWidth(page)).toBe(300)
 
-    await input.fill('600')
-    await expect(page.locator('#frame-width-error')).toHaveCount(0)
+    await input.fill('400')
+    await expect(page.locator('#frame-caption-width-error')).toHaveCount(0)
     await expect.poll(() => captionWidth(page)).toBe(400)
   })
 
-  test('keeps the settings column in place at the maximum frame width', async ({ page }) => {
-    await enableSideCaption(page)
+  test('a wide frame leaves the sidebar and the settings where they are', async ({ page }) => {
+    await openFrameSettings(page)
+    await page.locator('#show-frame').check()
+    const frame = page.locator('#element-to-export')
+    const column = page.locator('#main-content')
+    const settings = page.locator('#settings')
 
-    // FitScaleBox applies its cap via ResizeObserver one beat after the
-    // caption prop lands, so wait on the RENDERED width (≤ the 450px cap),
-    // not the natural width, before measuring positions.
-    const renderedFrameWidth = () =>
-      page
-        .locator('#element-to-export')
-        .evaluate((el) => Math.round(el.getBoundingClientRect().width))
+    for (const viewport of [768, 1280, 1920]) {
+      await page.setViewportSize({ width: viewport, height: 900 })
+      await page.locator('#frameTextPosition-bottom').check()
+      const columnBefore = (await column.boundingBox())!
+      const settingsBefore = (await settings.boundingBox())!
 
-    await expect.poll(renderedFrameWidth).toBeLessThanOrEqual(450)
-    const header = page.getByRole('button', { name: /frame settings/i })
-    // Where the column settles, once the frame has finished opening.
-    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
-    const xBefore = (await header.boundingBox())!.x
-
-    await page.locator('#frame-width').fill('800')
-    await expect.poll(() => captionWidth(page)).toBe(600)
-    await expect.poll(renderedFrameWidth).toBeLessThanOrEqual(450)
-
-    const xAfter = (await header.boundingBox())!.x
-    expect(Math.abs(xAfter - xBefore)).toBeLessThan(2)
+      for (const [position, width] of [
+        ['right', '200'],
+        ['left', '600']
+      ]) {
+        await page.locator(`#frameTextPosition-${position}`).check()
+        await page.locator('#frame-caption-width').fill(width)
+        // It reaches out from the sidebar's end towards the edge of the window.
+        await expect
+          .poll(async () => {
+            const { x, width } = (await frame.boundingBox())!
+            return x >= 8 && Math.abs(x + width - columnBefore.x - columnBefore.width) < 2
+          })
+          .toBe(true)
+        const { x, width: w } = (await column.boundingBox())!
+        expect([x, w]).toEqual([columnBefore.x, columnBefore.width])
+        const now = (await settings.boundingBox())!
+        expect([now.x, now.width]).toEqual([settingsBefore.x, settingsBefore.width])
+      }
+    }
   })
 
   test('turning the frame on and off again midway leaves the preview as it was', async ({
@@ -157,7 +166,7 @@ test.describe('Frame caption on mobile', () => {
   }) => {
     await page.goto('/')
     await enableSideCaption(page)
-    await page.locator('#frame-width').fill('800')
+    await page.locator('#frame-caption-width').fill('600')
     // On mobile the main preview lives in the (closed) drawer; measure the
     // drawer trigger's caption instead.
     await expect

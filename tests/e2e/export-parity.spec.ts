@@ -269,6 +269,8 @@ async function showConfig(page: Page, config: Config, backdrop: Rgb) {
         el.style.transform = 'none'
         Object.assign(el.parentElement!.style, { width: 'auto', height: 'auto' })
       }
+      // It doesn't widen the sidebar, which would cut it off at that size.
+      if (el.clientWidth < preview.offsetWidth) el.style.minWidth = 'max-content'
     }
     document.documentElement.style.setProperty('background', `rgb(${r}, ${g}, ${b})`, 'important')
     // Sit on whole pixels, so the screenshot isn't a fraction of a pixel off.

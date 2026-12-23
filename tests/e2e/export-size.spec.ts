@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { Buffer } from 'buffer'
 import sharp from 'sharp'
 import { download } from './helpers/capture'
@@ -50,6 +50,79 @@ test.describe('Export size', () => {
     await expect(page.locator('#width')).toHaveValue('300')
     const png = await download(page, '#download-qr-image-button-png')
     expect(await sizeOf(png)).toEqual({ width: 300, height: 300 })
+  })
+})
+
+test.describe('Export size with a frame', () => {
+  const load = async (page: Page, config: unknown) => {
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.locator('#load-qr-code-config-button').click()
+    await (
+      await fileChooserPromise
+    ).setFiles({
+      name: 'config.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(config))
+    })
+  }
+  const saveConfig = async (page: Page) =>
+    JSON.parse((await download(page, '#save-qr-code-config-button')).toString())
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/')
+    await page.locator('#data').fill('https://github.com/lyqht/mini-qr')
+    await page.getByRole('button', { name: /frame settings/i }).click()
+    await page.locator('#show-frame').check()
+  })
+
+  test('Frame width sets the width of every export, wherever the caption is', async ({ page }) => {
+    const frameWidth = page.getByLabel('Frame width (px)')
+    const qrWidth = page.getByLabel('QR code width (px)')
+    await expect(frameWidth).toHaveValue('300')
+    await expect(qrWidth).toBeDisabled()
+    await frameWidth.fill('700')
+
+    for (const [position, qr] of [
+      ['top', '598'],
+      ['bottom', '598'],
+      ['left', '311'],
+      ['right', '311']
+    ]) {
+      await page.locator(`#frameTextPosition-${position}`).check()
+      await expect(qrWidth).toHaveValue(qr)
+      const png = await download(page, '#download-qr-image-button-png')
+      expect((await sizeOf(png)).width, position).toBe(700)
+      const jpg = await download(page, '#download-qr-image-button-jpg')
+      expect((await sizeOf(jpg)).width, position).toBe(700)
+      const svg = (await download(page, '#download-qr-image-button-svg')).toString('utf8')
+      expect(svg, position).toMatch(/^<svg\b[^>]*? width="700" /)
+    }
+
+    // The image keeps its width when the frame goes.
+    await page.locator('#show-frame').uncheck()
+    await expect(page.getByLabel('Width (px)', { exact: true })).toHaveValue('700')
+    await expect(page.getByLabel('Width (px)', { exact: true })).toBeEnabled()
+  })
+
+  test('a saved config keeps the frame width', async ({ page }) => {
+    await page.locator('#frameTextPosition-right').check()
+    await page.locator('#frame-width').fill('801')
+    const config = await saveConfig(page)
+    expect(config.frame.width).toBe(801)
+    expect(config.props.width).toBe(356)
+
+    await page.locator('#frame-width').fill('300')
+    await load(page, config)
+    await expect(page.locator('#frame-width')).toHaveValue('801')
+  })
+
+  test('a config from before the frame width exports at the size it did', async ({ page }) => {
+    const config = await saveConfig(page)
+    delete config.frame.width
+    config.props.width = config.props.height = 400
+    await load(page, config)
+    await expect(page.locator('#width')).toHaveValue('400')
+    await expect(page.locator('#frame-width')).toHaveValue('468')
   })
 })
 
