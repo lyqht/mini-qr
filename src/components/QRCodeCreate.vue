@@ -55,6 +55,7 @@ import {
   type LogoShape
 } from '@/utils/logoShape'
 import FitScaleBox from '@/components/FitScaleBox.vue'
+import FrameTransition from '@/components/FrameTransition.vue'
 import {
   allFramePresets,
   captionFramePresets,
@@ -504,7 +505,7 @@ function revealCustomShapeField() {
 /** Whether all of an element shows: in the window, above the footer, and not scrolled out of a container. */
 function isFullyInView(el: HTMLElement): boolean {
   const rect = el.getBoundingClientRect()
-  // On wide screens the footer is a fixed bar over the bottom of the page.
+  // On wide screens the footer is fixed over the bottom of the page.
   const footer = document.querySelector('footer')
   const footerTop =
     footer && window.getComputedStyle(footer).position === 'fixed'
@@ -1586,6 +1587,23 @@ const previewRow = computed(() => {
   return null
 })
 
+/**
+ * What screen readers hear during a batch export. Each QR code takes about a
+ * second, so the progress is read at every quarter and not for each QR code.
+ */
+const batchAnnouncement = computed(() => {
+  if (exportMode.value !== ExportMode.Batch) return ''
+  if (!isValidCsv.value) return t('Invalid CSV')
+  if (isBatchExportSuccess.value) return t('QR codes have been successfully exported.')
+  if (currentExportedQrCodeIndex.value === null) return ''
+  const count = dataStringsFromCsv.value.length
+  const quarter = Math.ceil(count / 4)
+  const index = Math.floor((currentExportedQrCodeIndex.value + 1) / quarter) * quarter
+  return index === 0 || count <= 4
+    ? t('Creating QR codes... This may take a while.')
+    : t('{index} / {count} QR codes have been created.', { index, count })
+})
+
 const resetBatchExportProgress = () => {
   isExportingBatchQRs.value = false
   currentExportedQrCodeIndex.value = null
@@ -1788,14 +1806,16 @@ const updateDataFromModal = (newData: string) => {
 <template>
   <div class="flex items-start justify-center gap-4 md:flex-row md:gap-6 lg:gap-12 lg:pb-0">
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ dataTooLongAnnouncement }}</div>
+    <div class="sr-only" aria-live="polite" aria-atomic="true">{{ batchAnnouncement }}</div>
     <div id="data-too-long-error" class="sr-only">{{ dataTooLongDescription }}</div>
-    <!-- Sticky sidebar on large screens. It ends above the footer, so it can
-         scroll to its last buttons: 10rem is the header plus the footer. -->
+    <!-- Sticky sidebar on large screens. It ends at the bottom of the window, so
+         it can scroll to its last buttons: 6rem is the header. On tablets the credits
+         can reach under it in some languages, so there it ends above them. -->
     <div
       v-if="isLarge"
       ref="mainContentContainer"
       id="main-content-container"
-      class="sticky top-0 flex max-h-[calc(100dvh-10rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 md:w-fit"
+      class="sticky top-0 flex max-h-[calc(100dvh-10rem)] w-full shrink-0 flex-col items-center justify-start overflow-y-auto p-4 md:w-fit lg:max-h-[calc(100dvh-6rem)]"
     ></div>
     <!-- Bottom sheet on small screens -->
     <Drawer v-else v-model:open="isMobileExportDrawerOpen">
@@ -1813,84 +1833,88 @@ const updateDataFromModal = (newData: string) => {
             with an exact box those negative margins would pull the Export hint
             up underneath the preview.
           -->
-          <div :class="['w-full', showFrame ? 'pb-1 pt-2' : '-mb-7 -mt-5']">
-            <div
-              :class="[
-                'flex items-center justify-center',
-                !showFrame && 'origin-center scale-[0.7] md:scale-100'
-              ]"
-            >
-              <FitScaleBox v-if="showFrame" :viewport-margin="32" :max-height="150">
-                <QRCodeFrame
-                  :frame-text="frameText"
-                  :text-position="frameTextPosition"
-                  :frame-style="frameStyle"
-                  :caption-width="frameCaptionWidth"
-                >
-                  <template #qr-code>
-                    <div id="qr-code-container" class="grid place-items-center">
-                      <div
-                        :class="[
-                          'grid place-items-center overflow-hidden',
-                          isDataTooLong &&
-                            'outline outline-2 outline-offset-2 outline-red-600 dark:outline-red-500'
-                        ]"
-                        :style="[
-                          style,
-                          {
-                            width: `${PREVIEW_QRCODE_DIM_UNIT}px`,
-                            height: `${PREVIEW_QRCODE_DIM_UNIT}px`
-                          }
-                        ]"
-                      >
-                        <QRCodeErrorPlaceholder v-if="isDataTooLong" />
-                        <StyledQRCode
-                          v-else
-                          v-bind="{
-                            ...renderedQRCodeProps,
-                            width: PREVIEW_QRCODE_DIM_UNIT,
-                            height: PREVIEW_QRCODE_DIM_UNIT
-                          }"
-                          role="img"
-                          aria-label="QR code"
-                        />
-                      </div>
-                    </div>
-                  </template>
-                </QRCodeFrame>
-              </FitScaleBox>
-              <template v-else>
-                <div class="grid place-items-center">
-                  <div
-                    :class="[
-                      'grid place-items-center overflow-hidden',
-                      isDataTooLong &&
-                        'outline outline-2 outline-offset-2 outline-red-600 dark:outline-red-500'
-                    ]"
-                    :style="[
-                      style,
-                      {
-                        width: `${PREVIEW_QRCODE_DIM_UNIT}px`,
-                        height: `${PREVIEW_QRCODE_DIM_UNIT}px`
-                      }
-                    ]"
+          <FrameTransition class="w-full" :framed="showFrame">
+            <div :class="['w-full', showFrame ? 'pb-1 pt-2' : '-mb-7 -mt-5']">
+              <div
+                :class="[
+                  'flex items-center justify-center',
+                  !showFrame && 'origin-center scale-[0.7] md:scale-100'
+                ]"
+              >
+                <FitScaleBox v-if="showFrame" :viewport-margin="32" :max-height="150">
+                  <QRCodeFrame
+                    :frame-text="frameText"
+                    :text-position="frameTextPosition"
+                    :frame-style="frameStyle"
+                    :caption-width="frameCaptionWidth"
                   >
-                    <QRCodeErrorPlaceholder v-if="isDataTooLong" />
-                    <StyledQRCode
-                      v-else
-                      v-bind="{
-                        ...renderedQRCodeProps,
-                        width: PREVIEW_QRCODE_DIM_UNIT,
-                        height: PREVIEW_QRCODE_DIM_UNIT
-                      }"
-                      role="img"
-                      aria-label="QR code preview"
-                    />
+                    <template #qr-code>
+                      <div id="qr-code-container" class="grid place-items-center">
+                        <div
+                          data-preview-qr
+                          :class="[
+                            'grid place-items-center overflow-hidden',
+                            isDataTooLong &&
+                              'outline outline-2 outline-offset-2 outline-red-600 dark:outline-red-500'
+                          ]"
+                          :style="[
+                            style,
+                            {
+                              width: `${PREVIEW_QRCODE_DIM_UNIT}px`,
+                              height: `${PREVIEW_QRCODE_DIM_UNIT}px`
+                            }
+                          ]"
+                        >
+                          <QRCodeErrorPlaceholder v-if="isDataTooLong" />
+                          <StyledQRCode
+                            v-else
+                            v-bind="{
+                              ...renderedQRCodeProps,
+                              width: PREVIEW_QRCODE_DIM_UNIT,
+                              height: PREVIEW_QRCODE_DIM_UNIT
+                            }"
+                            role="img"
+                            aria-label="QR code"
+                          />
+                        </div>
+                      </div>
+                    </template>
+                  </QRCodeFrame>
+                </FitScaleBox>
+                <template v-else>
+                  <div class="grid place-items-center">
+                    <div
+                      data-preview-qr
+                      :class="[
+                        'grid place-items-center overflow-hidden',
+                        isDataTooLong &&
+                          'outline outline-2 outline-offset-2 outline-red-600 dark:outline-red-500'
+                      ]"
+                      :style="[
+                        style,
+                        {
+                          width: `${PREVIEW_QRCODE_DIM_UNIT}px`,
+                          height: `${PREVIEW_QRCODE_DIM_UNIT}px`
+                        }
+                      ]"
+                    >
+                      <QRCodeErrorPlaceholder v-if="isDataTooLong" />
+                      <StyledQRCode
+                        v-else
+                        v-bind="{
+                          ...renderedQRCodeProps,
+                          width: PREVIEW_QRCODE_DIM_UNIT,
+                          height: PREVIEW_QRCODE_DIM_UNIT
+                        }"
+                        role="img"
+                        aria-label="QR code preview"
+                      />
+                    </div>
                   </div>
-                </div>
-              </template>
+                </template>
+              </div>
             </div>
-          </div>
+          </FrameTransition>
           <div
             class="flex items-center gap-1 py-2 text-center text-sm text-gray-600 dark:text-gray-400"
           >
@@ -1936,76 +1960,80 @@ const updateDataFromModal = (newData: string) => {
             layout box never exceeds the cap, so the settings column stays put
             and nothing overflows the viewport.
           -->
-          <FitScaleBox v-if="showFrame" :max-width="FRAME_PREVIEW_MAX_WIDTH">
-            <div id="element-to-export" class="w-fit">
-              <QRCodeFrame
-                :frame-text="frameText"
-                :text-position="frameTextPosition"
-                :frame-style="frameStyle"
-                :caption-width="frameCaptionWidth"
-              >
-                <template #qr-code>
-                  <div id="qr-code-container" class="grid place-items-center">
-                    <div
-                      :class="[
-                        'grid place-items-center overflow-hidden',
-                        isDataTooLong &&
-                          'outline outline-2 outline-offset-2 outline-red-600 dark:outline-red-500'
-                      ]"
-                      :style="[
-                        style,
-                        {
-                          width: `${PREVIEW_QRCODE_DIM_UNIT}px`,
-                          height: `${PREVIEW_QRCODE_DIM_UNIT}px`
-                        }
-                      ]"
-                    >
-                      <QRCodeErrorPlaceholder v-if="isDataTooLong" />
-                      <StyledQRCode
-                        v-else
-                        v-bind="{
-                          ...renderedQRCodeProps,
-                          width: PREVIEW_QRCODE_DIM_UNIT,
-                          height: PREVIEW_QRCODE_DIM_UNIT
-                        }"
-                        role="img"
-                        aria-label="QR code"
-                      />
+          <FrameTransition :framed="showFrame">
+            <FitScaleBox v-if="showFrame" :max-width="FRAME_PREVIEW_MAX_WIDTH">
+              <div id="element-to-export" class="w-fit">
+                <QRCodeFrame
+                  :frame-text="frameText"
+                  :text-position="frameTextPosition"
+                  :frame-style="frameStyle"
+                  :caption-width="frameCaptionWidth"
+                >
+                  <template #qr-code>
+                    <div id="qr-code-container" class="grid place-items-center">
+                      <div
+                        data-preview-qr
+                        :class="[
+                          'grid place-items-center overflow-hidden',
+                          isDataTooLong &&
+                            'outline outline-2 outline-offset-2 outline-red-600 dark:outline-red-500'
+                        ]"
+                        :style="[
+                          style,
+                          {
+                            width: `${PREVIEW_QRCODE_DIM_UNIT}px`,
+                            height: `${PREVIEW_QRCODE_DIM_UNIT}px`
+                          }
+                        ]"
+                      >
+                        <QRCodeErrorPlaceholder v-if="isDataTooLong" />
+                        <StyledQRCode
+                          v-else
+                          v-bind="{
+                            ...renderedQRCodeProps,
+                            width: PREVIEW_QRCODE_DIM_UNIT,
+                            height: PREVIEW_QRCODE_DIM_UNIT
+                          }"
+                          role="img"
+                          aria-label="QR code"
+                        />
+                      </div>
                     </div>
-                  </div>
-                </template>
-              </QRCodeFrame>
-            </div>
-          </FitScaleBox>
-          <div
-            v-else
-            id="element-to-export"
-            :class="[
-              'grid place-items-center overflow-hidden',
-              isDataTooLong &&
-                'outline outline-2 outline-offset-2 outline-red-600 dark:outline-red-500'
-            ]"
-            :style="[
-              style,
-              {
-                width: `${PREVIEW_QRCODE_DIM_UNIT}px`,
-                height: `${PREVIEW_QRCODE_DIM_UNIT}px`
-              }
-            ]"
-          >
-            <QRCodeErrorPlaceholder v-if="isDataTooLong" />
-            <StyledQRCode
+                  </template>
+                </QRCodeFrame>
+              </div>
+            </FitScaleBox>
+            <div
               v-else
-              v-bind="{
-                ...renderedQRCodeProps,
-                data: data?.length > 0 ? data : t('Have nice day!'),
-                width: PREVIEW_QRCODE_DIM_UNIT,
-                height: PREVIEW_QRCODE_DIM_UNIT
-              }"
-              role="img"
-              aria-label="QR code"
-            />
-          </div>
+              id="element-to-export"
+              data-preview-qr
+              :class="[
+                'grid place-items-center overflow-hidden',
+                isDataTooLong &&
+                  'outline outline-2 outline-offset-2 outline-red-600 dark:outline-red-500'
+              ]"
+              :style="[
+                style,
+                {
+                  width: `${PREVIEW_QRCODE_DIM_UNIT}px`,
+                  height: `${PREVIEW_QRCODE_DIM_UNIT}px`
+                }
+              ]"
+            >
+              <QRCodeErrorPlaceholder v-if="isDataTooLong" />
+              <StyledQRCode
+                v-else
+                v-bind="{
+                  ...renderedQRCodeProps,
+                  data: data?.length > 0 ? data : t('Have nice day!'),
+                  width: PREVIEW_QRCODE_DIM_UNIT,
+                  height: PREVIEW_QRCODE_DIM_UNIT
+                }"
+                role="img"
+                aria-label="QR code"
+              />
+            </div>
+          </FrameTransition>
           <QRDataTooLongNotice
             v-if="isDataTooLong"
             :byte-length="qrCapacity.byteLength"
@@ -2279,7 +2307,7 @@ const updateDataFromModal = (newData: string) => {
               href="https://github.com/lyqht/mini-qr/discussions"
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center justify-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-700 outline-none hover:bg-zinc-50 focus-visible:ring-1 focus-visible:ring-zinc-700 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+              class="pressable inline-flex items-center justify-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-700 outline-none hover:bg-zinc-50 focus-visible:ring-1 focus-visible:ring-zinc-700 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -2301,7 +2329,7 @@ const updateDataFromModal = (newData: string) => {
               href="https://github.com/lyqht/mini-qr/issues/new?template=qr-lib-bug.yml"
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center justify-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-700 outline-none hover:bg-zinc-50 focus-visible:ring-1 focus-visible:ring-zinc-700 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+              class="pressable inline-flex items-center justify-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-700 outline-none hover:bg-zinc-50 focus-visible:ring-1 focus-visible:ring-zinc-700 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -2428,258 +2456,264 @@ const updateDataFromModal = (newData: string) => {
                 <input id="show-frame" type="checkbox" v-model="showFrame" />
               </div>
 
-              <template v-if="showFrame">
-                <div
-                  class="field-reveal flex flex-col sm:flex-row sm:items-center sm:gap-8"
-                  v-show="isFieldVisible('framePreset')"
-                >
-                  <div class="flex flex-col sm:w-1/2">
-                    <label>{{ t('Frame preset') }}</label>
-                    <Combobox
-                      :items="allFramePresetOptions"
-                      v-model:value="selectedFramePresetKey"
-                      :button-label="t('Select frame preset')"
-                    />
-                  </div>
-                </div>
-                <fieldset
-                  class="field-reveal flex flex-col gap-4"
-                  v-show="isGroupVisible(['frameText', 'framePosition'])"
-                >
-                  <legend class="mb-2 block">{{ t('Caption') }}</legend>
-                  <div v-show="isFieldVisible('frameText')">
-                    <label for="frame-text" class="mb-2 block text-sm">{{ t('Text') }}</label>
-                    <textarea
-                      name="frame-text"
-                      class="text-input"
-                      id="frame-text"
-                      rows="2"
-                      :placeholder="defaultFrameText"
-                      v-model="frameText"
-                    />
-                  </div>
-                  <fieldset v-show="isFieldVisible('framePosition')">
-                    <legend class="mb-2 block text-sm">{{ t('Position') }}</legend>
-                    <div
-                      class="radio"
-                      v-for="position in ['top', 'bottom', 'right', 'left']"
-                      :key="position"
-                    >
-                      <input
-                        :id="'frameTextPosition-' + position"
-                        type="radio"
-                        name="frame-text-position"
-                        v-model="frameTextPosition"
-                        :value="position"
-                      />
-                      <label :for="'frameTextPosition-' + position">{{ t(position) }}</label>
-                    </div>
-                  </fieldset>
-                </fieldset>
-                <div
-                  class="field-reveal"
-                  v-show="
-                    isGroupVisible([
-                      'frameWidth',
-                      'frameTextColor',
-                      'frameBackground',
-                      'frameBorderColor',
-                      'frameBorderWidth',
-                      'frameBorderRadius',
-                      'framePadding',
-                      'frameFontSize',
-                      'frameFontFamily'
-                    ])
-                  "
-                >
-                  <label class="mb-2 block">{{ t('Frame style') }}</label>
-                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div
-                      v-if="
-                        isFieldVisible('frameWidth') &&
-                        (frameTextPosition === 'left' || frameTextPosition === 'right')
-                      "
-                    >
-                      <label for="frame-width" class="mb-1 block text-sm">{{
-                        t('Frame width')
-                      }}</label>
-                      <input
-                        id="frame-width"
-                        type="number"
-                        class="text-input"
-                        :min="FRAME_WIDTH_MIN"
-                        :max="FRAME_WIDTH_MAX"
-                        step="10"
-                        v-model.number="frameWidth"
-                        :aria-invalid="!isFrameWidthValid"
-                        aria-describedby="frame-width-error"
-                      />
-                      <p
-                        v-if="!isFrameWidthValid"
-                        id="frame-width-error"
-                        class="mt-1 text-sm font-normal text-red-600 dark:text-red-400"
+              <Transition name="expand">
+                <div v-if="showFrame" class="expand !mt-0">
+                  <div class="min-h-0">
+                    <div class="space-y-4 pt-4">
+                      <div
+                        class="field-reveal flex flex-col sm:flex-row sm:items-center sm:gap-8"
+                        v-show="isFieldVisible('framePreset')"
                       >
-                        {{
-                          t('Must be between {min} and {max} px', {
-                            min: FRAME_WIDTH_MIN,
-                            max: FRAME_WIDTH_MAX
-                          })
-                        }}
-                      </p>
-                    </div>
-                    <div v-show="isFieldVisible('frameTextColor')">
-                      <label for="frame-text-color" class="mb-1 block text-sm">{{
-                        t('Text color')
-                      }}</label>
-                      <input
-                        id="frame-text-color"
-                        type="color"
-                        class="color-input"
-                        v-model="frameStyle.textColor"
-                      />
-                    </div>
-                    <fieldset v-show="isFieldVisible('frameBackground')">
-                      <legend class="mb-1 block text-sm">{{ t('Background') }}</legend>
-                      <div class="flex flex-row items-center gap-4">
-                        <div class="radio">
-                          <input
-                            id="frame-background-type-color"
-                            type="radio"
-                            value="color"
-                            name="frame-background-type"
-                            v-model="frameBackgroundType"
+                        <div class="flex flex-col sm:w-1/2">
+                          <label>{{ t('Frame preset') }}</label>
+                          <Combobox
+                            :items="allFramePresetOptions"
+                            v-model:value="selectedFramePresetKey"
+                            :button-label="t('Select frame preset')"
                           />
-                          <label for="frame-background-type-color">{{ t('Color') }}</label>
-                        </div>
-                        <div class="radio">
-                          <input
-                            id="frame-background-type-image"
-                            type="radio"
-                            value="image"
-                            name="frame-background-type"
-                            v-model="frameBackgroundType"
-                          />
-                          <label for="frame-background-type-image">{{ t('Image') }}</label>
                         </div>
                       </div>
-                      <input
-                        v-if="frameBackgroundType === 'color'"
-                        id="frame-bg-color"
-                        type="color"
-                        class="color-input mt-2"
-                        :aria-label="t('Background color')"
-                        v-model="frameStyle.backgroundColor"
-                      />
-                      <div v-else class="mt-2 flex flex-row items-center gap-2">
-                        <button
-                          id="frame-background-image-upload"
-                          class="icon-button flex flex-row items-center"
-                          @click="uploadFrameBackgroundImage"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="24"
-                            height="24"
-                            viewBox="0 0 24 24"
+                      <fieldset
+                        class="field-reveal flex flex-col gap-4"
+                        v-show="isGroupVisible(['frameText', 'framePosition'])"
+                      >
+                        <legend class="mb-2 block">{{ t('Caption') }}</legend>
+                        <div v-show="isFieldVisible('frameText')">
+                          <label for="frame-text" class="mb-2 block text-sm">{{ t('Text') }}</label>
+                          <textarea
+                            name="frame-text"
+                            class="text-input"
+                            id="frame-text"
+                            rows="2"
+                            :placeholder="defaultFrameText"
+                            v-model="frameText"
+                          />
+                        </div>
+                        <fieldset v-show="isFieldVisible('framePosition')">
+                          <legend class="mb-2 block text-sm">{{ t('Position') }}</legend>
+                          <div
+                            class="radio"
+                            v-for="position in ['top', 'bottom', 'right', 'left']"
+                            :key="position"
                           >
-                            <g
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              stroke-width="2"
+                            <input
+                              :id="'frameTextPosition-' + position"
+                              type="radio"
+                              name="frame-text-position"
+                              v-model="frameTextPosition"
+                              :value="position"
+                            />
+                            <label :for="'frameTextPosition-' + position">{{ t(position) }}</label>
+                          </div>
+                        </fieldset>
+                      </fieldset>
+                      <div
+                        class="field-reveal"
+                        v-show="
+                          isGroupVisible([
+                            'frameWidth',
+                            'frameTextColor',
+                            'frameBackground',
+                            'frameBorderColor',
+                            'frameBorderWidth',
+                            'frameBorderRadius',
+                            'framePadding',
+                            'frameFontSize',
+                            'frameFontFamily'
+                          ])
+                        "
+                      >
+                        <label class="mb-2 block">{{ t('Frame style') }}</label>
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <div
+                            v-if="
+                              isFieldVisible('frameWidth') &&
+                              (frameTextPosition === 'left' || frameTextPosition === 'right')
+                            "
+                          >
+                            <label for="frame-width" class="mb-1 block text-sm">{{
+                              t('Frame width')
+                            }}</label>
+                            <input
+                              id="frame-width"
+                              type="number"
+                              class="text-input"
+                              :min="FRAME_WIDTH_MIN"
+                              :max="FRAME_WIDTH_MAX"
+                              step="10"
+                              v-model.number="frameWidth"
+                              :aria-invalid="!isFrameWidthValid"
+                              aria-describedby="frame-width-error"
+                            />
+                            <p
+                              v-if="!isFrameWidthValid"
+                              id="frame-width-error"
+                              class="mt-1 text-sm font-normal text-red-600 dark:text-red-400"
                             >
-                              <path d="M14 3v4a1 1 0 0 0 1 1h4" />
-                              <path
-                                d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zm-5-10v6"
+                              {{
+                                t('Must be between {min} and {max} px', {
+                                  min: FRAME_WIDTH_MIN,
+                                  max: FRAME_WIDTH_MAX
+                                })
+                              }}
+                            </p>
+                          </div>
+                          <div v-show="isFieldVisible('frameTextColor')">
+                            <label for="frame-text-color" class="mb-1 block text-sm">{{
+                              t('Text color')
+                            }}</label>
+                            <input
+                              id="frame-text-color"
+                              type="color"
+                              class="color-input"
+                              v-model="frameStyle.textColor"
+                            />
+                          </div>
+                          <fieldset v-show="isFieldVisible('frameBackground')">
+                            <legend class="mb-1 block text-sm">{{ t('Background') }}</legend>
+                            <div class="flex flex-row items-center gap-4">
+                              <div class="radio">
+                                <input
+                                  id="frame-background-type-color"
+                                  type="radio"
+                                  value="color"
+                                  name="frame-background-type"
+                                  v-model="frameBackgroundType"
+                                />
+                                <label for="frame-background-type-color">{{ t('Color') }}</label>
+                              </div>
+                              <div class="radio">
+                                <input
+                                  id="frame-background-type-image"
+                                  type="radio"
+                                  value="image"
+                                  name="frame-background-type"
+                                  v-model="frameBackgroundType"
+                                />
+                                <label for="frame-background-type-image">{{ t('Image') }}</label>
+                              </div>
+                            </div>
+                            <input
+                              v-if="frameBackgroundType === 'color'"
+                              id="frame-bg-color"
+                              type="color"
+                              class="color-input mt-2"
+                              :aria-label="t('Background color')"
+                              v-model="frameStyle.backgroundColor"
+                            />
+                            <div v-else class="mt-2 flex flex-row items-center gap-2">
+                              <button
+                                id="frame-background-image-upload"
+                                class="icon-button flex flex-row items-center"
+                                @click="uploadFrameBackgroundImage"
+                              >
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="24"
+                                  height="24"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <g
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                  >
+                                    <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+                                    <path
+                                      d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zm-5-10v6"
+                                    />
+                                    <path d="M9.5 13.5L12 11l2.5 2.5" />
+                                  </g>
+                                </svg>
+                                <span>{{ t('Upload image') }}</span>
+                              </button>
+                              <img
+                                v-if="frameStyle.backgroundImage"
+                                :src="frameStyle.backgroundImage"
+                                :alt="t('Background image')"
+                                class="size-8 rounded border border-gray-300 object-cover dark:border-gray-600"
                               />
-                              <path d="M9.5 13.5L12 11l2.5 2.5" />
-                            </g>
-                          </svg>
-                          <span>{{ t('Upload image') }}</span>
-                        </button>
-                        <img
-                          v-if="frameStyle.backgroundImage"
-                          :src="frameStyle.backgroundImage"
-                          :alt="t('Background image')"
-                          class="size-8 rounded border border-gray-300 object-cover dark:border-gray-600"
-                        />
+                            </div>
+                          </fieldset>
+                          <div v-show="isFieldVisible('frameBorderColor')">
+                            <label for="frame-border-color" class="mb-1 block text-sm">{{
+                              t('Border color')
+                            }}</label>
+                            <input
+                              id="frame-border-color"
+                              type="color"
+                              class="color-input"
+                              v-model="frameStyle.borderColor"
+                            />
+                          </div>
+                          <div v-show="isFieldVisible('frameBorderWidth')">
+                            <label for="frame-border-width" class="mb-1 block text-sm">{{
+                              t('Border width')
+                            }}</label>
+                            <input
+                              id="frame-border-width"
+                              type="text"
+                              class="text-input"
+                              v-model="frameStyle.borderWidth"
+                              placeholder="1px"
+                            />
+                          </div>
+                          <div v-show="isFieldVisible('frameBorderRadius')">
+                            <label for="frame-border-radius" class="mb-1 block text-sm">{{
+                              t('Border radius')
+                            }}</label>
+                            <input
+                              id="frame-border-radius"
+                              type="text"
+                              class="text-input"
+                              v-model="frameStyle.borderRadius"
+                              placeholder="8px"
+                            />
+                          </div>
+                          <div v-show="isFieldVisible('framePadding')">
+                            <label for="frame-padding" class="mb-1 block text-sm">{{
+                              t('Padding')
+                            }}</label>
+                            <input
+                              id="frame-padding"
+                              type="text"
+                              class="text-input"
+                              v-model="frameStyle.padding"
+                              placeholder="16px"
+                            />
+                          </div>
+                          <div v-show="isFieldVisible('frameFontSize')">
+                            <label for="frame-font-size" class="mb-1 block text-sm">{{
+                              t('Font size')
+                            }}</label>
+                            <input
+                              id="frame-font-size"
+                              type="text"
+                              class="text-input"
+                              v-model="frameStyle.fontSize"
+                              :placeholder="`${PREVIEW_FRAME_FONT_SIZE}px`"
+                            />
+                          </div>
+                          <div class="sm:col-span-2" v-show="isFieldVisible('frameFontFamily')">
+                            <label for="frame-font-family" class="mb-1 block text-sm">{{
+                              t('Font family')
+                            }}</label>
+                            <FrameFontPicker
+                              id="frame-font-family"
+                              :model-value="frameStyle.fontFamily"
+                              :ungrouped="groupedFontOptions.ungrouped"
+                              :groups="groupedFontOptions.groups"
+                              @update:model-value="onFontFamilyChange"
+                            />
+                          </div>
+                        </div>
                       </div>
-                    </fieldset>
-                    <div v-show="isFieldVisible('frameBorderColor')">
-                      <label for="frame-border-color" class="mb-1 block text-sm">{{
-                        t('Border color')
-                      }}</label>
-                      <input
-                        id="frame-border-color"
-                        type="color"
-                        class="color-input"
-                        v-model="frameStyle.borderColor"
-                      />
-                    </div>
-                    <div v-show="isFieldVisible('frameBorderWidth')">
-                      <label for="frame-border-width" class="mb-1 block text-sm">{{
-                        t('Border width')
-                      }}</label>
-                      <input
-                        id="frame-border-width"
-                        type="text"
-                        class="text-input"
-                        v-model="frameStyle.borderWidth"
-                        placeholder="1px"
-                      />
-                    </div>
-                    <div v-show="isFieldVisible('frameBorderRadius')">
-                      <label for="frame-border-radius" class="mb-1 block text-sm">{{
-                        t('Border radius')
-                      }}</label>
-                      <input
-                        id="frame-border-radius"
-                        type="text"
-                        class="text-input"
-                        v-model="frameStyle.borderRadius"
-                        placeholder="8px"
-                      />
-                    </div>
-                    <div v-show="isFieldVisible('framePadding')">
-                      <label for="frame-padding" class="mb-1 block text-sm">{{
-                        t('Padding')
-                      }}</label>
-                      <input
-                        id="frame-padding"
-                        type="text"
-                        class="text-input"
-                        v-model="frameStyle.padding"
-                        placeholder="16px"
-                      />
-                    </div>
-                    <div v-show="isFieldVisible('frameFontSize')">
-                      <label for="frame-font-size" class="mb-1 block text-sm">{{
-                        t('Font size')
-                      }}</label>
-                      <input
-                        id="frame-font-size"
-                        type="text"
-                        class="text-input"
-                        v-model="frameStyle.fontSize"
-                        :placeholder="`${PREVIEW_FRAME_FONT_SIZE}px`"
-                      />
-                    </div>
-                    <div class="sm:col-span-2" v-show="isFieldVisible('frameFontFamily')">
-                      <label for="frame-font-family" class="mb-1 block text-sm">{{
-                        t('Font family')
-                      }}</label>
-                      <FrameFontPicker
-                        id="frame-font-family"
-                        :model-value="frameStyle.fontFamily"
-                        :ungrouped="groupedFontOptions.ungrouped"
-                        :groups="groupedFontOptions.groups"
-                        @update:model-value="onFontFamilyChange"
-                      />
                     </div>
                   </div>
                 </div>
-              </template>
+              </Transition>
             </section>
           </AccordionContent>
         </AccordionItem>
@@ -2791,6 +2825,7 @@ const updateDataFromModal = (newData: string) => {
                             xmlns="http://www.w3.org/2000/svg"
                             width="16"
                             height="16"
+                            class="rtl:-scale-x-100"
                             viewBox="0 0 24 24"
                           >
                             <!-- Icon from Tabler Icons by Paweł Kuna - https://github.com/tabler/tabler-icons/blob/master/LICENSE -->
@@ -2810,10 +2845,8 @@ const updateDataFromModal = (newData: string) => {
                           <BatchExportFieldsGuide />
                           <button
                             class="!ms-0 mt-4 flex items-center justify-center rounded-lg border-2 border-dashed border-gray-300 p-1 py-4 text-center text-input"
-                            :aria-label="t('Choose a CSV file containing data to encode')"
+                            :aria-label="`${t('Upload a CSV file')}. ${t('Choose a CSV file containing data to encode')}`"
                             @click="fileInput?.click()"
-                            @keyup.enter="fileInput?.click()"
-                            @keyup.space="fileInput?.click()"
                             @dragover.prevent
                             @drop.prevent="onBatchInputFileUpload"
                           >
@@ -2911,17 +2944,22 @@ const updateDataFromModal = (newData: string) => {
                                 <div class="mt-2 flex items-center justify-between">
                                   <button
                                     class="rounded bg-gray-200 px-2 py-1 text-gray-700 disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:disabled:opacity-60"
+                                    :aria-label="t('Previous row')"
                                     :disabled="previewRowIndex === 0"
                                     @click="previewRowIndex--"
                                   >
                                     &lt;
                                   </button>
-                                  <span class="text-xs text-gray-500 dark:text-gray-400"
+                                  <span
+                                    class="text-xs text-gray-500 dark:text-gray-400"
+                                    aria-live="polite"
+                                    aria-atomic="true"
                                     >{{ previewRowIndex + 1 }} /
                                     {{ dataStringsFromCsv.length }}</span
                                   >
                                   <button
                                     class="rounded bg-gray-200 px-2 py-1 text-gray-700 disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:disabled:opacity-60"
+                                    :aria-label="t('Next row')"
                                     :disabled="previewRowIndex === dataStringsFromCsv.length - 1"
                                     @click="previewRowIndex++"
                                   >
@@ -3469,7 +3507,7 @@ const updateDataFromModal = (newData: string) => {
 
   <!-- Fallback modal for manual copy in Safari -->
   <CopyImageModal
-    v-if="showSafariCopyImageModal"
+    :open="showSafariCopyImageModal"
     :is-loading="copyModalIsLoading"
     :image-src="copyModalImageSrc"
     @close="closeCopyModal"
@@ -3515,9 +3553,38 @@ const updateDataFromModal = (newData: string) => {
   animation: field-slide-in 0.28s ease both;
 }
 
+/* The frame settings open and close in step with the preview (FrameTransition). */
+.expand {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.expand-enter-active,
+.expand-leave-active {
+  transition:
+    grid-template-rows 0.3s ease,
+    opacity 0.3s ease;
+}
+
+.expand-enter-active > *,
+.expand-leave-active > * {
+  overflow: hidden;
+}
+
+.expand-enter-from,
+.expand-leave-to {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mode-animating .field-reveal {
     animation: none;
+  }
+
+  .expand-enter-active,
+  .expand-leave-active {
+    transition: none;
   }
 }
 </style>

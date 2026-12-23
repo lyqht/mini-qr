@@ -89,6 +89,8 @@ test.describe('Frame caption settings', () => {
 
     await expect.poll(renderedFrameWidth).toBeLessThanOrEqual(450)
     const header = page.getByRole('button', { name: /frame settings/i })
+    // Where the column settles, once the frame has finished opening.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
     const xBefore = (await header.boundingBox())!.x
 
     await page.locator('#frame-width').fill('800')
@@ -97,6 +99,27 @@ test.describe('Frame caption settings', () => {
 
     const xAfter = (await header.boundingBox())!.x
     expect(Math.abs(xAfter - xBefore)).toBeLessThan(2)
+  })
+
+  test('turning the frame on and off again midway leaves the preview as it was', async ({
+    page
+  }) => {
+    await openFrameSettings(page)
+    await expect(page.locator('#show-frame')).toBeVisible()
+    const preview = page.locator('#main-content [data-preview-qr]')
+    const before = await preview.boundingBox()
+
+    // Clicked in the page, so that each click lands while the last one still animates.
+    await page.evaluate(async () => {
+      for (let i = 0; i < 4; i++) {
+        document.getElementById('show-frame')!.click()
+        await new Promise((resolve) => setTimeout(resolve, 60))
+      }
+    })
+
+    await expect(page.locator('#frame-text')).toHaveCount(0)
+    await expect(preview).toHaveCount(1)
+    await expect.poll(() => preview.boundingBox()).toEqual(before)
   })
 
   test('a frame preset brings its caption and position, and the next one replaces them', async ({

@@ -5,10 +5,17 @@ import QRCodeScan from '@/components/QRCodeScan.vue'
 import QRCodeCreate from '@/components/QRCodeCreate.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import useDarkModePreference from '@/utils/useDarkModePreference'
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { getLanguageTag, getTextDirection } from '@/utils/language'
+import { computed, ref, onMounted, onUnmounted, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+watchEffect(() => {
+  document.documentElement.lang = getLanguageTag(locale.value)
+  document.documentElement.dir = getTextDirection(locale.value)
+})
+
 const { isDarkMode, isDarkModePreferenceSetBySystem, toggleDarkModePreference } =
   useDarkModePreference()
 
@@ -94,6 +101,7 @@ const isModeToggleDisabled = computed(() => {
                 : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
             ]"
             @click="setAppMode(AppMode.Create)"
+            :aria-pressed="appMode === AppMode.Create"
             :disabled="isModeToggleDisabled"
             :aria-label="t('Switch to Create Mode')"
           >
@@ -113,6 +121,7 @@ const isModeToggleDisabled = computed(() => {
                 : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
             ]"
             @click="setAppMode(AppMode.Scan)"
+            :aria-pressed="appMode === AppMode.Scan"
             :disabled="isModeToggleDisabled"
             :aria-label="t('Switch to Scan Mode')"
           >
@@ -191,19 +200,21 @@ const isModeToggleDisabled = computed(() => {
       class="scroll-header-container fixed inset-x-0 top-0 z-50 md:hidden"
       :class="{ 'header-collapsed': isHeaderCollapsed }"
     >
+      <h1 class="sr-only">MiniQR</h1>
       <div class="flex justify-center">
         <div
           class="relative flex items-center gap-1 rounded-lg border border-zinc-300 bg-zinc-100 p-1 shadow-lg transition-all duration-300 dark:border-zinc-700 dark:bg-zinc-800 dark:shadow-slate-800"
         >
           <button
             :class="[
-              'flex items-center gap-1 rounded-md px-2 py-1 text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-zinc-700 dark:focus-visible:ring-zinc-200',
+              'tap-area-y relative flex items-center gap-1 rounded-md px-2 py-1 text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-zinc-700 dark:focus-visible:ring-zinc-200',
               appMode === AppMode.Create
                 ? 'bg-white text-zinc-900 shadow dark:bg-zinc-700 dark:text-zinc-100'
                 : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100',
               isHeaderCollapsed ? 'py-0.5 text-xs' : 'py-1 text-sm'
             ]"
             @click="setAppMode(AppMode.Create)"
+            :aria-pressed="appMode === AppMode.Create"
             :disabled="isModeToggleDisabled"
             :aria-label="t('Switch to Create Mode')"
           >
@@ -222,13 +233,14 @@ const isModeToggleDisabled = computed(() => {
           </button>
           <button
             :class="[
-              'flex items-center gap-1 rounded-md px-2 py-1 text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-zinc-700 dark:focus-visible:ring-zinc-200',
+              'tap-area-y relative flex items-center gap-1 rounded-md px-2 py-1 text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-zinc-700 dark:focus-visible:ring-zinc-200',
               appMode === AppMode.Scan
                 ? 'bg-white text-zinc-900 shadow dark:bg-zinc-700 dark:text-zinc-100'
                 : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100',
               isHeaderCollapsed ? 'py-0.5 text-xs' : 'py-1 text-sm'
             ]"
             @click="setAppMode(AppMode.Scan)"
+            :aria-pressed="appMode === AppMode.Scan"
             :disabled="isModeToggleDisabled"
             :aria-label="t('Switch to Scan Mode')"
           >
@@ -257,7 +269,7 @@ const isModeToggleDisabled = computed(() => {
     </div>
 
     <div
-      class="relative grid min-h-screen place-items-center items-start bg-white p-8 pt-16 dark:bg-zinc-900 md:px-6 md:pb-6 md:pt-4"
+      class="relative grid min-h-screen place-items-center items-start bg-white p-8 pt-16 dark:bg-zinc-900 md:px-6 md:pb-20 md:pt-4"
     >
       <!-- Main content area with conditional rendering based on app mode -->
       <div class="w-full lg:w-5/6">

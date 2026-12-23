@@ -62,7 +62,11 @@ function select(font: FontOption) {
         <ChevronsUpDown class="size-4 shrink-0 opacity-50" />
       </Button>
     </PopoverTrigger>
-    <PopoverContent class="w-[--radix-popover-trigger-width] p-0" align="start">
+    <PopoverContent
+      class="w-[--radix-popover-trigger-width] p-0"
+      align="start"
+      :aria-label="t('Font family')"
+    >
       <Command
         :filter-function="filterByLabel"
         class="bg-zinc-50 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"

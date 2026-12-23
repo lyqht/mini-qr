@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { DialogContent } from 'radix-vue'
+import { DialogTitle, Modal } from '@/components/ui/dialog'
 import {
   detectDataType,
   generateEmailData,
@@ -572,15 +574,13 @@ const closeModal = () => {
 </script>
 
 <template>
-  <div
-    class="fixed inset-0 z-[1000] flex items-start justify-center overflow-y-auto bg-black/40 pt-4 shadow-lg md:items-center md:pt-0"
-    v-if="showModal"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="data-to-encode-modal-title"
-    @click.self="closeModal"
+  <Modal
+    :open="showModal"
+    class="z-[1000] items-start overflow-y-auto bg-black/40 pt-4 md:items-center md:pt-0"
+    @close="closeModal"
   >
-    <div
+    <DialogContent
+      :aria-describedby="undefined"
       class="relative mb-4 flex min-h-[200px] w-[90%] max-w-full flex-col rounded-lg bg-white p-8 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 md:mb-0 md:max-h-[85vh] md:max-w-[650px]"
     >
       <!-- Header -->
@@ -597,9 +597,9 @@ const closeModal = () => {
             />
           </svg>
         </button>
-        <h2 id="data-to-encode-modal-title" class="px-2 text-center text-xl font-semibold">
+        <DialogTitle class="px-2 text-center text-xl leading-7 tracking-normal">
           {{ t('Data to encode') }}
-        </h2>
+        </DialogTitle>
         <button
           @click="fillWithExampleData"
           class="secondary-button place-self-start justify-self-end"
@@ -1282,8 +1282,8 @@ const closeModal = () => {
       <div class="mt-4 flex justify-end gap-2 border-t border-gray-200 pt-4 dark:border-zinc-700">
         <button @click="generateDataString" class="button">{{ t('Save') }}</button>
       </div>
-    </div>
-  </div>
+    </DialogContent>
+  </Modal>
 </template>
 
 <style scoped>
