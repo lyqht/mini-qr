@@ -144,8 +144,14 @@ const isModeToggleDisabled = computed(() => {
           :aria-label="t('Toggle dark mode')"
         >
           <span v-if="isDarkModePreferenceSetBySystem">
-            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
-              <g fill="#abcabc">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="text-[#46575a] dark:text-[#abcbca]"
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+            >
+              <g fill="currentColor">
                 <path d="M12 16a4 4 0 0 0 0-8z" />
                 <path
                   fill-rule="evenodd"
@@ -184,7 +190,7 @@ const isModeToggleDisabled = computed(() => {
               height="28"
             >
               <path
-                fill="#abcbca"
+                fill="#46575a"
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
