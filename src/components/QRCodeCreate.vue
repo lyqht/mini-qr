@@ -857,7 +857,7 @@ const frameStyle = ref<FrameStyle>({
   padding: '16px'
 })
 
-const selectedFramePresetKey = ref<string>(getEnv('VITE_FRAME_PRESET') || defaultFramePreset.name)
+const selectedFramePresetKey = ref<string>(defaultFramePreset.name)
 
 function toFrameStyle(style: Partial<FrameStyle>): FrameStyle {
   return {

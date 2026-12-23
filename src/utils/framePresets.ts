@@ -152,7 +152,7 @@ export interface FramePreset {
 }
 
 export const plainFramePreset: FramePreset = {
-  name: 'Default Frame',
+  name: 'Plain',
   style: {
     textColor: '#000000',
     backgroundColor: '#ffffff',
@@ -164,7 +164,7 @@ export const plainFramePreset: FramePreset = {
 }
 
 export const darkFramePreset: FramePreset = {
-  name: 'Dark Frame',
+  name: 'Plain dark',
   style: {
     textColor: '#ffffff',
     backgroundColor: '#000000',
@@ -175,36 +175,9 @@ export const darkFramePreset: FramePreset = {
   }
 }
 
-export const borderlessFramePreset: FramePreset = {
-  name: 'Borderless Frame',
-  style: {
-    textColor: '#000000',
-    backgroundColor: '#ffffff',
-    borderColor: '#ffffff',
-    borderWidth: '0px',
-    borderRadius: '0px',
-    padding: '16px'
-  }
-}
-
 // Each has its own caption (a translation key), font and caption position. They
 // follow signs and labels in common use, without any brand's logo or name.
 export const captionFramePresets: FramePreset[] = [
-  {
-    name: 'Wedding Frame',
-    text: 'Capture the love',
-    position: 'top',
-    style: {
-      textColor: '#3f3f46',
-      backgroundColor: '#fffaf5',
-      borderColor: '#d6b48a',
-      borderWidth: '1px',
-      borderRadius: '0px',
-      padding: '24px',
-      fontSize: '24px',
-      fontFamily: "'Pacifico', cursive"
-    }
-  },
   {
     name: 'Menu Frame',
     text: 'View our menu',
@@ -279,13 +252,27 @@ export const captionFramePresets: FramePreset[] = [
       fontSize: '20px',
       fontFamily: "'Poppins', sans-serif"
     }
+  },
+  {
+    name: 'Wedding Frame',
+    text: 'Capture the love',
+    position: 'top',
+    style: {
+      textColor: '#3f3f46',
+      backgroundColor: '#fffaf5',
+      borderColor: '#d6b48a',
+      borderWidth: '1px',
+      borderRadius: '0px',
+      padding: '24px',
+      fontSize: '24px',
+      fontFamily: "'Pacifico', cursive"
+    }
   }
 ]
 
 export const builtInFramePresets: FramePreset[] = [
   plainFramePreset,
   darkFramePreset,
-  borderlessFramePreset,
   ...captionFramePresets
 ]
 
@@ -302,8 +289,19 @@ function parseFramePresetsFromEnv(envVal?: string): FramePreset[] | undefined {
 const envFramePresets = parseFramePresetsFromEnv(getEnv('VITE_FRAME_PRESETS'))
 export const allFramePresets: FramePreset[] = envFramePresets ?? builtInFramePresets
 
+// So that VITE_FRAME_PRESET keeps working with the names used up to v0.35.0.
+const RENAMED_FRAME_PRESETS: Record<string, string> = {
+  'Default Frame': 'Plain',
+  'Dark Frame': 'Plain dark'
+}
+
+const findFramePreset = (name = '') => allFramePresets.find((p) => p.name === name)
+
+const envFramePresetName = getEnv('VITE_FRAME_PRESET')
 export const defaultFramePreset: FramePreset =
-  allFramePresets.find((p) => p.name === getEnv('VITE_FRAME_PRESET')) ?? allFramePresets[0]
+  findFramePreset(envFramePresetName) ??
+  findFramePreset(RENAMED_FRAME_PRESETS[envFramePresetName ?? '']) ??
+  allFramePresets[0]
 
 export const VALID_FRAME_POSITIONS = ['top', 'bottom', 'left', 'right'] as const
 
