@@ -87,7 +87,7 @@ test.describe('Simple Mode', () => {
     await expect(page.getByRole('checkbox', { name: 'Frame preset' })).toBeVisible()
 
     // Pin a single frame sub-field, then confirm only it shows in the column.
-    await page.getByRole('checkbox', { name: 'Caption', exact: true }).check()
+    await page.getByRole('checkbox', { name: 'Text', exact: true }).check()
     await page.getByRole('button', { name: 'Done' }).click()
 
     // Enabling the frame in the panel also enabled it on the QR code.
@@ -95,6 +95,23 @@ test.describe('Simple Mode', () => {
     await expect(page.locator('#frame-text')).toBeVisible()
     // A frame field that was not pinned stays hidden.
     await expect(page.locator('#frame-text-color')).toBeHidden()
+  })
+
+  test('groups the fields like the settings', async ({ page }) => {
+    const settings = page.locator('#settings')
+    await page.getByRole('button', { name: /frame settings/i }).click()
+    await page.locator('#show-frame').check()
+    await expect(settings.locator('h4')).toHaveCount(6)
+    const titles = await settings.locator('h4').allTextContents()
+
+    await simpleToggle(page).click()
+    await page.locator('#customize-fields-button').click()
+    const panel = page.getByRole('dialog')
+    // The panel lists the QR code settings before the frame settings.
+    await expect(panel.locator('h4')).toHaveText([...titles.slice(2), ...titles.slice(0, 2)])
+    await expect(
+      panel.getByRole('group', { name: 'Logo', exact: true }).getByRole('checkbox')
+    ).toHaveCount(3)
   })
 
   test('reset to data only clears pinned fields', async ({ page }) => {
@@ -114,7 +131,7 @@ test.describe('Simple Mode', () => {
     await simpleToggle(page).click()
     await page.locator('#customize-fields-button').click()
     await page.getByRole('checkbox', { name: 'Add frame' }).check()
-    await page.getByRole('checkbox', { name: 'Caption', exact: true }).check()
+    await page.getByRole('checkbox', { name: 'Text', exact: true }).check()
     await page.getByRole('button', { name: 'Done' }).click()
     // Frame section is showing now.
     await expect(page.getByRole('button', { name: /frame settings/i })).toBeVisible()

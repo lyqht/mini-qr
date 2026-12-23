@@ -824,6 +824,9 @@ const frameTextPosition = ref<'top' | 'bottom' | 'left' | 'right'>('bottom')
 const FRAME_WIDTH_MIN = 250
 const FRAME_WIDTH_MAX = 800
 const frameWidth = ref(400)
+const hasSideCaption = computed(
+  () => frameTextPosition.value === 'left' || frameTextPosition.value === 'right'
+)
 const isFrameWidthValid = computed(
   () =>
     typeof frameWidth.value === 'number' &&
@@ -854,7 +857,7 @@ const frameStyle = ref<FrameStyle>({
   padding: '16px'
 })
 
-const selectedFramePresetKey = ref<string>(getEnv('VITE_FRAME_PRESET') || defaultFramePreset.name)
+const selectedFramePresetKey = ref<string>(defaultFramePreset.name)
 
 function toFrameStyle(style: Partial<FrameStyle>): FrameStyle {
   return {
@@ -2459,7 +2462,7 @@ const updateDataFromModal = (newData: string) => {
               <Transition name="expand">
                 <div v-if="showFrame" class="expand !mt-0">
                   <div class="min-h-0">
-                    <div class="space-y-4 pt-4">
+                    <div class="flex flex-col gap-8 pt-4">
                       <div
                         class="field-reveal flex flex-col sm:flex-row sm:items-center sm:gap-8"
                         v-show="isFieldVisible('framePreset')"
@@ -2473,11 +2476,19 @@ const updateDataFromModal = (newData: string) => {
                           />
                         </div>
                       </div>
-                      <fieldset
-                        class="field-reveal flex flex-col gap-4"
-                        v-show="isGroupVisible(['frameText', 'framePosition'])"
+                      <SettingsGroup
+                        :title="t('Caption')"
+                        class="field-reveal"
+                        v-show="
+                          isGroupVisible([
+                            'frameText',
+                            'framePosition',
+                            'frameTextColor',
+                            'frameFontSize',
+                            'frameFontFamily'
+                          ])
+                        "
                       >
-                        <legend class="mb-2 block">{{ t('Caption') }}</legend>
                         <div v-show="isFieldVisible('frameText')">
                           <label for="frame-text" class="mb-2 block text-sm">{{ t('Text') }}</label>
                           <textarea
@@ -2490,47 +2501,85 @@ const updateDataFromModal = (newData: string) => {
                           />
                         </div>
                         <fieldset v-show="isFieldVisible('framePosition')">
-                          <legend class="mb-2 block text-sm">{{ t('Position') }}</legend>
-                          <div
-                            class="radio"
-                            v-for="position in ['top', 'bottom', 'right', 'left']"
-                            :key="position"
-                          >
-                            <input
-                              :id="'frameTextPosition-' + position"
-                              type="radio"
-                              name="frame-text-position"
-                              v-model="frameTextPosition"
-                              :value="position"
-                            />
-                            <label :for="'frameTextPosition-' + position">{{ t(position) }}</label>
+                          <legend>{{ t('Position') }}</legend>
+                          <div class="radio-row mt-1">
+                            <div
+                              class="radio"
+                              v-for="position in ['top', 'bottom', 'right', 'left']"
+                              :key="position"
+                            >
+                              <input
+                                :id="'frameTextPosition-' + position"
+                                type="radio"
+                                name="frame-text-position"
+                                v-model="frameTextPosition"
+                                :value="position"
+                              />
+                              <label :for="'frameTextPosition-' + position">{{
+                                t(position)
+                              }}</label>
+                            </div>
                           </div>
                         </fieldset>
-                      </fieldset>
-                      <div
+                        <div
+                          class="grid grid-cols-1 gap-4 sm:grid-cols-2"
+                          v-show="
+                            isGroupVisible(['frameTextColor', 'frameFontSize', 'frameFontFamily'])
+                          "
+                        >
+                          <div v-show="isFieldVisible('frameTextColor')">
+                            <label for="frame-text-color" class="mb-1 block text-sm">{{
+                              t('Text color')
+                            }}</label>
+                            <input
+                              id="frame-text-color"
+                              type="color"
+                              class="color-input"
+                              v-model="frameStyle.textColor"
+                            />
+                          </div>
+                          <div v-show="isFieldVisible('frameFontSize')">
+                            <label for="frame-font-size" class="mb-1 block text-sm">{{
+                              t('Font size')
+                            }}</label>
+                            <input
+                              id="frame-font-size"
+                              type="text"
+                              class="text-input"
+                              v-model="frameStyle.fontSize"
+                              :placeholder="`${PREVIEW_FRAME_FONT_SIZE}px`"
+                            />
+                          </div>
+                          <div class="sm:col-span-2" v-show="isFieldVisible('frameFontFamily')">
+                            <label for="frame-font-family" class="mb-1 block text-sm">{{
+                              t('Font family')
+                            }}</label>
+                            <FrameFontPicker
+                              id="frame-font-family"
+                              :model-value="frameStyle.fontFamily"
+                              :ungrouped="groupedFontOptions.ungrouped"
+                              :groups="groupedFontOptions.groups"
+                              @update:model-value="onFontFamilyChange"
+                            />
+                          </div>
+                        </div>
+                      </SettingsGroup>
+                      <SettingsGroup
+                        :title="t('Frame style')"
                         class="field-reveal"
                         v-show="
+                          (isFieldVisible('frameWidth') && hasSideCaption) ||
                           isGroupVisible([
-                            'frameWidth',
-                            'frameTextColor',
                             'frameBackground',
                             'frameBorderColor',
                             'frameBorderWidth',
                             'frameBorderRadius',
-                            'framePadding',
-                            'frameFontSize',
-                            'frameFontFamily'
+                            'framePadding'
                           ])
                         "
                       >
-                        <label class="mb-2 block">{{ t('Frame style') }}</label>
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                          <div
-                            v-if="
-                              isFieldVisible('frameWidth') &&
-                              (frameTextPosition === 'left' || frameTextPosition === 'right')
-                            "
-                          >
+                          <div v-if="isFieldVisible('frameWidth') && hasSideCaption">
                             <label for="frame-width" class="mb-1 block text-sm">{{
                               t('Frame width')
                             }}</label>
@@ -2557,17 +2606,6 @@ const updateDataFromModal = (newData: string) => {
                                 })
                               }}
                             </p>
-                          </div>
-                          <div v-show="isFieldVisible('frameTextColor')">
-                            <label for="frame-text-color" class="mb-1 block text-sm">{{
-                              t('Text color')
-                            }}</label>
-                            <input
-                              id="frame-text-color"
-                              type="color"
-                              class="color-input"
-                              v-model="frameStyle.textColor"
-                            />
                           </div>
                           <fieldset v-show="isFieldVisible('frameBackground')">
                             <legend class="mb-1 block text-sm">{{ t('Background') }}</legend>
@@ -2684,32 +2722,8 @@ const updateDataFromModal = (newData: string) => {
                               placeholder="16px"
                             />
                           </div>
-                          <div v-show="isFieldVisible('frameFontSize')">
-                            <label for="frame-font-size" class="mb-1 block text-sm">{{
-                              t('Font size')
-                            }}</label>
-                            <input
-                              id="frame-font-size"
-                              type="text"
-                              class="text-input"
-                              v-model="frameStyle.fontSize"
-                              :placeholder="`${PREVIEW_FRAME_FONT_SIZE}px`"
-                            />
-                          </div>
-                          <div class="sm:col-span-2" v-show="isFieldVisible('frameFontFamily')">
-                            <label for="frame-font-family" class="mb-1 block text-sm">{{
-                              t('Font family')
-                            }}</label>
-                            <FrameFontPicker
-                              id="frame-font-family"
-                              :model-value="frameStyle.fontFamily"
-                              :ungrouped="groupedFontOptions.ungrouped"
-                              :groups="groupedFontOptions.groups"
-                              @update:model-value="onFontFamilyChange"
-                            />
-                          </div>
                         </div>
-                      </div>
+                      </SettingsGroup>
                     </div>
                   </div>
                 </div>
@@ -2763,7 +2777,7 @@ const updateDataFromModal = (newData: string) => {
                     <!-- Data to encode area -->
                     <div class="w-full sm:grow">
                       <!-- Header row: Label + Mode Toggles + Batch Options -->
-                      <div class="mb-2 flex items-center gap-4">
+                      <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
                         <label for="data">{{ t('Data to encode') }}</label>
                         <!-- Mode Toggle Buttons -->
                         <div class="flex grow items-center gap-2">
@@ -2791,14 +2805,6 @@ const updateDataFromModal = (newData: string) => {
                           >
                             {{ $t('Batch export') }}
                           </button>
-                          <!-- Batch specific options -->
-                          <div
-                            v-if="exportMode === ExportMode.Batch"
-                            :class="[
-                              'flex grow items-center justify-end gap-2',
-                              dataStringsFromCsv.length > 0 && 'opacity-80'
-                            ]"
-                          ></div>
                         </div>
                       </div>
                       <!-- Single Mode Input -->
@@ -3062,7 +3068,7 @@ const updateDataFromModal = (newData: string) => {
                   v-show="isFieldVisible('qrShape')"
                 >
                   <legend>{{ t('QR code shape') }}</legend>
-                  <div class="mt-1 flex flex-row flex-wrap items-center gap-x-4">
+                  <div class="radio-row mt-1">
                     <div
                       class="flex flex-row items-center"
                       v-for="option in QR_SHAPES"

@@ -64,7 +64,7 @@ You can use either the full `VITE_*` name or the short name. If you build the im
 | `VITE_DEFAULT_PRESET`                    | `DEFAULT_PRESET`                    | Name of the default QR code style preset (e.g., `"Plain"`, `"lyqht"`)                                                                                                                     | `""`      |
 | `VITE_DEFAULT_DATA_TO_ENCODE`            | `DEFAULT_DATA`                      | Default text/URL pre-filled in the QR code input field when the app loads                                                                                                                 | `""`      |
 | `VITE_QR_CODE_PRESETS`                   | `PRESETS`                           | JSON array of custom QR code presets. See [Custom Presets](#custom-presets) below                                                                                                         | `"[]"`    |
-| `VITE_FRAME_PRESET`                      | `FRAME_PRESET`                      | Name of the default frame preset to apply (e.g., `"Default Frame"`)                                                                                                                       | `""`      |
+| `VITE_FRAME_PRESET`                      | `FRAME_PRESET`                      | Name of the default frame preset to apply (e.g., `"Plain dark"`)                                                                                                                          | `""`      |
 | `VITE_FRAME_PRESETS`                     | `FRAME_PRESETS`                     | JSON array of custom frame presets. See [Custom Presets](#custom-presets) below                                                                                                           | `"[]"`    |
 | `VITE_DISABLE_LOCAL_STORAGE`             | `DISABLE_LOCAL_STORAGE`             | Set to `"true"` to stop the app from saving designs in the browser and restoring them on startup                                                                                          | `"false"` |
 | `VITE_QR_CREATE_SIMPLE_FULL_MODE_TOGGLE` | `QR_CREATE_SIMPLE_FULL_MODE_TOGGLE` | Set to `"true"` to show the Simple/Full view toggle and the "Customize fields" button                                                                                                     | `"false"` |
@@ -77,6 +77,8 @@ You can use either the full `VITE_*` name or the short name. If you build the im
 The default QR code preset is now Plain, a black-and-white square code. If you haven't set `DEFAULT_PRESET`, new visitors see Plain instead of the green design with the sun logo. To keep that design, set `DEFAULT_PRESET=lyqht`.
 
 If you set `DEFAULT_LOGO` without `DEFAULT_PRESET`, your logo now goes on Plain. A `DEFAULT_PRESET` you already set keeps working, including the old name `Default (lyqht)`.
+
+The frame presets `Default Frame` and `Dark Frame` are now `Plain` and `Plain dark`. A `FRAME_PRESET` set to an old name keeps working. `Borderless Frame` was removed, so `FRAME_PRESET=Borderless Frame` now gives `Plain`.
 
 ### Serving at a sub-path
 
