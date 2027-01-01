@@ -98,7 +98,7 @@ const isModeToggleDisabled = computed(() => {
             :class="[
               'flex items-center gap-1 rounded-md px-2 py-1 text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-zinc-700 dark:focus-visible:ring-zinc-200 md:gap-2 md:px-3 md:py-1.5 md:text-base',
               appMode === AppMode.Create
-                ? 'bg-white text-zinc-900 shadow dark:bg-zinc-700 dark:text-zinc-100'
+                ? 'selected shadow'
                 : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
             ]"
             @click="setAppMode(AppMode.Create)"
@@ -118,7 +118,7 @@ const isModeToggleDisabled = computed(() => {
             :class="[
               'flex items-center gap-1 rounded-md px-2 py-1 text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-zinc-700 dark:focus-visible:ring-zinc-200 md:gap-2 md:px-3 md:py-1.5 md:text-base',
               appMode === AppMode.Scan
-                ? 'bg-white text-zinc-900 shadow dark:bg-zinc-700 dark:text-zinc-100'
+                ? 'selected shadow'
                 : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
             ]"
             @click="setAppMode(AppMode.Scan)"
@@ -146,7 +146,7 @@ const isModeToggleDisabled = computed(() => {
           <span v-if="isDarkModePreferenceSetBySystem">
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              class="text-[#46575a] dark:text-[#abcbca]"
+              class="text-brand dark:text-brand-light"
               width="28"
               height="28"
               viewBox="0 0 24 24"
@@ -216,7 +216,7 @@ const isModeToggleDisabled = computed(() => {
             :class="[
               'tap-area-y relative flex items-center gap-1 rounded-md px-2 py-1 text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-zinc-700 dark:focus-visible:ring-zinc-200',
               appMode === AppMode.Create
-                ? 'bg-white text-zinc-900 shadow dark:bg-zinc-700 dark:text-zinc-100'
+                ? 'selected shadow'
                 : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100',
               isHeaderCollapsed ? 'py-0.5 text-xs' : 'py-1 text-sm'
             ]"
@@ -242,7 +242,7 @@ const isModeToggleDisabled = computed(() => {
             :class="[
               'tap-area-y relative flex items-center gap-1 rounded-md px-2 py-1 text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-zinc-700 dark:focus-visible:ring-zinc-200',
               appMode === AppMode.Scan
-                ? 'bg-white text-zinc-900 shadow dark:bg-zinc-700 dark:text-zinc-100'
+                ? 'selected shadow'
                 : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100',
               isHeaderCollapsed ? 'py-0.5 text-xs' : 'py-1 text-sm'
             ]"

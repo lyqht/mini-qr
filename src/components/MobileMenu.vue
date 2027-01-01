@@ -136,7 +136,7 @@ onUnmounted(() => {
             {{ isLoadingChangelog ? '...' : version }}
             <span
               v-if="hasUnseenChangelog"
-              class="absolute -right-1 -top-1 block size-2.5 rounded-full bg-[#abcbca] ring-2 ring-white dark:ring-zinc-800"
+              class="absolute -right-1 -top-1 block size-2.5 rounded-full bg-brand-light ring-2 ring-white dark:ring-zinc-800"
               aria-hidden="true"
             ></span>
           </button>
