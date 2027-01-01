@@ -173,13 +173,15 @@ function isGroupVisible(keys: readonly SimpleFieldKey[]): boolean {
   return viewMode.value === 'full' || keys.some((k) => simpleFields.value.includes(k))
 }
 
+const showFrame = ref(false)
+
 // The frame accordion section appears in simple mode when at least one frame
 // field is pinned, or when the frame is enabled (so it stays manageable).
 const isFrameSectionVisible = computed(() => isGroupVisible(FRAME_FIELD_KEYS) || showFrame.value)
 
 // Auto-open the frame section in simple mode once it becomes visible, and drop
-// it from the open set whenever it is hidden. (Not immediate — showFrame is
-// declared later, and the initial full-mode default is already correct.)
+// it from the open set whenever it is hidden. (Not immediate — the initial
+// full-mode default is already correct.)
 watch(isFrameSectionVisible, (visible) => {
   if (!visible) {
     openAccordionItems.value = openAccordionItems.value.filter((i) => i !== 'frame-settings')
@@ -805,7 +807,6 @@ watch(frameWidth, () => {
     frameCaptionWidth.value = frameWidth.value - PREVIEW_QRCODE_DIM_UNIT
   }
 })
-const showFrame = ref(false)
 
 // Cap the framed preview's layout footprint (via FitScaleBox) so wide side
 // captions can't grow the (content-sized) preview column, push the settings
@@ -878,7 +879,7 @@ function applyFrameFromPreset(frame?: QRCodeFrameConfig) {
   showFrame.value = true
   frameText.value = frame.text || defaultFrameText.value
   frameTextPosition.value = frame.position || 'bottom'
-  frameStyle.value = toFrameStyle(frame.style)
+  frameStyle.value = toFrameStyle(frame.style ?? {})
   loadFrameFont(frame.style?.fontFamily)
 }
 
