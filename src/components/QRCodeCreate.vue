@@ -280,8 +280,8 @@ watch(
   { immediate: true }
 )
 const image = ref()
+// The export size. The code is square: the saved config's height is the same.
 const width = ref()
-const height = ref()
 const margin = ref()
 const showMarginHint = ref(false)
 const imageMargin = ref()
@@ -409,7 +409,7 @@ const qrCodeProps = computed<StyledQRCodeProps>(() => ({
   data: previewData.value,
   image: image.value,
   width: width.value,
-  height: height.value,
+  height: width.value,
   margin: margin.value,
   dotsOptions: dotsOptions.value,
   cornersSquareOptions: cornersSquareOptions.value,
@@ -525,7 +525,7 @@ const logoShape = ref<LogoShape | null>()
 // code's width), and no less than the preview's.
 const svgLogoSize = computed(() => {
   if (!image.value || !isSvgLogo(image.value)) return 0
-  const exportSize = Math.max(Number(width.value) || 0, Number(height.value) || 0)
+  const exportSize = Number(width.value) || 0
   return Math.max(exportSize / 2, PREVIEW_QRCODE_DIM_UNIT)
 })
 async function loadLogoShape() {
@@ -765,7 +765,7 @@ function exportModules(count: number) {
 }
 const exportPxPerModule = computed(() => {
   const count = qrCapacity.value.moduleCount
-  const size = Math.min(Number(width.value) || 0, Number(height.value) || 0)
+  const size = Number(width.value) || 0
   if (!count || !size) return null
   return size / exportModules(count)
 })
@@ -939,8 +939,9 @@ function applySelectedPresetToState() {
   // while changing the visual style. The QR preview will show default text if empty.
 
   image.value = preset.image
-  width.value = preset.width
-  height.value = preset.height
+  // The code was always drawn at the smaller of a config's width and height.
+  const sizes = [preset.width, preset.height].filter((n) => typeof n === 'number')
+  width.value = sizes.length > 0 ? Math.min(...sizes) : preset.width
   margin.value = preset.margin
   imageMargin.value = preset.imageOptions.margin
   imageSize.value = preset.imageOptions.imageSize
@@ -1128,12 +1129,12 @@ const exportDisabledReason = computed(() =>
 
 /**
  * Calculates the dimensions for QR code export
- * The QR is square, so it is exported at the smaller of the configured width and height.
+ * The QR is square, so it is exported at the configured width on each side.
  * When frame is enabled (showFrame = true), dimensions are calculated from the actual rendered
  * element to include the frame's size, scaled by the same factor.
  */
 function getExportDimensions() {
-  const size = Math.min(width.value, height.value)
+  const size = width.value
   const el = showFrame.value ? document.getElementById('element-to-export') : null
   if (!el) {
     return { width: size, height: size }
@@ -1217,7 +1218,7 @@ function buildSvgExportInput() {
     qrBorderRadius: styledBorderRadiusFormatted.value,
     // SVG natural size: the QR's intrinsic dimensions. Frame chrome is added
     // by the lib's renderFramed primitive on top of this.
-    size: { width: width.value, height: height.value }
+    size: { width: width.value, height: width.value }
   }
 }
 
@@ -1940,12 +1941,24 @@ const updateDataFromModal = (newData: string) => {
               t(
                 'At {size}px, each square of this QR code is under {px}px wide, so it may not scan. Export at {recommended}px or larger.',
                 {
-                  size: Math.min(Number(width) || 0, Number(height) || 0),
+                  size: Number(width) || 0,
                   px: MIN_PX_PER_MODULE,
                   recommended: recommendedExportSize
                 }
               )
             }}
+          </div>
+          <!-- Next to the exports it sizes. The code is square, so one size is enough. -->
+          <div class="flex flex-row items-center gap-2" v-show="isFieldVisible('width')">
+            <label for="width" class="!self-center text-base">{{ t('Width (px)') }}</label>
+            <input
+              class="!w-28 !p-2 text-input"
+              id="width"
+              type="number"
+              min="1"
+              placeholder="300"
+              v-model="width"
+            />
           </div>
           <div class="flex flex-col items-center justify-center gap-2">
             <button
@@ -2148,7 +2161,7 @@ const updateDataFromModal = (newData: string) => {
                       ? exportDisabledReason
                       : t('Export QR Code as ASCII or Unicode text')
                   "
-                  :aria-label="t('Export QR Code as ASCII or Unicode text')"
+                  :aria-label="`TXT: ${t('Export QR Code as ASCII or Unicode text')}`"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -2325,7 +2338,7 @@ const updateDataFromModal = (newData: string) => {
             ><span id="frame-settings-title">{{ t('Frame settings') }}</span></AccordionTrigger
           >
           <AccordionContent class="px-2 pb-8 pt-4">
-            <section class="w-full space-y-4" aria-labelledby="frame-settings-title">
+            <section class="w-full space-y-4">
               <div class="flex flex-row items-center gap-2">
                 <label for="show-frame">{{ t('Add frame') }}</label>
                 <input id="show-frame" type="checkbox" v-model="showFrame" />
@@ -2371,6 +2384,7 @@ const updateDataFromModal = (newData: string) => {
                       <input
                         :id="'frameTextPosition-' + position"
                         type="radio"
+                        name="frame-text-position"
                         v-model="frameTextPosition"
                         :value="position"
                       />
@@ -2448,6 +2462,7 @@ const updateDataFromModal = (newData: string) => {
                             id="frame-background-type-color"
                             type="radio"
                             value="color"
+                            name="frame-background-type"
                             v-model="frameBackgroundType"
                           />
                           <label for="frame-background-type-color">{{ t('Color') }}</label>
@@ -2457,6 +2472,7 @@ const updateDataFromModal = (newData: string) => {
                             id="frame-background-type-image"
                             type="radio"
                             value="image"
+                            name="frame-background-type"
                             v-model="frameBackgroundType"
                           />
                           <label for="frame-background-type-image">{{ t('Image') }}</label>
@@ -2589,7 +2605,7 @@ const updateDataFromModal = (newData: string) => {
             ><span id="qr-code-settings-title">{{ t('QR code settings') }}</span></AccordionTrigger
           >
           <AccordionContent class="px-2 pb-8 pt-4">
-            <section class="w-full space-y-4" aria-labelledby="qr-code-settings-title">
+            <section class="w-full space-y-4">
               <div class="field-reveal" v-show="isFieldVisible('preset')">
                 <label>{{ t('Preset') }}</label>
                 <div class="flex flex-row items-center justify-start gap-2">
@@ -2631,8 +2647,10 @@ const updateDataFromModal = (newData: string) => {
                         <button
                           :class="[
                             'secondary-button',
-                            { 'opacity-50': exportMode === ExportMode.Single } // Dim if active
+                            // Dimmed when active, in a grey that keeps enough contrast
+                            exportMode === ExportMode.Single && '!text-zinc-500 dark:!text-zinc-400'
                           ]"
+                          :aria-pressed="exportMode === ExportMode.Single"
                           @click="exportMode = ExportMode.Single"
                         >
                           {{ $t('Single export') }}
@@ -2640,8 +2658,10 @@ const updateDataFromModal = (newData: string) => {
                         <button
                           :class="[
                             'secondary-button',
-                            { 'opacity-50': exportMode === ExportMode.Batch } // Dim if active
+                            // Dimmed when active, in a grey that keeps enough contrast
+                            exportMode === ExportMode.Batch && '!text-zinc-500 dark:!text-zinc-400'
                           ]"
+                          :aria-pressed="exportMode === ExportMode.Batch"
                           @click="exportMode = ExportMode.Batch"
                         >
                           {{ $t('Batch export') }}
@@ -2671,7 +2691,6 @@ const updateDataFromModal = (newData: string) => {
                         aria-haspopup="dialog"
                         :aria-expanded="isDataModalVisible"
                         class="secondary-button mt-2 flex items-center gap-1 self-end"
-                        :aria-label="t('Open data type generator')"
                       >
                         <span>{{ t('Data templates') }}</span>
                         <svg
@@ -2888,6 +2907,7 @@ const updateDataFromModal = (newData: string) => {
                         :id="'logo-clear-mode-' + mode.id"
                         type="radio"
                         :value="mode.value"
+                        name="logo-clear-mode"
                         v-model="logoClearMode"
                         @click="retryLogoShape(mode.value)"
                       />
@@ -2930,6 +2950,7 @@ const updateDataFromModal = (newData: string) => {
                         :id="'qr-shape-' + option.value"
                         type="radio"
                         :value="option.value"
+                        name="qr-shape"
                         v-model="qrShape"
                         @click="retryCustomShape(option.value)"
                         @change="onShapeChange(option.value)"
@@ -3081,32 +3102,8 @@ const updateDataFromModal = (newData: string) => {
               </div>
               <div
                 class="field-reveal flex w-full flex-col gap-4 sm:flex-row sm:gap-8"
-                v-show="isGroupVisible(['width', 'height', 'borderRadius'])"
+                v-show="isGroupVisible(['borderRadius'])"
               >
-                <div class="w-full sm:w-1/3" v-show="isFieldVisible('width')">
-                  <label for="width">
-                    {{ t('Width (px)') }}
-                  </label>
-                  <input
-                    class="text-input"
-                    id="width"
-                    type="number"
-                    placeholder="width in pixels"
-                    v-model="width"
-                  />
-                </div>
-                <div class="w-full sm:w-1/3" v-show="isFieldVisible('height')">
-                  <label for="height">
-                    {{ t('Height (px)') }}
-                  </label>
-                  <input
-                    class="text-input"
-                    id="height"
-                    type="number"
-                    placeholder="height in pixels"
-                    v-model="height"
-                  />
-                </div>
                 <div class="w-full sm:w-1/3" v-show="isFieldVisible('borderRadius')">
                   <label for="border-radius">
                     {{ t('Border radius (px)') }}
@@ -3222,6 +3219,7 @@ const updateDataFromModal = (newData: string) => {
                     <input
                       :id="'dotsOptionsType-' + type"
                       type="radio"
+                      name="dots-type"
                       v-model="dotsOptionsType"
                       :value="type"
                     />
@@ -3238,6 +3236,7 @@ const updateDataFromModal = (newData: string) => {
                     <input
                       :id="'cornersSquareOptionsType-' + type"
                       type="radio"
+                      name="corners-square-type"
                       v-model="cornersSquareOptionsType"
                       :value="type"
                     />
@@ -3250,6 +3249,7 @@ const updateDataFromModal = (newData: string) => {
                     <input
                       :id="'cornersDotOptionsType-' + type"
                       type="radio"
+                      name="corners-dot-type"
                       v-model="cornersDotOptionsType"
                       :value="type"
                     />
@@ -3283,6 +3283,7 @@ const updateDataFromModal = (newData: string) => {
                     <input
                       :id="'errorCorrectionLevel-' + level"
                       type="radio"
+                      name="error-correction-level"
                       v-model="errorCorrectionLevel"
                       :value="level"
                       :aria-describedby="

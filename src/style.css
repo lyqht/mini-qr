@@ -134,12 +134,16 @@ fieldset {
 input[type='radio'] {
   -webkit-appearance: none;
   appearance: none;
-  @apply m-0 grid h-[1.15em] w-[1.15em] -translate-y-[0.075em] place-content-center rounded-full border-[0.15em] border-current bg-white text-current dark:bg-zinc-800;
+  @apply relative m-0 h-4 w-4 rounded-full border-2 border-current bg-white text-current dark:bg-zinc-800;
 }
 
+/* The dot is a gradient centred in the whole circle, rather than a smaller
+   box inside it: a box's edges snap to device pixels on their own, which
+   pushed the dot off-centre at fractional sizes and display scales. */
 input[type='radio']::before {
   content: '';
-  @apply h-[0.65em] w-[0.65em] scale-0 rounded-full bg-zinc-800 shadow-[inset_1em_1em_currentColor] transition-transform duration-100 ease-in-out dark:bg-zinc-200;
+  @apply absolute inset-0 scale-0 rounded-full transition-transform duration-100 ease-in-out;
+  background: radial-gradient(circle closest-side, currentColor 66%, transparent 72%);
 }
 
 input[type='radio']:checked::before {

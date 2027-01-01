@@ -23,7 +23,6 @@ describe('simple mode field registry', () => {
         'cornersSquareColor',
         'cornersDotColor',
         'width',
-        'height',
         'borderRadius',
         'margin',
         'imageMargin',

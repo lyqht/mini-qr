@@ -56,7 +56,7 @@ onMounted(() => {
 <template>
   <footer
     v-if="!hideCredits"
-    class="fixed inset-x-0 bottom-0 hidden p-4 text-sm text-zinc-600 dark:text-zinc-400 md:flex md:justify-center"
+    class="pointer-events-none fixed inset-x-0 bottom-0 hidden p-4 text-sm text-zinc-600 dark:text-zinc-400 md:flex md:justify-center"
   >
     <div class="flex items-center gap-2">
       <span>{{ t('Created by') }}</span>
@@ -85,7 +85,7 @@ onMounted(() => {
         <DialogTrigger as-child>
           <button
             class="secondary-button relative"
-            :aria-label="t('View changelog')"
+            :aria-label="`${version} – ${t('View changelog')}`"
             :disabled="isLoading"
             @click="markAsSeen"
           >
@@ -142,5 +142,12 @@ footer {
 
 .dark footer {
   background: rgba(24, 24, 27, 0.8);
+}
+
+/* The bar lies over the settings as they scroll by: only its links and
+   buttons take clicks, so a setting showing through it still gets them. */
+footer a,
+footer button {
+  pointer-events: auto;
 }
 </style>

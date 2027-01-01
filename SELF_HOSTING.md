@@ -151,7 +151,7 @@ FIELDS_VISIBLE=dotsColor,frameText docker compose up -d
 Valid field keys:
 
 - **QR code:** `preset`, `logoImage`, `logoBackground`, `backgroundColor`,
-  `dotsColor`, `cornersSquareColor`, `cornersDotColor`, `width`, `height`,
+  `dotsColor`, `cornersSquareColor`, `cornersDotColor`, `width`,
   `borderRadius`, `margin`, `imageMargin`, `imageSize`, `qrShape`, `dotsType`,
   `cornersSquareType`, `cornersDotType`, `errorCorrectionLevel`
 - **Frame** (the frame is enabled automatically when any of these is listed):
@@ -159,7 +159,8 @@ Valid field keys:
   `frameBackground`, `frameBorderColor`, `frameBorderWidth`, `frameBorderRadius`,
   `framePadding`, `frameFontSize`, `frameFontFamily`
 
-Unknown keys are ignored. The data field is always shown.
+Unknown keys are ignored. The data field is always shown. `height` is no
+longer a field: the code is square, and `width` sets its size.
 
 ## Custom Presets
 
