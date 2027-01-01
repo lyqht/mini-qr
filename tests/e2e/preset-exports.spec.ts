@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { Buffer } from 'buffer'
 import { download } from './helpers/capture'
+import { serveWebFontsLocally } from './helpers/fonts'
 
 /**
  * A snapshot of the PNG each built-in preset exports. After a change to a
@@ -33,6 +34,18 @@ const QR_CODE_PRESETS = [
   'Vite Conf 2023',
   'Vue I18n',
   'VueJS'
+]
+
+const FRAME_PRESETS = [
+  'Default Frame',
+  'Dark Frame',
+  'Borderless Frame',
+  'Wedding Frame',
+  'Menu Frame',
+  'Payment Frame',
+  'Ticket Frame',
+  'WiFi Frame',
+  'Review Frame'
 ]
 
 // How long the app waits after a change to the data before it takes it up.
@@ -75,6 +88,7 @@ test.beforeEach(async ({ page }) => {
         })
       : route.abort()
   )
+  await serveWebFontsLocally(page)
   await page.goto('/')
 })
 
@@ -101,6 +115,36 @@ test.describe('QR code presets', () => {
       await page.getByRole('option', { name, exact: true }).click()
       await expect(select).toHaveText(name)
       expect(await exportSettled(page)).toMatchSnapshot(fileName(name), SNAPSHOT_OPTIONS)
+    })
+  }
+})
+
+// Their caption is drawn in a font of the system, also in place of a web font, so
+// each platform has its own snapshots.
+test.describe('frame presets', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.getByRole('button', { name: /frame settings/i }).click()
+    await page.locator('#show-frame').check()
+  })
+
+  test('every preset in the list has a snapshot', async ({ page }) => {
+    await page.getByRole('combobox', { name: 'Select frame preset' }).click()
+    const names = await page.getByRole('option').allInnerTexts()
+    expect(names.map((name) => name.trim()).sort()).toEqual([...FRAME_PRESETS].sort())
+  })
+
+  for (const name of FRAME_PRESETS) {
+    test(`exports ${name}`, async ({ page }) => {
+      const select = page.getByRole('combobox', { name: 'Select frame preset' })
+      await select.click()
+      await page.getByRole('option', { name, exact: true }).click()
+      await expect(select).toHaveText(name)
+      expect(await exportSettled(page)).toMatchSnapshot(fileName(name), {
+        ...SNAPSHOT_OPTIONS,
+        // Fonts are smoothed slightly differently from one Linux machine to another.
+        maxDiffPixels: undefined,
+        maxDiffPixelRatio: 0.01
+      })
     })
   }
 })

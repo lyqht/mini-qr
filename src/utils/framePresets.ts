@@ -187,10 +187,106 @@ export const borderlessFramePreset: FramePreset = {
   }
 }
 
+// Each has its own caption (a translation key), font and caption position. They
+// follow signs and labels in common use, without any brand's logo or name.
+export const captionFramePresets: FramePreset[] = [
+  {
+    name: 'Wedding Frame',
+    text: 'Capture the love',
+    position: 'top',
+    style: {
+      textColor: '#3f3f46',
+      backgroundColor: '#fffaf5',
+      borderColor: '#d6b48a',
+      borderWidth: '1px',
+      borderRadius: '0px',
+      padding: '24px',
+      fontSize: '24px',
+      fontFamily: "'Pacifico', cursive"
+    }
+  },
+  {
+    name: 'Menu Frame',
+    text: 'View our menu',
+    position: 'top',
+    style: {
+      textColor: '#fef3c7',
+      backgroundColor: '#1c1917',
+      borderColor: '#b08d57',
+      borderWidth: '3px',
+      borderRadius: '4px',
+      padding: '20px',
+      fontSize: '24px',
+      fontFamily: "'Playfair Display', serif"
+    }
+  },
+  {
+    name: 'Payment Frame',
+    text: 'Scan to pay',
+    position: 'right',
+    style: {
+      textColor: '#ffffff',
+      backgroundColor: '#166534',
+      borderColor: '#166534',
+      borderWidth: '0px',
+      borderRadius: '16px',
+      padding: '16px',
+      fontSize: '32px',
+      fontFamily: "'Montserrat', sans-serif"
+    }
+  },
+  {
+    name: 'Ticket Frame',
+    text: 'Save the date',
+    position: 'right',
+    style: {
+      textColor: '#1c1917',
+      backgroundColor: '#fde047',
+      borderColor: '#1c1917',
+      borderWidth: '4px',
+      borderRadius: '12px',
+      padding: '16px',
+      fontSize: '48px',
+      fontFamily: "'Bebas Neue', sans-serif"
+    }
+  },
+  {
+    name: 'WiFi Frame',
+    text: 'Scan for free WiFi',
+    position: 'left',
+    style: {
+      textColor: '#1e3a8a',
+      backgroundColor: '#ffffff',
+      borderColor: '#1e3a8a',
+      borderWidth: '2px',
+      borderRadius: '8px',
+      padding: '16px',
+      fontSize: '28px',
+      fontFamily: "'JetBrains Mono', monospace"
+    }
+  },
+  {
+    name: 'Review Frame',
+    text: 'Leave us a review',
+    position: 'bottom',
+    style: {
+      textColor: '#ffffff',
+      backgroundColor: '#1d4ed8',
+      borderColor: '#1d4ed8',
+      borderWidth: '0px',
+      borderRadius: '24px',
+      padding: '20px',
+      fontSize: '20px',
+      fontFamily: "'Poppins', sans-serif"
+    }
+  }
+]
+
 export const builtInFramePresets: FramePreset[] = [
   plainFramePreset,
   darkFramePreset,
-  borderlessFramePreset
+  borderlessFramePreset,
+  ...captionFramePresets
 ]
 
 function parseFramePresetsFromEnv(envVal?: string): FramePreset[] | undefined {
