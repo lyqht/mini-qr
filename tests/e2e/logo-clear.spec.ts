@@ -103,6 +103,23 @@ test.describe('Clear logo space', () => {
     await page.goto('/')
   })
 
+  test('explains Conform to shape on hover, and on click for touch screens', async ({ page }) => {
+    const note = page.getByText(/^Works best with a logo that has a transparent background/)
+    // The icon is part of its option, inside the outline the option gets when selected.
+    await expect(
+      page.locator('.radio', { has: modeRadio(page, 'shape') }).locator('#logo-shape-info')
+    ).toBeVisible()
+    await page.locator('#logo-shape-info').hover()
+    await expect(note).toBeVisible()
+    // A click while hovering doesn't close what hovering opened.
+    await page.locator('#logo-shape-info').click()
+    await expect(note).toBeVisible()
+    await page.mouse.move(0, 0)
+    await expect(note).toBeHidden()
+    await page.locator('#logo-shape-info').dispatchEvent('click')
+    await expect(note).toBeVisible()
+  })
+
   test.describe('loading a config', () => {
     for (const mode of MODES) {
       test(`selects ${mode.label} for hideBackgroundDots: ${JSON.stringify(mode.value)}`, async ({

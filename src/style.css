@@ -164,6 +164,11 @@ input[type='radio']:focus-visible {
   @apply font-sans text-sm font-normal text-zinc-700 dark:text-zinc-200;
 }
 
+/* Centred beside the radio, also when an info button makes the row taller. */
+.radio > label {
+  @apply self-center;
+}
+
 input[type='number'] {
   @apply appearance-none;
 }
@@ -228,4 +233,20 @@ input[type='checkbox']:hover {
 
 .vertical-border {
   @apply h-8 w-1 bg-slate-300 dark:bg-slate-700;
+}
+
+/* Draws the eye to a field just scrolled to: a ring around it that fades out. */
+.field-highlight {
+  outline: 3px solid transparent;
+  outline-offset: 6px;
+  animation: field-highlight 1.6s ease-out;
+}
+
+@keyframes field-highlight {
+  from {
+    outline-color: rgb(234 179 8);
+  }
+  to {
+    outline-color: rgb(234 179 8 / 0);
+  }
 }

@@ -399,6 +399,53 @@ test.describe('QR code shapes', () => {
     await expect(page.locator('#export-size-warning')).toBeVisible()
   })
 
+  test("the export-size warning doesn't move the settings", async ({ page }) => {
+    // The warning is wider than the preview; it must wrap instead of widening
+    // the preview's column, which would push the whole settings column aside.
+    await page.setViewportSize({ width: 1400, height: 900 })
+    await loadConfigFile(page, { width: 200, height: 200 })
+    const settings = page.locator('#qr-shape-settings')
+    const before = await settings.boundingBox()
+    await shapeRadio(page, 'triangle').check()
+    await expect(page.locator('#export-size-warning')).toBeVisible()
+    expect(await settings.boundingBox()).toEqual(before)
+  })
+
+  test.describe('choosing Custom', () => {
+    const field = (page: Page) => page.locator('#custom-shape-field')
+
+    test('scrolls to the image field and flashes it when it is out of view', async ({ page }) => {
+      await page.setViewportSize({ width: 1400, height: 700 })
+      // Clicked where it is, at the bottom of the page, without scrolling to it first.
+      await shapeRadio(page, 'custom').evaluate((radio: HTMLInputElement) => radio.click())
+      await expect(field(page)).toBeInViewport({ ratio: 1 })
+      await expect(field(page)).toHaveClass(/field-highlight/)
+      // The flash ends on its own.
+      await expect(field(page)).not.toHaveClass(/field-highlight/, { timeout: 5000 })
+    })
+
+    test('leaves the page where it is when the field is already in view', async ({ page }) => {
+      await page.setViewportSize({ width: 1400, height: 900 })
+      await page.locator('#qr-shape-settings').evaluate((el) => el.scrollIntoView())
+      const scrollY = await page.evaluate(() => window.scrollY)
+      await shapeRadio(page, 'custom').check()
+      await expect(field(page)).toBeInViewport({ ratio: 1 })
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollY)
+      await expect(field(page)).not.toHaveClass(/field-highlight/)
+    })
+  })
+
+  test('explains custom shapes on hover', async ({ page }) => {
+    const note = page.getByText(/^Use an image of the shape/)
+    await expect(
+      page.locator('.radio', { has: shapeRadio(page, 'custom') }).locator('#custom-shape-info')
+    ).toBeVisible()
+    await page.locator('#custom-shape-info').hover()
+    await expect(note).toBeVisible()
+    await page.mouse.move(0, 0)
+    await expect(note).toBeHidden()
+  })
+
   test('shows the quiet-zone tip on the margin only for a code drawn as a square', async ({
     page
   }) => {
