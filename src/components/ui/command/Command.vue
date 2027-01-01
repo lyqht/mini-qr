@@ -2,12 +2,16 @@
 import { type HTMLAttributes, computed } from 'vue'
 import type { ComboboxRootEmits, ComboboxRootProps } from 'radix-vue'
 import { ComboboxRoot, useForwardPropsEmits } from 'radix-vue'
+import { useI18n } from 'vue-i18n'
 import { cn } from '@/lib/utils'
+import { getTextDirection } from '@/utils/language'
 
 const props = withDefaults(defineProps<ComboboxRootProps & { class?: HTMLAttributes['class'] }>(), {
   open: true,
   modelValue: ''
 })
+
+const { locale } = useI18n()
 
 const emits = defineEmits<ComboboxRootEmits>()
 
@@ -23,6 +27,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 <template>
   <ComboboxRoot
     v-bind="forwarded"
+    :dir="dir ?? getTextDirection(locale)"
     :class="
       cn(
         'flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground',

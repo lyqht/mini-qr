@@ -32,10 +32,16 @@ const errorMessage = ref<string | null>(null)
 // #region Scan Category (QR vs 1D barcode)
 const scanCategory = computed(() => getScanCategory(detectedFormat.value))
 const isBarcode = computed(() => scanCategory.value === 'barcode')
+const resultTitle = computed(() => (isBarcode.value ? t('Barcode Content') : t('QR Code Content')))
 const formatLabel = computed(() => getFormatLabel(detectedFormat.value))
 const showProductLookup = computed(() => isProductBarcode(detectedFormat.value))
 const barcodeSearchUrl = computed(() => getBarcodeSearchUrl(capturedData.value))
 // #endregion Scan Category
+
+/** What screen readers hear when a scan ends: the content that was found, or the error. */
+const announcement = computed(() =>
+  capturedData.value ? `${resultTitle.value}: ${capturedData.value}` : (errorMessage.value ?? '')
+)
 
 // #region QR Code Type Detection
 const qrCodeType = computed(() => {
@@ -351,10 +357,9 @@ defineExpose({
 
 <template>
   <div class="relative mx-auto w-full max-w-[500px]">
+    <div class="sr-only" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
     <div v-if="capturedData" class="capture-result">
-      <p class="mb-4 text-xl font-semibold">
-        {{ isBarcode ? t('Barcode Content') : t('QR Code Content') }}
-      </p>
+      <h2 class="mb-4 text-xl font-semibold">{{ resultTitle }}</h2>
 
       <!-- QR Code Type Badge -->
       <div class="mb-4 flex items-center justify-center">
@@ -458,7 +463,7 @@ defineExpose({
       <div class="flex w-full flex-col items-center gap-4" v-if="!isLoading">
         <!-- Upload QR Code Image option -->
         <div class="mb-4 text-center">
-          <h3 class="mb-4 text-lg font-medium">{{ t('Scan a QR Code or Barcode') }}</h3>
+          <h2 class="mb-4 text-lg font-medium">{{ t('Scan a QR Code or Barcode') }}</h2>
 
           <button
             :class="[
@@ -469,8 +474,6 @@ defineExpose({
                 : 'border-gray-300 hover:border-gray-400 hover:bg-gray-50 dark:hover:bg-zinc-800'
             ]"
             @click="fileInput?.click()"
-            @keyup.enter="fileInput?.click()"
-            @keyup.space="fileInput?.click()"
             @dragover="handleDragOver"
             @dragleave="handleDragLeave"
             @drop="handleDrop"

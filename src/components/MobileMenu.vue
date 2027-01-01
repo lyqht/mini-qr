@@ -106,7 +106,7 @@ onUnmounted(() => {
     <!-- Hamburger menu button -->
     <button
       ref="reference"
-      class="flex size-9 items-center justify-center rounded-md border border-zinc-300 bg-zinc-100 text-zinc-800 outline-none hover:bg-zinc-200 focus-visible:ring-1 focus-visible:ring-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 dark:focus-visible:ring-zinc-200"
+      class="tap-area-y relative flex size-9 items-center justify-center rounded-md border border-zinc-300 bg-zinc-100 text-zinc-800 outline-none hover:bg-zinc-200 focus-visible:ring-1 focus-visible:ring-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 dark:focus-visible:ring-zinc-200"
       @click="toggleMenu"
       :aria-label="t('Menu')"
       aria-haspopup="true"
@@ -148,7 +148,7 @@ onUnmounted(() => {
           <DialogHeader>
             <DialogTitle>{{ t('Changelog') }}</DialogTitle>
             <DialogClose
-              class="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
+              class="tap-area absolute end-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
             >
               <X class="size-4" />
               <span class="sr-only">{{ t('Close') }}</span>
@@ -161,7 +161,7 @@ onUnmounted(() => {
               class="prose prose-sm max-w-none text-start dark:prose-invert prose-li:my-1"
             >
               <div v-if="isLoadingChangelog">Loading...</div>
-              <div v-else-if="changelogContent" v-html="changelogContent"></div>
+              <div v-else-if="changelogContent" lang="en" dir="ltr" v-html="changelogContent"></div>
               <div v-else>{{ t('Failed to load changelog') }}</div>
             </DialogDescription>
           </div>
@@ -170,7 +170,7 @@ onUnmounted(() => {
       <div class="flex flex-col gap-4">
         <!-- App title -->
         <div class="flex items-center">
-          <h1 class="text-xl text-gray-700 dark:text-gray-100">MiniQR</h1>
+          <p class="text-xl text-gray-700 dark:text-gray-100">MiniQR</p>
         </div>
 
         <!-- Dark mode toggle -->
@@ -236,7 +236,7 @@ onUnmounted(() => {
 
         <!-- General feedback / questions / ideas → GitHub Discussions. -->
         <a
-          class="flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          class="pressable flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
           href="https://github.com/lyqht/mini-qr/discussions"
           target="_blank"
           rel="noopener noreferrer"
@@ -260,7 +260,7 @@ onUnmounted(() => {
 
         <!-- Concrete bugs → structured issue form. -->
         <a
-          class="flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          class="pressable flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
           href="https://github.com/lyqht/mini-qr/issues/new?template=qr-lib-bug.yml"
           target="_blank"
           rel="noopener noreferrer"
@@ -286,7 +286,7 @@ onUnmounted(() => {
 
         <!-- GitHub repo -->
         <a
-          class="flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          class="pressable flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
           href="https://github.com/lyqht/mini-qr"
           target="_blank"
           :aria-label="t('GitHub repository for this project')"
@@ -315,7 +315,7 @@ onUnmounted(() => {
               <a
                 href="https://github.com/lyqht"
                 target="_blank"
-                class="text-zinc-900 hover:text-zinc-700 dark:text-zinc-100 dark:hover:text-zinc-300"
+                class="tap-area relative text-zinc-900 hover:text-zinc-700 dark:text-zinc-100 dark:hover:text-zinc-300"
                 >Estee Tey 🐧🌻</a
               >
             </span>

@@ -151,7 +151,7 @@ defineExpose({
 
 <template>
   <div class="camera-scanner">
-    <div v-if="errorMessage" class="error-message mb-4 text-center text-red-500">
+    <div v-if="errorMessage" role="alert" class="error-message mb-4 text-center text-red-500">
       {{ errorMessage }}
     </div>
 

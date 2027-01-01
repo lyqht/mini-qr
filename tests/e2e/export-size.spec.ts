@@ -145,22 +145,25 @@ test('on a phone, the preview stays clear of the handle and the Export label', a
   expect(code.y + code.height).toBeLessThanOrEqual(label.y)
 })
 
-test('the sidebar shows its last button above the footer', async ({ page }) => {
+test('the sidebar shows its last button with a frame on, clear of the footer', async ({ page }) => {
   await page.setViewportSize({ width: 1492, height: 822 })
   await page.goto('/')
+  await page.getByRole('button', { name: 'Frame settings' }).click()
+  await page.locator('#show-frame').check()
   const report = page.locator('#main-content-container').getByRole('link', {
     name: 'Report an issue'
   })
-  const bottomOf = async (locator: typeof report) => {
-    const box = (await locator.boundingBox())!
-    return box.y + box.height
-  }
   const footer = page.locator('footer')
   await expect(footer).toBeVisible()
-  expect(await bottomOf(report)).toBeLessThan((await footer.boundingBox())!.y)
+  const expectInView = async () => {
+    const box = (await report.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+    expect(box.x + box.width).toBeLessThan((await footer.boundingBox())!.x)
+  }
+  await expectInView()
 
   // On a shorter window it scrolls there.
   await page.setViewportSize({ width: 1280, height: 600 })
   await page.locator('#main-content-container').evaluate((el) => el.scrollTo(0, el.scrollHeight))
-  expect(await bottomOf(report)).toBeLessThan((await footer.boundingBox())!.y)
+  await expectInView()
 })

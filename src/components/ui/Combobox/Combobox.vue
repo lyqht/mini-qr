@@ -53,7 +53,7 @@ const groups = computed(() => {
         <ChevronsUpDown class="size-4 shrink-0 opacity-50" />
       </Button>
     </PopoverTrigger>
-    <PopoverContent class="w-fit p-0">
+    <PopoverContent class="w-fit p-0" :aria-label="buttonLabel">
       <Command class="bg-zinc-50 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">
         <CommandInput class="h-9" placeholder="Search item..." />
         <CommandEmpty>No item found.</CommandEmpty>

@@ -412,7 +412,7 @@ test.describe('QR Code Creation and Management', () => {
       const fileInput = page.locator('input[type="file"]')
       await expect(fileInput).toHaveCount(1, { timeout: 10000 })
       await fileInput.setInputFiles(filePath)
-      await expect(page.getByText(utf8)).toBeVisible({ timeout: 10000 })
+      await expect(page.locator('.capture-result').getByText(utf8)).toBeVisible({ timeout: 10000 })
     })
 
     test('ASCII data round-trips through PNG export and scan (regression guard)', async ({
@@ -425,7 +425,7 @@ test.describe('QR Code Creation and Management', () => {
       const fileInput = page.locator('input[type="file"]')
       await expect(fileInput).toHaveCount(1, { timeout: 10000 })
       await fileInput.setInputFiles(filePath)
-      await expect(page.getByText(data)).toBeVisible({ timeout: 10000 })
+      await expect(page.locator('.capture-result').getByText(data)).toBeVisible({ timeout: 10000 })
     })
 
     test('SVG export emits vector <rect>/<path> and no raster <image> of the matrix', async ({

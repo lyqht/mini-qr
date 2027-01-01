@@ -56,21 +56,21 @@ onMounted(() => {
 <template>
   <footer
     v-if="!hideCredits"
-    class="pointer-events-none fixed inset-x-0 bottom-0 hidden p-4 text-sm text-zinc-600 dark:text-zinc-400 md:flex md:justify-center"
+    class="pointer-events-none fixed bottom-0 end-0 hidden px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 md:block"
   >
     <div class="flex items-center gap-2">
       <span>{{ t('Created by') }}</span>
       <a
         href="https://github.com/lyqht"
         target="_blank"
-        class="text-zinc-900 hover:text-zinc-700 dark:text-zinc-100 dark:hover:text-zinc-300"
+        class="tap-area relative text-zinc-900 hover:text-zinc-700 dark:text-zinc-100 dark:hover:text-zinc-300"
         >Estee Tey 🐧🌻</a
       >
       <span>|</span>
       <a
         href="https://github.com/lyqht/mini-qr"
         target="_blank"
-        class="inline-flex items-center text-zinc-900 hover:text-zinc-700 dark:text-zinc-100 dark:hover:text-zinc-300"
+        class="tap-area relative inline-flex items-center text-zinc-900 hover:text-zinc-700 dark:text-zinc-100 dark:hover:text-zinc-300"
         :aria-label="t('GitHub repository for this project')"
       >
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
@@ -101,7 +101,7 @@ onMounted(() => {
           <DialogHeader>
             <DialogTitle>{{ t('Changelog') }}</DialogTitle>
             <DialogClose
-              class="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
+              class="tap-area absolute end-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
             >
               <X class="size-4" />
               <span class="sr-only">{{ t('Close') }}</span>
@@ -114,7 +114,7 @@ onMounted(() => {
               class="prose prose-sm max-w-none text-start dark:prose-invert prose-li:my-1"
             >
               <div v-if="isLoading">Loading...</div>
-              <div v-else-if="changelogContent" v-html="changelogContent"></div>
+              <div v-else-if="changelogContent" lang="en" dir="ltr" v-html="changelogContent"></div>
               <div v-else>{{ t('Failed to load changelog') }}</div>
             </DialogDescription>
           </div>
@@ -133,18 +133,38 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* Restore original footer background styles */
-footer {
-  background: rgba(255, 255, 255, 0.8);
+/* A wave that rises to the corner, clear of the sidebar. On narrower windows
+   its flat end is cut short, and the curve over the credits stays. It fades out
+   to the left and the top, but not behind the credits: there it is solid enough
+   to keep their contrast over any setting. */
+footer::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  bottom: 0;
+  inset-inline-end: 0;
+  width: min(1170px, max(62vw, 100% + 5rem));
+  height: 185px;
+  background: rgba(244, 244, 245, 0.92);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1170 185'%3E%3Cpath d='M0 185V170C200 160 330 166 500 156C780 140 1000 110 1170 0V185Z'/%3E%3C/svg%3E")
+      right bottom / 1170px 185px no-repeat,
+    linear-gradient(to right, transparent, #000 max(5rem, 100% - 36rem)),
+    linear-gradient(to top, #000 3rem, transparent);
+  mask-composite: intersect;
 }
 
-.dark footer {
-  background: rgba(24, 24, 27, 0.8);
+.dark footer::before {
+  background: rgba(39, 39, 42, 0.92);
 }
 
-/* The bar lies over the settings as they scroll by: only its links and
+[dir='rtl'] footer::before {
+  transform: scaleX(-1);
+}
+
+/* The wave lies over the settings as they scroll by: only its links and
    buttons take clicks, so a setting showing through it still gets them. */
 footer a,
 footer button {

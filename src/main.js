@@ -13,3 +13,6 @@ if (['1', 'true'].includes((import.meta.env.VITE_ENABLE_ANALYTICS ?? '').toLower
 registerSW({ immediate: true })
 
 createApp(App).use(i18n).mount('#app')
+
+// Safari on iOS shows :active styles only on a page that listens for touches.
+document.body.addEventListener('touchstart', () => {}, { passive: true })
