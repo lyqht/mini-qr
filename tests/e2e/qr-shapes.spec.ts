@@ -39,7 +39,7 @@ const CANT_READ_REMOTE_HINT = "Can't read this image's shape. Try uploading it."
 const NO_TRANSPARENCY_HINT = 'No transparency — treating white as transparent'
 
 // A config file as the app saves it.
-function buildConfig(props: Record<string, unknown> = {}) {
+function buildConfig(props: Record<string, unknown> = {}, background = '#ffffff') {
   return {
     props: {
       data: DATA,
@@ -53,7 +53,7 @@ function buildConfig(props: Record<string, unknown> = {}) {
       qrOptions: { errorCorrectionLevel: 'Q' },
       ...props
     },
-    style: { borderRadius: '0px', background: '#ffffff' },
+    style: { borderRadius: '0px', background },
     frame: null
   }
 }
@@ -63,9 +63,9 @@ let fileCount = 0
 // A raster version of BLOB: a PNG with transparency.
 let blobPng: string
 
-async function loadConfigFile(page: Page, props: Record<string, unknown>) {
+async function loadConfigFile(page: Page, props: Record<string, unknown>, background?: string) {
   const file = path.join(tempDir, `config-${fileCount++}.json`)
-  fs.writeFileSync(file, JSON.stringify(buildConfig(props)))
+  fs.writeFileSync(file, JSON.stringify(buildConfig(props, background)))
   const fileChooserPromise = page.waitForEvent('filechooser')
   await page.locator('#load-qr-code-config-button').click()
   await (await fileChooserPromise).setFiles(file)
@@ -387,6 +387,56 @@ test.describe('QR code shapes', () => {
           expect.soft(await isCornerBlank(image), `batch ${format}`).toBe(true)
         }
       }
+    })
+  })
+
+  test.describe('drawing just the shape', () => {
+    const BACKGROUND = '#ffcc00'
+    // RGBA of one pixel of an image, x and y as fractions of its size.
+    async function pixel(image: Buffer, x: number, y: number) {
+      const { data, info } = await sharp(image)
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+      const i = (Math.floor(y * info.height) * info.width + Math.floor(x * info.width)) * 4
+      return [...data.subarray(i, i + 4)]
+    }
+
+    test('fills only the shape: transparent around it in PNG and SVG, white in JPG', async ({
+      page
+    }) => {
+      // A circle with a margin: its left edge, halfway down, is margin.
+      await loadConfigFile(page, { shape: 'circle', margin: 2 }, BACKGROUND)
+      await expect(decoys(page)).toHaveCount(1)
+      const png = await download(page, '#download-qr-image-button-png')
+      expect(await pixel(png, 0.01, 0.01)).toEqual([0, 0, 0, 0])
+      expect(await pixel(png, 0.01, 0.5)).toEqual([255, 204, 0, 255])
+      const jpg = await download(page, '#download-qr-image-button-jpg')
+      const [r, g, b] = await pixel(jpg, 0.01, 0.01)
+      expect(Math.min(r, g, b)).toBeGreaterThan(245)
+      const svg = (await download(page, '#download-qr-image-button-svg')).toString()
+      expect(svg).toMatch(/<path class="qr-bg" fill="#ffcc00"/)
+      expect(svg).not.toMatch(/<rect[^>]*fill="#ffcc00"/)
+    })
+
+    test('shows just the shape in the preview, with no square or rounded corners', async ({
+      page
+    }) => {
+      const preview = page.locator('#element-to-export')
+      await loadConfigFile(page, {}, BACKGROUND)
+      await expect(preview).toHaveCSS('background-color', 'rgb(255, 204, 0)')
+      await shapeRadio(page, 'heart').check()
+      await expect(preview).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await expect(preview).toHaveCSS('border-radius', '0px')
+      await expect(preview.locator('path.qr-bg')).toHaveAttribute('fill', BACKGROUND)
+    })
+
+    test('hides Border radius for a shape, which has no corners to round', async ({ page }) => {
+      await expect(page.locator('#border-radius')).toBeVisible()
+      await shapeRadio(page, 'triangle').check()
+      await expect(page.locator('#border-radius')).toBeHidden()
+      await shapeRadio(page, 'square').check()
+      await expect(page.locator('#border-radius')).toBeVisible()
     })
   })
 

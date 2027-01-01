@@ -1,6 +1,7 @@
 import { fromLegacyOptions } from './legacy-adapter'
 import { DEFAULT_FRAME, renderFramed } from './frame'
 import { renderQrFragment, escapeAttr } from './render/svg'
+import { prepareShape } from './render/shapes'
 import type { Options as LegacyOptions } from './legacy-types'
 import type { FrameConfig, QRCodeConfig, ResolvedQRCodeConfig, TextPosition } from './types'
 import { DEFAULT_CONFIG } from './types'
@@ -118,19 +119,23 @@ function renderStandalone(
   radius: number,
   bgColor: string | undefined
 ): string {
-  // Strip background from the fragment so the outer rounded rect owns it; this
-  // prevents a square corner from peeking past the clipPath in some viewers.
+  // A shaped code draws its own background, in its shape, and has no corners
+  // to round.
+  const isShaped = prepareShape(config.shape) !== null
+  // Otherwise strip the background from the fragment so the outer rounded rect
+  // owns it; this prevents a square corner from peeking past the clipPath in
+  // some viewers.
   const fragmentConfig: ResolvedQRCodeConfig = {
     ...config,
     size,
-    background: { color: 'transparent' }
+    background: { color: isShaped ? (bgColor ?? 'transparent') : 'transparent' }
   }
   const { fragment } = renderQrFragment(fragmentConfig)
 
   const clipId = 'qr-export-clip'
-  const usesClip = radius > 0
+  const usesClip = radius > 0 && !isShaped
   const bgRect =
-    bgColor && bgColor !== 'transparent'
+    !isShaped && bgColor && bgColor !== 'transparent'
       ? `<rect x="0" y="0" width="${size}" height="${size}" fill="${escapeAttr(bgColor)}"/>`
       : ''
   const defs = usesClip

@@ -166,3 +166,38 @@ describe('quiet-zone default (#308)', () => {
     expect(explicitZero).not.toBe(omitted)
   })
 })
+
+describe('exporting a shaped code', () => {
+  const shaped = {
+    options: { data: 'https://example.com', width: 200, height: 200, shape: 'triangle' },
+    size: { width: 200, height: 200 },
+    outerBackground: '#123456',
+    borderRadius: '24px',
+    qrBorderRadius: '24px'
+  } as SvgExportInput
+
+  it('fills only the shape, leaving the rest transparent, with no rounded corners', () => {
+    const svg = buildSvgExportString(shaped)
+    expect(svg).not.toMatch(/<rect[^>]*fill="#123456"/)
+    expect(svg).toMatch(/<path class="qr-bg" fill="#123456"/)
+    expect(svg).not.toContain('<clipPath')
+  })
+
+  it("doesn't round a shaped code's corners in a frame either", () => {
+    const svg = buildSvgExportString({
+      ...shaped,
+      frame: { text: 'Scan me', position: 'bottom', style: {} }
+    })
+    expect(svg).toMatch(/<path class="qr-bg" fill="#123456"/)
+    expect(svg).not.toContain('qr-corner-clip')
+  })
+
+  it('still fills and rounds a square code as before', () => {
+    const svg = buildSvgExportString({
+      ...shaped,
+      options: { ...shaped.options, shape: undefined }
+    } as SvgExportInput)
+    expect(svg).toMatch(/<rect[^>]*fill="#123456"/)
+    expect(svg).toContain('<clipPath')
+  })
+})

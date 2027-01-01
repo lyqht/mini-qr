@@ -3,7 +3,9 @@ import {
   buildShapeFill,
   layoutShape,
   prepareShape,
+  canvasModules,
   shapeGridSize,
+  shapeOutlinePath,
   type PreparedShape,
   type ShapeLayout
 } from './shapes'
@@ -266,5 +268,56 @@ describe('buildShapeFill', () => {
       }
     }
     expect(filled / candidates).toBeCloseTo(codeDensity, 1)
+  })
+})
+
+describe('shapeOutlinePath', () => {
+  /** The points of each loop of a path, as [x, y] pairs. */
+  function loopsOf(d: string): number[][][] {
+    return d
+      .split('Z')
+      .filter(Boolean)
+      .map((loop) => [...loop.matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)].map(([, x, y]) => [+x, +y]))
+  }
+
+  it('is empty for a code drawn as a plain square', () => {
+    expect(shapeOutlinePath(undefined, 0, 0, 100)).toBe('')
+    expect(shapeOutlinePath('square', 0, 0, 100)).toBe('')
+    expect(shapeOutlinePath({ mask: ['0'] }, 0, 0, 100)).toBe('')
+  })
+
+  it("follows a rectangle's edges exactly, fitted into the square", () => {
+    const [loop] = loopsOf(shapeOutlinePath({ mask: ['1111', '1111'] }, 10, 20, 40))
+    expect(loop.map(String).sort()).toEqual(['10,30', '10,50', '50,30', '50,50'])
+  })
+
+  it('smooths the pixel steps of a circle into its curve', () => {
+    const loops = loopsOf(shapeOutlinePath('circle', 0, 0, 512))
+    expect(loops).toHaveLength(1)
+    // Far fewer points than the ~2000 pixel corners around it, all on the circle.
+    expect(loops[0].length).toBeLessThan(300)
+    for (const [x, y] of loops[0]) {
+      expect(Math.abs(Math.hypot(x - 256, y - 256) - 256)).toBeLessThan(2)
+    }
+  })
+
+  it('draws one loop for each separate part, and none for holes', () => {
+    const twoSquares = mask(7, 3, (x) => x !== 3)
+    expect(loopsOf(shapeOutlinePath({ mask: twoSquares }, 0, 0, 7))).toHaveLength(2)
+    const ring = mask(9, 9, (x, y) => x === 0 || y === 0 || x === 8 || y === 8)
+    expect(loopsOf(shapeOutlinePath({ mask: ring }, 0, 0, 9))).toHaveLength(1)
+  })
+})
+
+describe('canvasModules', () => {
+  it('is the code and its margin for a plain square', () => {
+    expect(canvasModules(undefined, 25, 2)).toBe(29)
+    expect(canvasModules('square', 25, 0)).toBe(25)
+  })
+
+  it("adds half a module of edge on each side of a shape's grid, inside the margin", () => {
+    const grid = shapeGridSize('heart', 25)
+    expect(canvasModules('heart', 25, 0)).toBe(grid + 1)
+    expect(canvasModules('heart', 25, 2)).toBe(grid + 5)
   })
 })
