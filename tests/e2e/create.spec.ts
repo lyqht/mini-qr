@@ -15,7 +15,9 @@ test.describe('QR Code Creation and Management', () => {
   })
 
   async function openFrameSettings(page: Page) {
-    await page.getByRole('button', { name: /frame settings/i }).click()
+    const header = page.getByRole('button', { name: /frame settings/i })
+    // A click on an open section would close it.
+    if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click()
   }
 
   test.describe('Save and Load QR Configs (File Operations)', () => {
@@ -189,6 +191,21 @@ test.describe('QR Code Creation and Management', () => {
       await expect(page.locator('#frame-text')).toHaveValue(frameTextContent)
       await expect(page.locator('#frame-text-color')).toHaveValue('#aabbcc')
     })
+  })
+
+  test('never suggests an error correction level that a logo would raise', async ({ page }) => {
+    const suggested = (level: string) =>
+      expect(page.locator(`#errorCorrectionLevel-${level}`)).toHaveAttribute(
+        'aria-describedby',
+        'recommended-text'
+      )
+    await page.locator('#data').fill(`https://example.com/?q=${'a'.repeat(180)}`)
+    await suggested('M')
+
+    await page.getByLabel('Select QR code preset').first().click()
+    await page.getByRole('option', { name: 'lyqht', exact: true }).click()
+    await expect(page.locator('#image-url')).not.toHaveValue('')
+    await suggested('Q')
   })
 
   test.describe('Export QR Code (Single)', () => {
