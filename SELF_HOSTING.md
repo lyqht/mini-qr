@@ -152,7 +152,7 @@ Valid field keys:
 
 - **QR code:** `preset`, `logoImage`, `logoBackground`, `backgroundColor`,
   `dotsColor`, `cornersSquareColor`, `cornersDotColor`, `width`, `height`,
-  `borderRadius`, `margin`, `imageMargin`, `imageSize`, `dotsType`,
+  `borderRadius`, `margin`, `imageMargin`, `imageSize`, `qrShape`, `dotsType`,
   `cornersSquareType`, `cornersDotType`, `errorCorrectionLevel`
 - **Frame** (the frame is enabled automatically when any of these is listed):
   `framePreset`, `frameText`, `framePosition`, `frameWidth`, `frameTextColor`,

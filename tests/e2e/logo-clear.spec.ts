@@ -4,12 +4,9 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import sharp from 'sharp'
-import jsQR from 'jsqr'
 import JSZip from 'jszip'
-// A CommonJS package: Node's ES module loader only sees its default export.
-import zxing from '@zxing/library'
-
-const { BinaryBitmap, HybridBinarizer, QRCodeReader, RGBLuminanceSource } = zxing
+import { decode } from './helpers/decode'
+import { copyImage, download, screenshotPreview } from './helpers/capture'
 
 // imageOptions.hideBackgroundDots, as the "Clear logo space" options show it.
 const MODES = [
@@ -81,46 +78,6 @@ async function loadConfigFile(page: Page, options: ConfigOptions) {
 
 const modeRadio = (page: Page, id: string) => page.locator(`#logo-clear-mode-${id}`)
 
-async function download(page: Page, button: string): Promise<Buffer> {
-  const downloadPromise = page.waitForEvent('download')
-  await page.locator(button).click()
-  return fs.readFileSync(await (await downloadPromise).path())
-}
-
-/** Clicks Copy and returns the PNG it put on the clipboard. */
-async function copyImage(page: Page): Promise<Buffer> {
-  // Empty the clipboard first, so an earlier copy can't be read back.
-  await page.evaluate(() => navigator.clipboard.writeText(''))
-  await page.locator('#copy-qr-image-button').click()
-  let png: number[] | null = null
-  await expect
-    .poll(async () => {
-      png = await page.evaluate(async () => {
-        for (const item of await navigator.clipboard.read()) {
-          if (!item.types.includes('image/png')) continue
-          return Array.from(new Uint8Array(await (await item.getType('image/png')).arrayBuffer()))
-        }
-        return null
-      })
-      return png !== null
-    })
-    .toBe(true)
-  return Buffer.from(png ?? [])
-}
-
-/**
- * The preview, without its outermost pixels: it can sit at a fractional
- * position, and the screenshot then takes in a column of the page around it.
- */
-async function screenshotPreview(page: Page): Promise<Buffer> {
-  const screenshot = await page.locator('#element-to-export').screenshot()
-  const { width = 0, height = 0 } = await sharp(screenshot).metadata()
-  return sharp(screenshot)
-    .extract({ left: 1, top: 1, width: width - 2, height: height - 2 })
-    .png()
-    .toBuffer()
-}
-
 /** Pixels whose red, green and blue are all 240 or more, in any image sharp reads. */
 async function countWhitePixels(image: Buffer): Promise<number> {
   const { data, info } = await sharp(image).raw().toBuffer({ resolveWithObject: true })
@@ -129,37 +86,6 @@ async function countWhitePixels(image: Buffer): Promise<number> {
     if (data[i] >= 240 && data[i + 1] >= 240 && data[i + 2] >= 240) white++
   }
   return white
-}
-
-/**
- * Reads a PNG with jsQR and with ZXing; null for a decoder that finds nothing.
- * The exports here have no margin, so a quiet zone is added first, as any
- * printed or displayed code has one.
- */
-async function decode(png: Buffer): Promise<{ jsQR: string | null; zxing: string | null }> {
-  const { width = 0 } = await sharp(png).metadata()
-  const quiet = Math.round(width / 8)
-  const image = sharp(png)
-    .flatten({ background: '#ffffff' })
-    .extend({ top: quiet, bottom: quiet, left: quiet, right: quiet, background: '#ffffff' })
-  const rgba = await image.clone().ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-  const grey = await image.clone().toColourspace('b-w').raw().toBuffer({ resolveWithObject: true })
-
-  const fromJsQR = jsQR(new Uint8ClampedArray(rgba.data), rgba.info.width, rgba.info.height)
-  let fromZxing: string | null = null
-  try {
-    const luminance = new RGBLuminanceSource(
-      new Uint8ClampedArray(grey.data),
-      grey.info.width,
-      grey.info.height
-    )
-    fromZxing = new QRCodeReader()
-      .decode(new BinaryBitmap(new HybridBinarizer(luminance)))
-      .getText()
-  } catch {
-    // ZXing throws when it finds no code.
-  }
-  return { jsQR: fromJsQR?.data ?? null, zxing: fromZxing }
 }
 
 test.describe('Clear logo space', () => {

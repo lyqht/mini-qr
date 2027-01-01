@@ -107,3 +107,30 @@ describe('fromLegacyOptions', () => {
     }
   })
 })
+
+describe('fromLegacyOptions shape', () => {
+  it('draws a square when no shape, or one it does not know, is set', () => {
+    expect(fromLegacyOptions({ data: 'x' }).shape).toBe('square')
+    expect(fromLegacyOptions({ data: 'x', shape: 'hexagon' as never }).shape).toBe('square')
+  })
+
+  it('passes the built-in shapes through', () => {
+    for (const shape of ['square', 'circle', 'heart', 'triangle'] as const) {
+      expect(fromLegacyOptions({ data: 'x', shape }).shape).toBe(shape)
+    }
+  })
+
+  it('draws a custom shape from the mask read from its image', () => {
+    const mask = ['11', '11']
+    expect(
+      fromLegacyOptions({ data: 'x', shape: 'custom', shapeOptions: { image: 'a.png', mask } })
+        .shape
+    ).toEqual({ mask })
+  })
+
+  it('draws a custom shape as a square until its image has been read', () => {
+    for (const shapeOptions of [undefined, { image: 'a.png' }, { image: 'a.png', mask: [] }]) {
+      expect(fromLegacyOptions({ data: 'x', shape: 'custom', shapeOptions }).shape).toBe('square')
+    }
+  })
+})

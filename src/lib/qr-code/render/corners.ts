@@ -5,6 +5,8 @@ export interface CornersRenderArgs {
   count: number
   moduleSize: number
   offset: number
+  /** Vertical offset, where it differs from `offset` (then the horizontal one). */
+  offsetY?: number
   shape: CornerSquareShape | CornerDotShape
 }
 
@@ -13,17 +15,15 @@ export interface CornersRenderArgs {
  * bottom-left) emitted as one aggregated SVG path with `fill-rule="evenodd"`
  * so the inner cut-out renders as a hole.
  */
-export function buildCornerSquaresPath(args: {
-  count: number
-  moduleSize: number
-  offset: number
-  shape: CornerSquareShape
-}): string {
+export function buildCornerSquaresPath(
+  args: CornersRenderArgs & { shape: CornerSquareShape }
+): string {
   const { count, moduleSize, offset, shape } = args
+  const offsetY = args.offsetY ?? offset
   const parts: string[] = []
   for (const o of finderOrigins(count)) {
     const x = offset + o.col * moduleSize
-    const y = offset + o.row * moduleSize
+    const y = offsetY + o.row * moduleSize
     const outerSize = 7 * moduleSize
     const innerSize = 5 * moduleSize
     const innerX = x + moduleSize
@@ -54,17 +54,13 @@ export function buildCornerSquaresPath(args: {
  * The 3×3 inner dot of each finder pattern. Aggregated path again so the whole
  * lot is a single `<path>` element.
  */
-export function buildCornerDotsPath(args: {
-  count: number
-  moduleSize: number
-  offset: number
-  shape: CornerDotShape
-}): string {
+export function buildCornerDotsPath(args: CornersRenderArgs & { shape: CornerDotShape }): string {
   const { count, moduleSize, offset, shape } = args
+  const offsetY = args.offsetY ?? offset
   const parts: string[] = []
   for (const o of finderOrigins(count)) {
     const innerX = offset + (o.col + 2) * moduleSize
-    const innerY = offset + (o.row + 2) * moduleSize
+    const innerY = offsetY + (o.row + 2) * moduleSize
     const innerSize = 3 * moduleSize
     if (shape === 'dot') {
       parts.push(circlePath(innerX + innerSize / 2, innerY + innerSize / 2, innerSize / 2))

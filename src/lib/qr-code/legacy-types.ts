@@ -13,7 +13,9 @@ export type CornerSquareType = 'dot' | 'square' | 'extra-rounded' | DotType
 export type FileExtension = 'svg' | 'png' | 'jpeg' | 'webp'
 export type GradientType = 'radial' | 'linear'
 export type DrawType = 'canvas' | 'svg'
-export type ShapeType = 'square' | 'circle'
+// qr-code-styling's 'circle' already meant a whole code inside a circle of
+// decoy dots; 'custom' takes its shape from shapeOptions.
+export type ShapeType = 'square' | 'circle' | 'heart' | 'triangle' | 'custom'
 
 export type Gradient = {
   type: GradientType
@@ -70,6 +72,12 @@ export type Mode = 'Numeric' | 'Alphanumeric' | 'Byte' | 'Kanji'
 export type Options = {
   type?: DrawType
   shape?: ShapeType
+  shapeOptions?: {
+    /** The image a custom shape is read from (URL or data URL). */
+    image?: string
+    /** A custom shape read from `image`: rows of '0'/'1', see QRShape. Not saved. */
+    mask?: string[]
+  }
   width?: number
   height?: number
   margin?: number

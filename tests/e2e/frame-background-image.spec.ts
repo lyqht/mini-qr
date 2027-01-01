@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type FileChooser, type Page } from '@playwright/test'
 import path from 'path'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
@@ -19,12 +19,15 @@ async function enableFrame(page: Page) {
   await showFrameCheckbox.check()
 }
 
-async function uploadFrameBackground(page: Page) {
+async function uploadFrameBackground(
+  page: Page,
+  files: Parameters<FileChooser['setFiles']>[0] = BLUE_FIXTURE
+) {
   await page.locator('#frame-background-type-image').check()
   const fileChooserPromise = page.waitForEvent('filechooser')
   await page.locator('#frame-background-image-upload').click()
   const fileChooser = await fileChooserPromise
-  await fileChooser.setFiles(BLUE_FIXTURE)
+  await fileChooser.setFiles(files)
 }
 
 /** Computed background-image of the framed preview's root element. */
@@ -121,6 +124,26 @@ test.describe('Frame background image', () => {
     // The Background setting reflects the restored image mode.
     await openFrameSettings(page)
     await expect(page.locator('#frame-background-type-image')).toBeChecked()
+  })
+
+  test('persists a background image uploaded from a file without an extension', async ({
+    page
+  }) => {
+    await enableFrame(page)
+    // A file picker gives a file without an extension no type.
+    await uploadFrameBackground(page, {
+      name: 'background',
+      mimeType: '',
+      buffer: fs.readFileSync(BLUE_FIXTURE)
+    })
+    await expect.poll(() => previewBackgroundImage(page)).toContain('data:image/png')
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('qrCodeConfig') ?? ''))
+      .toContain('backgroundImage')
+
+    await page.reload()
+
+    await expect.poll(() => previewBackgroundImage(page)).toContain('data:image/png')
   })
 
   test('exports the persisted background image to PNG after a page reload', async ({ page }) => {

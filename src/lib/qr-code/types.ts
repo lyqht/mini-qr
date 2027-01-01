@@ -3,6 +3,18 @@ export type CornerSquareShape = 'square' | 'rounded' | 'extra-rounded' | 'dot'
 export type CornerDotShape = 'square' | 'rounded' | 'dot'
 export type ECLevel = 'L' | 'M' | 'Q' | 'H'
 export type TextPosition = 'top' | 'bottom' | 'left' | 'right'
+export type QRShapeName = 'square' | 'circle' | 'heart' | 'triangle'
+/**
+ * The outline of the whole code, not of each dot (that is `dots.shape`). Any
+ * shape but 'square' keeps the QR code whole and puts it in the largest square
+ * that fits inside the shape, then fills the rest of the shape with decoy dots.
+ *
+ * A custom shape is a mask: rows of '0'/'1', '1' = inside, one cell per square
+ * pixel of the shape (the format of ImageConfig.mask). A missing cell counts as
+ * '0'. Empty borders are ignored and enclosed holes are filled, so an outline
+ * drawing works like its silhouette.
+ */
+export type QRShape = QRShapeName | { mask: string[] }
 
 export interface DotsConfig {
   shape?: DotShape
@@ -84,8 +96,10 @@ export interface FrameConfig {
 export interface QRCodeConfig {
   data: string
   size?: number
+  /** Space around the code in modules; with a shape, around the shape. */
   margin?: number
   errorCorrectionLevel?: ECLevel
+  shape?: QRShape
   dots?: DotsConfig
   cornerSquares?: CornerSquaresConfig
   cornerDots?: CornerDotsConfig
@@ -116,6 +130,8 @@ export interface ResolvedQRCodeConfig {
   size: number
   margin: number
   errorCorrectionLevel: ECLevel
+  /** Absent = 'square'. */
+  shape?: QRShape
   dots: Required<DotsConfig>
   cornerSquares: Required<CornerSquaresConfig>
   cornerDots: Required<CornerDotsConfig>

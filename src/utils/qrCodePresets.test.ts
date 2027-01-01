@@ -4,7 +4,8 @@ import {
   allQrCodePresets,
   isValidQRCodeConfig,
   parsePresetsFromEnv,
-  readHideBackgroundDots
+  readHideBackgroundDots,
+  readQrShape
 } from './qrCodePresets'
 
 const validStyle = {
@@ -119,6 +120,28 @@ describe('isValidQRCodeConfig', () => {
       expect(isValidQRCodeConfig(withImage({ href: 'https://example.com/x.png' }))).toBe(false)
     })
   })
+
+  describe('props.shapeOptions (custom shape) validation', () => {
+    function withShapeOptions(shapeOptions: unknown) {
+      return { ...validConfig, props: { ...validConfig.props, shape: 'custom', shapeOptions } }
+    }
+
+    it('returns true when the image is safe to load, or absent', () => {
+      expect(isValidQRCodeConfig(withShapeOptions({ image: 'data:image/png;base64,AAAA' }))).toBe(
+        true
+      )
+      expect(isValidQRCodeConfig(withShapeOptions({ image: 'https://example.com/s.svg' }))).toBe(
+        true
+      )
+      expect(isValidQRCodeConfig(withShapeOptions({}))).toBe(true)
+    })
+
+    it('returns false when the image is not safe to load, or shapeOptions is not an object', () => {
+      expect(isValidQRCodeConfig(withShapeOptions({ image: 'javascript:alert(1)' }))).toBe(false)
+      expect(isValidQRCodeConfig(withShapeOptions({ image: 42 }))).toBe(false)
+      expect(isValidQRCodeConfig(withShapeOptions('shape'))).toBe(false)
+    })
+  })
 })
 
 describe('readHideBackgroundDots', () => {
@@ -132,6 +155,24 @@ describe('readHideBackgroundDots', () => {
     // false, no clearing, has no option in the editor.
     for (const value of [false, 'foo', 1, 0, null, undefined, '', 'false', 'wrap', {}]) {
       expect(readHideBackgroundDots(value), JSON.stringify(value)).toBe(true)
+    }
+  })
+})
+
+describe('readQrShape', () => {
+  it('keeps each shape the editor offers', () => {
+    for (const shape of ['square', 'circle', 'heart', 'triangle']) {
+      expect(readQrShape(shape)).toBe(shape)
+    }
+    expect(readQrShape('custom', 'data:image/png;base64,AAAA')).toBe('custom')
+  })
+
+  it('reads anything else, or a custom shape without an image, as a square', () => {
+    for (const value of [undefined, null, '', 'star', 1, {}, 'Circle']) {
+      expect(readQrShape(value), JSON.stringify(value)).toBe('square')
+    }
+    for (const image of [undefined, '', 42]) {
+      expect(readQrShape('custom', image), JSON.stringify(image)).toBe('square')
     }
   })
 })

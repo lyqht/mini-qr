@@ -14,7 +14,9 @@ export interface PlacementInput {
   image: ImageConfig
   count: number
   moduleSize: number
+  /** Left edge of the code; also its top unless `offsetY` is given. */
   offset: number
+  offsetY?: number
   totalSize: number
   errorCorrectionLevel: ECLevel
 }
@@ -62,6 +64,7 @@ export function resolveEffectiveErrorCorrectionLevel(hasImage: boolean, level: E
  */
 export function computeImagePlacement(input: PlacementInput): ImagePlacement {
   const { image, count, moduleSize, offset, totalSize, errorCorrectionLevel } = input
+  const offsetY = input.offsetY ?? offset
   const sizeRatio = clamp01(image.sizeRatio ?? 0.4)
   const marginPx = Math.max(0, image.margin ?? 0)
 
@@ -86,7 +89,7 @@ export function computeImagePlacement(input: PlacementInput): ImagePlacement {
   const height = heightDots * moduleSize
   const imageSizeInPx = Math.max(width, height)
   const x = offset + (count * moduleSize - width) / 2
-  const y = offset + (count * moduleSize - height) / 2
+  const y = offsetY + (count * moduleSize - height) / 2
 
   void totalSize
 
@@ -147,7 +150,7 @@ export function computeImagePlacement(input: PlacementInput): ImagePlacement {
  * share an edge connect, so a diagonal line of reached modules is a closed wall.
  * Both arrays are row-major, 1 = yes.
  */
-function keepConnected(reached: Uint8Array, rows: number, cols: number): Uint8Array {
+export function keepConnected(reached: Uint8Array, rows: number, cols: number): Uint8Array {
   const kept = new Uint8Array(rows * cols)
   const pending: number[] = []
   const keep = (i: number) => {
