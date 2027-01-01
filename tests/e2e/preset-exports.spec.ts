@@ -37,15 +37,14 @@ const QR_CODE_PRESETS = [
 ]
 
 const FRAME_PRESETS = [
-  'Default Frame',
-  'Dark Frame',
-  'Borderless Frame',
-  'Wedding Frame',
+  'Plain',
+  'Plain dark',
   'Menu Frame',
   'Payment Frame',
   'Ticket Frame',
   'WiFi Frame',
-  'Review Frame'
+  'Review Frame',
+  'Wedding Frame'
 ]
 
 // How long the app waits after a change to the data before it takes it up.

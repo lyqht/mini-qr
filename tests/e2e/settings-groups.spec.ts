@@ -66,6 +66,44 @@ test.describe('QR code settings groups', () => {
     }
   })
 
+  test('groups the frame settings into the caption and the frame around it', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /frame settings/i }).click()
+    await page.locator('#show-frame').check()
+    await page.locator('#frameTextPosition-right').check()
+
+    const settings: Record<string, string[]> = {
+      Caption: ['#frame-text', '#frame-text-color', '#frame-font-size', '#frame-font-family'],
+      'Frame style': [
+        '#frame-width',
+        '#frame-bg-color',
+        '#frame-border-color',
+        '#frame-border-width',
+        '#frame-border-radius',
+        '#frame-padding'
+      ]
+    }
+    for (const [name, selectors] of Object.entries(settings)) {
+      for (const selector of selectors) {
+        await expect(group(page, name).locator(selector)).toBeVisible()
+      }
+    }
+  })
+
+  test('lines up the shapes and keeps the export buttons still on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 844 })
+    await page.goto('/')
+    const left = async (selector: string) => (await page.locator(selector).boundingBox())!.x
+    expect(await left('#qr-shape-heart')).toBe(await left('#qr-shape-square'))
+    expect(await left('#qr-shape-triangle')).toBe(await left('#qr-shape-circle'))
+
+    const batch = page.getByRole('button', { name: 'Batch export' })
+    const before = await batch.boundingBox()
+    await batch.click()
+    await expect(batch).toHaveAttribute('aria-pressed', 'true')
+    expect(await batch.boundingBox()).toEqual(before)
+  })
+
   test('spaces wrapped radios like stacked ones on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')

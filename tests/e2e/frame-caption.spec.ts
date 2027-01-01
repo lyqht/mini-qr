@@ -26,9 +26,7 @@ test.describe('Frame caption settings', () => {
   test('groups caption settings accessibly in the order Text → Position', async ({ page }) => {
     await enableSideCaption(page)
 
-    const captionGroup = page.locator('fieldset', {
-      has: page.locator('legend:text-is("Caption")')
-    })
+    const captionGroup = page.getByRole('group', { name: 'Caption', exact: true })
     await expect(captionGroup).toBeVisible()
     await expect(captionGroup.locator('#frame-text')).toBeVisible()
     await expect(captionGroup.locator('fieldset legend')).toHaveText('Position')
@@ -90,7 +88,7 @@ test.describe('Frame caption settings', () => {
     await expect.poll(renderedFrameWidth).toBeLessThanOrEqual(450)
     const header = page.getByRole('button', { name: /frame settings/i })
     // Where the column settles, once the frame has finished opening.
-    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
     const xBefore = (await header.boundingBox())!.x
 
     await page.locator('#frame-width').fill('800')
@@ -139,13 +137,13 @@ test.describe('Frame caption settings', () => {
     await pick('Menu Frame')
     await expect(text).toHaveValue('View our menu')
     await expect(position('top')).toBeChecked()
-    await pick('Dark Frame')
+    await pick('Plain dark')
     await expect(text).toHaveValue('Scan for more info')
     await expect(position('bottom')).toBeChecked()
     // A preset without a caption or position keeps your own.
     await text.fill('Our own caption')
     await position('left').check()
-    await pick('Default Frame')
+    await pick('Plain')
     await expect(text).toHaveValue('Our own caption')
     await expect(position('left')).toBeChecked()
   })

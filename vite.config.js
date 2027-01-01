@@ -4,6 +4,12 @@ import vue from '@vitejs/plugin-vue'
 import vueJsx from '@vitejs/plugin-vue-jsx'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Vercel's production and preview builds show the Simple/Full toggle. Docker and
+// other builds keep it hidden unless the variable is set.
+if (process.env.VERCEL && !process.env.VITE_QR_CREATE_SIMPLE_FULL_MODE_TOGGLE) {
+  process.env.VITE_QR_CREATE_SIMPLE_FULL_MODE_TOGGLE = 'true'
+}
+
 export default defineConfig(({ mode }) => {
   // Load environment variables
   const env = loadEnv(mode, '.', '')

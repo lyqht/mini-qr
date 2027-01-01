@@ -202,6 +202,11 @@ input[type='radio']:focus-visible {
   @apply self-center;
 }
 
+/* Short options side by side, lined up in two columns until there is room for one row. */
+.radio-row {
+  @apply grid grid-cols-[repeat(2,auto)] items-center justify-start gap-x-4 xl:flex xl:flex-wrap;
+}
+
 input[type='number'] {
   @apply appearance-none;
 }

@@ -263,11 +263,11 @@ async function showConfig(page: Page, config: Config, backdrop: Rgb) {
       // A flat, known colour behind the preview, to lay under the export too.
       el.style.setProperty('background', 'transparent', 'important')
       el.style.setProperty('box-shadow', 'none', 'important')
-      // A wide framed preview is shown scaled down inside a clipping box;
+      // A wide framed preview is shown scaled down inside a smaller box;
       // show it at its natural size.
-      if (el.style.transform) el.style.transform = 'none'
-      if (el.style.overflow === 'hidden') {
-        Object.assign(el.style, { overflow: 'visible', width: 'auto', height: 'auto' })
+      if (el.style.transform) {
+        el.style.transform = 'none'
+        Object.assign(el.parentElement!.style, { width: 'auto', height: 'auto' })
       }
     }
     document.documentElement.style.setProperty('background', `rgb(${r}, ${g}, ${b})`, 'important')
