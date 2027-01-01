@@ -155,7 +155,8 @@ input[type='radio']:focus-visible {
 }
 
 .radio {
-  @apply grid grid-cols-[1em_auto] items-center gap-2 rounded-lg p-2;
+  /* isolate: the z-index of the radio below stays under the footer. */
+  @apply relative isolate grid grid-cols-[1em_auto] items-center gap-2 rounded-lg p-2;
   @apply outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2;
 }
 
@@ -166,6 +167,24 @@ input[type='radio']:focus-visible {
 .radio > * > label,
 .radio > label {
   @apply font-sans text-sm font-normal text-zinc-700 dark:text-zinc-200;
+}
+
+/* The label covers the whole option and half the gap beside it, so a click
+   anywhere near an option picks it. The radio and an info button stay on top. */
+.radio > * > label,
+.radio > label {
+  @apply cursor-pointer;
+}
+
+.radio > * > label::after,
+.radio > label::after {
+  content: '';
+  @apply absolute -inset-x-2 inset-y-0;
+}
+
+.radio > input,
+.radio > button {
+  @apply z-[1] cursor-pointer;
 }
 
 /* Centred beside the radio, also when an info button makes the row taller. */

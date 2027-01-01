@@ -45,7 +45,7 @@ function onOpenChange(value: boolean) {
       <button
         :id="id"
         type="button"
-        class="icon-button flex items-center"
+        class="icon-button relative -my-1 flex items-center"
         :aria-label="label"
         @pointerenter="onPointerEnter"
         @pointerleave="onPointerLeave"

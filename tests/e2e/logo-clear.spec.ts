@@ -105,6 +105,8 @@ test.describe('Clear logo space', () => {
 
   test('explains Conform to shape on hover, and on click for touch screens', async ({ page }) => {
     const note = page.getByText(/^Works best with a logo that has a transparent background/)
+    // Logo display only shows with a logo.
+    await page.locator('#image-url').fill(OPAQUE_LOGO)
     // The icon is part of its option, inside the outline the option gets when selected.
     await expect(
       page.locator('.radio', { has: modeRadio(page, 'shape') }).locator('#logo-shape-info')
