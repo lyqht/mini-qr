@@ -73,9 +73,14 @@ test.describe('QR code settings groups', () => {
     await page.locator('#frameTextPosition-right').check()
 
     const settings: Record<string, string[]> = {
-      Caption: ['#frame-text', '#frame-text-color', '#frame-font-size', '#frame-font-family'],
+      Caption: [
+        '#frame-text',
+        '#frame-caption-width',
+        '#frame-text-color',
+        '#frame-font-size',
+        '#frame-font-family'
+      ],
       'Frame style': [
-        '#frame-width',
         '#frame-bg-color',
         '#frame-border-color',
         '#frame-border-width',

@@ -28,6 +28,17 @@ export interface FramedSvg {
   matrixCount: number
 }
 
+/** The width of the whole frame around a QR code `size` wide. */
+export function frameOuterWidth(
+  f: Pick<FrameConfig, 'textPosition' | 'captionWidth' | 'gap' | 'padding' | 'borderWidth'>,
+  size: number
+): number {
+  const { textPosition, captionWidth, gap, padding, borderWidth } = { ...DEFAULT_FRAME, ...f }
+  const isSide = textPosition === 'left' || textPosition === 'right'
+  const caption = isSide ? (captionWidth > 0 ? captionWidth : size) + gap : 0
+  return size + caption + 2 * padding + 2 * borderWidth
+}
+
 /**
  * Compose a frame (border + caption) around the QR fragment. Output is a
  * single SVG element so SVG-to-canvas rasterisation stays flat and
@@ -74,7 +85,7 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
    * occupies, leaving only the side opposite the caption visible.
    */
   const bw = f.borderWidth
-  let outerW: number
+  const outerW = frameOuterWidth(f, size)
   let outerH: number
   let qrX: number
   let qrY: number
@@ -90,7 +101,6 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
 
   switch (f.textPosition) {
     case 'top':
-      outerW = size + 2 * padding + 2 * bw
       outerH = size + textBlockHeight + gap + 2 * padding + 2 * bw
       qrX = padding + bw
       qrY = textBlockHeight + gap + padding + bw
@@ -99,7 +109,6 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
       textAnchor = 'middle'
       break
     case 'bottom':
-      outerW = size + 2 * padding + 2 * bw
       outerH = size + textBlockHeight + gap + 2 * padding + 2 * bw
       qrX = padding + bw
       qrY = padding + bw
@@ -108,7 +117,6 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
       textAnchor = 'middle'
       break
     case 'left':
-      outerW = size + wrapWidth + gap + 2 * padding + 2 * bw
       outerH = sideOuterH
       qrX = wrapWidth + gap + padding + bw
       qrY = sideQrY
@@ -117,7 +125,6 @@ export function renderFramed(config: ResolvedQRCodeConfig, qrBorderRadius = 0): 
       textAnchor = 'middle'
       break
     case 'right':
-      outerW = size + wrapWidth + gap + 2 * padding + 2 * bw
       outerH = sideOuterH
       qrX = padding + bw
       qrY = sideQrY

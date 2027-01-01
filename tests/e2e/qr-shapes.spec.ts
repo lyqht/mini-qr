@@ -556,11 +556,11 @@ test.describe('QR code shapes', () => {
     await expect(page.locator('#background-color')).toHaveValue('#facc15')
   })
 
-  test('Try example fills in the address of a shape and draws it', async ({ page }) => {
+  test('Use example fills in the address of a shape and draws it', async ({ page }) => {
     // It comes with the app, so it also works on a network without internet access.
     await page.route(/^https:/, (route) => route.abort())
     await shapeRadio(page, 'custom').check()
-    await page.getByRole('button', { name: 'Try example' }).click()
+    await page.getByRole('button', { name: 'Use example' }).click()
     await expect(page.locator('#shape-image-url')).toHaveValue(/^http:.*\/shapes\/tux\.svg$/)
     await expect.poll(async () => isCornerBlank(await screenshotPreview(page))).toBe(true)
     await expect(page.locator('#custom-shape-hint')).toBeEmpty()

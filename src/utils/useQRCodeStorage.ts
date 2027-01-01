@@ -10,6 +10,8 @@ export interface QRCodeFrameConfig {
   style: FrameStyle
   /** Side captions only: caption column width in px (default 200). */
   captionWidth?: number
+  /** Width of the exported image, frame included. Absent in configs saved up to v0.35.0. */
+  width?: number
 }
 
 export interface QRCodeConfig {

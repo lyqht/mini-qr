@@ -80,6 +80,8 @@ If you set `DEFAULT_LOGO` without `DEFAULT_PRESET`, your logo now goes on Plain.
 
 The frame presets `Default Frame` and `Dark Frame` are now `Plain` and `Plain dark`. A `FRAME_PRESET` set to an old name keeps working. `Borderless Frame` was removed, so `FRAME_PRESET=Borderless Frame` now gives `Plain`.
 
+The width visitors enter is now the width of the exported image, including any frame. Before, it was the width of the QR code, and a frame was added to that. Saved designs keep their size.
+
 ### Serving at a sub-path
 
 The image uses relative asset URLs, so the prebuilt image works at the domain root or behind a reverse proxy at any sub-path (e.g. `domain.com/mini-qr/`) with no extra settings. See [Deploy at a subdirectory](#deploy-at-a-subdirectory).
@@ -168,7 +170,9 @@ Valid field keys:
   `framePadding`, `frameFontSize`, `frameFontFamily`
 
 Unknown keys are ignored. The data field is always shown. `height` is no
-longer a field: the code is square, and `width` sets its size.
+longer a field: the code is square, and `width` sets the size of the exported
+image, with the frame when there is one. `frameWidth` is the width of a left or
+right caption.
 
 ## Custom Presets
 
