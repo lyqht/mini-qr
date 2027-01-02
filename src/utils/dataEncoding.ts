@@ -28,6 +28,27 @@ export const escapeWiFi = (val: string): string => escapeSpecialChars(val, '\\;,
 export const escapeICal = (val: string): string => escapeSpecialChars(val, '\\,;')
 
 /**
+ * Undoes escapeVCard and escapeICal. An escaped line break becomes a space by
+ * default, because most form fields hold a single line. Pass null to leave it as it is.
+ */
+const unescapeText = (val: string, lineBreak: string | null = ' '): string =>
+  val.replace(/\\([nN,;\\])/g, (match, ch: string) =>
+    ch === 'n' || ch === 'N' ? (lineBreak ?? match) : ch
+  )
+
+const unescapeWiFi = (val: string): string => val.replace(/\\([\\;,:"'])/g, '$1')
+
+/** Splits at semicolons, but not at escaped ones. The parts stay escaped. */
+const splitAtSemicolons = (val: string): string[] => {
+  const parts = ['']
+  for (const token of val.match(/\\[\s\S]|[^\\;]+|[\\;]/g) ?? []) {
+    if (token === ';') parts.push('')
+    else parts[parts.length - 1] += token
+  }
+  return parts
+}
+
+/**
  * Normalizes a string to a single line for use in a line-delimited format
  * (e.g. EPC QR). Any run of CRLF/CR/LF is collapsed to a single space so
  * words don't get glued together, and the result is trimmed.
@@ -56,6 +77,19 @@ const formatICalDateTime = (dateTime: string | Date): string => {
     console.error('Error formatting iCal date:', e)
     return ''
   }
+}
+
+/**
+ * Formats a date for a datetime-local input, in the user's time zone. Seconds are
+ * only included when there are any. Returns an empty string for an invalid date.
+ */
+export const formatDateTimeLocal = (dateTime: string | Date): string => {
+  const date = new Date(dateTime)
+  if (isNaN(date.getTime())) return ''
+  const pad = (value: number, length = 2) => String(value).padStart(length, '0')
+  const day = `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  const seconds = date.getSeconds() ? `:${pad(date.getSeconds())}` : ''
+  return `${day}T${pad(date.getHours())}:${pad(date.getMinutes())}${seconds}`
 }
 
 // --- Data Type Generators ---
@@ -525,21 +559,30 @@ export const detectDataType = (
       result.parsedData.version = '3'
     }
 
+    // vCard 2.1 has no escaped line break, so a \n there is a backslash and an n
+    const fieldLineBreak = result.parsedData.version === '2' ? null : ' '
+    const unescapeField = (val: string) => unescapeText(val, fieldLineBreak)
+    const rawValue = (line: string) => line.substring(line.indexOf(':') + 1)
+    const readValue = (line: string) => unescapeField(rawValue(line))
+    // vCard 4.0 puts "tel:" before the number
+    const readPhone = (line: string) => readValue(line).replace(/^\s*tel:/, '')
+
     // Find the N: field
     const nField = fullContent.find((line) => line.match(/^N:/i))
     if (nField) {
-      const nameParts = nField.substring(2).split(';')
+      const nameParts = splitAtSemicolons(nField.substring(2))
       if (nameParts.length >= 2) {
-        result.parsedData.lastName = nameParts[0].trim()
-        result.parsedData.firstName = nameParts[1].trim()
+        result.parsedData.lastName = unescapeField(nameParts[0])
+        result.parsedData.firstName = unescapeField(nameParts[1])
       }
     }
 
     // Extract formatted name (if no name found)
-    if (!result.parsedData.firstName && !result.parsedData.lastName) {
-      const fnField = fullContent.find((line) => line.match(/^FN:/i))
+    const { firstName = '', lastName = '' } = result.parsedData
+    if (!`${firstName}${lastName}`.trim()) {
+      const fnField = fullContent.find((line) => line.match(/^FN:.*\S/i))
       if (fnField) {
-        const fnValue = fnField.substring(3).trim()
+        const fnValue = readValue(fnField).trim()
         const parts = fnValue.split(' ')
         if (parts.length > 1) {
           result.parsedData.firstName = parts[0]
@@ -553,84 +596,61 @@ export const detectDataType = (
     // Extract organization
     const orgField = fullContent.find((line) => line.match(/^ORG:/i))
     if (orgField) {
-      result.parsedData.org = orgField.substring(4).trim()
+      result.parsedData.org = readValue(orgField)
     }
 
     // Extract position/title
     const titleField = fullContent.find((line) => line.match(/^TITLE:/i))
     if (titleField) {
-      result.parsedData.position = titleField.substring(6).trim()
+      result.parsedData.position = readValue(titleField)
     }
 
     // Extract phone numbers
     for (const line of fullContent) {
       if (line.match(/^TEL[^:]*(?:TYPE=WORK|WORK)[^:]*:/i)) {
-        let phoneValue = line.substring(line.indexOf(':') + 1).trim()
-        // For vCard 4.0, remove the "tel:" prefix
-        if (phoneValue.startsWith('tel:')) {
-          phoneValue = phoneValue.substring(4)
-        }
-        result.parsedData.phoneWork = phoneValue
+        result.parsedData.phoneWork = readPhone(line)
       } else if (line.match(/^TEL[^:]*(?:TYPE=HOME|HOME)[^:]*:/i)) {
-        let phoneValue = line.substring(line.indexOf(':') + 1).trim()
-        // For vCard 4.0, remove the "tel:" prefix
-        if (phoneValue.startsWith('tel:')) {
-          phoneValue = phoneValue.substring(4)
-        }
-        result.parsedData.phonePrivate = phoneValue
+        result.parsedData.phonePrivate = readPhone(line)
       } else if (line.match(/^TEL[^:]*(?:TYPE=CELL|CELL|TYPE=MOBILE|MOBILE)[^:]*:/i)) {
-        let phoneValue = line.substring(line.indexOf(':') + 1).trim()
-        // For vCard 4.0, remove the "tel:" prefix
-        if (phoneValue.startsWith('tel:')) {
-          phoneValue = phoneValue.substring(4)
-        }
-        result.parsedData.phoneMobile = phoneValue
+        result.parsedData.phoneMobile = readPhone(line)
       } else if (
         line.match(/^TEL[^:]*/i) &&
         !result.parsedData.phoneWork &&
         !result.parsedData.phonePrivate &&
         !result.parsedData.phoneMobile
       ) {
-        let phoneValue = line.substring(line.indexOf(':') + 1).trim()
-        // For vCard 4.0, remove the "tel:" prefix
-        if (phoneValue.startsWith('tel:')) {
-          phoneValue = phoneValue.substring(4)
-        }
-        result.parsedData.phoneMobile = phoneValue
+        result.parsedData.phoneMobile = readPhone(line)
       }
     }
 
     // Extract email
     const emailField = fullContent.find((line) => line.match(/^EMAIL[^:]*:/i))
     if (emailField) {
-      result.parsedData.email = emailField.substring(emailField.indexOf(':') + 1).trim()
+      result.parsedData.email = readValue(emailField)
     }
 
     // Extract website
     const urlField = fullContent.find((line) => line.match(/^URL[^:]*:/i))
     if (urlField) {
-      result.parsedData.website = urlField.substring(urlField.indexOf(':') + 1).trim()
+      result.parsedData.website = readValue(urlField)
     }
 
     // Extract address
     const addrField = fullContent.find((line) => line.match(/^ADR[^:]*:/i))
     if (addrField) {
-      const addressParts = addrField.substring(addrField.indexOf(':') + 1).split(';')
+      const addressParts = splitAtSemicolons(rawValue(addrField))
       if (addressParts.length >= 7) {
-        result.parsedData.street = addressParts[2].trim()
-        result.parsedData.city = addressParts[3].trim()
-        result.parsedData.state = addressParts[4].trim()
-        result.parsedData.zipcode = addressParts[5].trim()
-        result.parsedData.country = addressParts[6].trim()
+        result.parsedData.street = unescapeField(addressParts[2])
+        result.parsedData.city = unescapeField(addressParts[3])
+        result.parsedData.state = unescapeField(addressParts[4])
+        result.parsedData.zipcode = unescapeField(addressParts[5])
+        result.parsedData.country = unescapeField(addressParts[6])
       }
     }
 
     const noteField = fullContent.find((line) => line.match(/^NOTE[^:]*:/i))
     if (noteField) {
-      result.parsedData.note = noteField
-        .substring(noteField.indexOf(':') + 1)
-        .trim()
-        .replace(/\\([nN,;\\])/g, (_, ch: string) => (ch === 'n' || ch === 'N' ? '\n' : ch))
+      result.parsedData.note = unescapeText(rawValue(noteField), '\n')
     }
 
     return result
@@ -676,15 +696,9 @@ export const detectDataType = (
 
     // Handle both SMSTO: and sms: formats
     if (data.startsWith('SMSTO:')) {
-      const smsParts = data.replace(/^SMSTO:/i, '').split(':')
-
-      if (smsParts.length >= 1) {
-        result.parsedData.phone = smsParts[0].trim() || ''
-      }
-
-      if (smsParts.length >= 2) {
-        result.parsedData.message = smsParts[1].trim() || ''
-      }
+      const [phone, ...message] = data.substring('SMSTO:'.length).split(':')
+      result.parsedData.phone = phone.replace(/[\r\n]+$/, '')
+      result.parsedData.message = message.join(':')
     } else if (data.startsWith('sms:')) {
       // Handle sms:phone?body=message format
       const phone = data.replace(/^sms:/i, '')
@@ -711,37 +725,21 @@ export const detectDataType = (
     result.type = 'wifi'
     result.parsedData = {}
 
-    // Extract SSID
-    const ssidMatch = data.match(/S:([^;]*);/i)
-    if (ssidMatch) {
-      result.parsedData.ssid = ssidMatch[1] || ''
+    const fields: Record<string, string> = {}
+    for (const part of splitAtSemicolons(data.substring('WIFI:'.length).replace(/[\r\n]+$/, ''))) {
+      const separator = part.indexOf(':')
+      const key = part.substring(0, separator).trim().toUpperCase()
+      fields[key] ??= unescapeWiFi(part.substring(separator + 1))
     }
 
-    // Extract encryption type
-    const encMatch = data.match(/T:([^;]*);/i)
-    if (encMatch) {
-      const encType = encMatch[1].toUpperCase()
-      result.parsedData.encryption =
-        encType === 'NOPASS' || encType === 'WEP' || encType === 'WPA'
-          ? encType.toLowerCase()
-          : 'nopass'
-    } else {
-      result.parsedData.encryption = 'nopass'
-    }
+    result.parsedData.ssid = fields.S || ''
+    result.parsedData.password = fields.P || ''
 
-    // Extract password
-    const passMatch = data.match(/P:([^;]*);/i)
-    if (passMatch) {
-      result.parsedData.password = passMatch[1] || ''
-    }
+    const encryption = fields.T?.toUpperCase()
+    result.parsedData.encryption =
+      encryption === 'WEP' || encryption === 'WPA' ? encryption : 'nopass'
 
-    // Extract hidden flag
-    const hiddenMatch = data.match(/H:(true|false);/i)
-    if (hiddenMatch) {
-      result.parsedData.hidden = hiddenMatch[1].toLowerCase() === 'true'
-    } else {
-      result.parsedData.hidden = false
-    }
+    result.parsedData.hidden = fields.H?.toLowerCase() === 'true'
 
     return result
   }
@@ -765,22 +763,22 @@ export const detectDataType = (
     result.type = 'event'
     result.parsedData = {}
 
-    const summaryMatch = data.match(/SUMMARY:([^\n\r]*)/i)
+    const summaryMatch = data.match(/^[ \t]*SUMMARY:([^\n\r]*)/im)
     if (summaryMatch) {
-      result.parsedData.title = summaryMatch[1] || ''
+      result.parsedData.title = unescapeText(summaryMatch[1])
     }
 
-    const locationMatch = data.match(/LOCATION:([^\n\r]*)/i)
+    const locationMatch = data.match(/^[ \t]*LOCATION:([^\n\r]*)/im)
     if (locationMatch) {
-      result.parsedData.location = locationMatch[1] || ''
+      result.parsedData.location = unescapeText(locationMatch[1])
     }
 
-    const startMatch = data.match(/DTSTART(?:[^:]*):([^\n\r]*)/i)
+    const startMatch = data.match(/^[ \t]*DTSTART(?:[^:]*):([^\n\r]*)/im)
     if (startMatch && startMatch[1]) {
       result.parsedData.startTime = formatDateFromICal(startMatch[1])
     }
 
-    const endMatch = data.match(/DTEND(?:[^:]*):([^\n\r]*)/i)
+    const endMatch = data.match(/^[ \t]*DTEND(?:[^:]*):([^\n\r]*)/im)
     if (endMatch && endMatch[1]) {
       result.parsedData.endTime = formatDateFromICal(endMatch[1])
     }

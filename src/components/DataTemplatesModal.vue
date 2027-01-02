@@ -5,6 +5,7 @@ import { DialogContent } from 'radix-vue'
 import { DialogTitle, Modal } from '@/components/ui/dialog'
 import {
   detectDataType,
+  formatDateTimeLocal,
   generateEmailData,
   generateEpcData,
   generateEventData,
@@ -75,6 +76,12 @@ const eventTitle = ref('')
 const eventLocation = ref('')
 const eventStartTime = ref('')
 const eventEndTime = ref('')
+// The times in the code that was opened. When clocks go back, an hour happens twice and the
+// inputs can't tell which one it is, so a time that isn't changed is saved from here.
+const openedStartTime = ref('')
+const openedEndTime = ref('')
+const keepOpenedTime = (time: string, openedTime: string) =>
+  time === formatDateTimeLocal(openedTime) ? openedTime : time
 
 // EPC (SEPA payment / GiroCode) refs.
 // This implements the EPC069-12 "EPC Quick Response Code" standard
@@ -282,8 +289,10 @@ const detectAndSetDataType = (data: string) => {
     case 'event':
       eventTitle.value = (result.parsedData.title as string) || ''
       eventLocation.value = (result.parsedData.location as string) || ''
-      eventStartTime.value = (result.parsedData.startTime as string) || ''
-      eventEndTime.value = (result.parsedData.endTime as string) || ''
+      openedStartTime.value = (result.parsedData.startTime as string) || ''
+      eventStartTime.value = formatDateTimeLocal(openedStartTime.value)
+      openedEndTime.value = (result.parsedData.endTime as string) || ''
+      eventEndTime.value = formatDateTimeLocal(openedEndTime.value)
       break
 
     case 'epc':
@@ -462,8 +471,8 @@ const generateDataString = () => {
       generatedString = generateEventData({
         title: eventTitle.value,
         location: eventLocation.value,
-        startTime: eventStartTime.value,
-        endTime: eventEndTime.value
+        startTime: keepOpenedTime(eventStartTime.value, openedStartTime.value),
+        endTime: keepOpenedTime(eventEndTime.value, openedEndTime.value)
       })
       break
     case 'epc':
@@ -488,16 +497,8 @@ const generateDataString = () => {
 
 const fillWithExampleData = () => {
   const now = new Date()
+  now.setSeconds(0, 0)
   const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000)
-  // Format date for datetime-local input (YYYY-MM-DDTHH:MM)
-  const formatForInput = (date: Date) => {
-    const year = date.getFullYear()
-    const month = (date.getMonth() + 1).toString().padStart(2, '0')
-    const day = date.getDate().toString().padStart(2, '0')
-    const hours = date.getHours().toString().padStart(2, '0')
-    const minutes = date.getMinutes().toString().padStart(2, '0')
-    return `${year}-${month}-${day}T${hours}:${minutes}`
-  }
 
   switch (selectedType.value) {
     case 'text':
@@ -550,8 +551,8 @@ const fillWithExampleData = () => {
     case 'event':
       eventTitle.value = 'Project Sync'
       eventLocation.value = 'Online'
-      eventStartTime.value = formatForInput(now)
-      eventEndTime.value = formatForInput(oneHourLater)
+      eventStartTime.value = formatDateTimeLocal(now)
+      eventEndTime.value = formatDateTimeLocal(oneHourLater)
       break
     case 'epc':
       epcName.value = 'Jane Smith'

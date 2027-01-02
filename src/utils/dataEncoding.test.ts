@@ -13,7 +13,8 @@ import {
   detectDataType,
   escapeVCard,
   escapeWiFi,
-  escapeICal
+  escapeICal,
+  formatDateTimeLocal
 } from './dataEncoding'
 
 describe('Data Encoding Functions', () => {
@@ -420,7 +421,7 @@ describe('Data Type Detection Functions', () => {
     const result = detectDataType('WIFI:T:WPA;S:MyNetwork;P:password123;H:true;;')
     expect(result.type).toBe('wifi')
     expect(result.parsedData.ssid).toBe('MyNetwork')
-    expect(result.parsedData.encryption).toBe('wpa')
+    expect(result.parsedData.encryption).toBe('WPA')
     expect(result.parsedData.password).toBe('password123')
     expect(result.parsedData.hidden).toBe(true)
   })
@@ -599,5 +600,167 @@ describe('vCard notes', () => {
     const vcard = generateVCardData({ firstName: 'Jane', note, version: '3' })
     expect(vcard).toContain(String.raw`NOTE:Designer\; accessibility\, i18n\nAsk me about QR codes`)
     expect(detectDataType(vcard).parsedData.note).toBe(note)
+  })
+})
+
+describe('Saving, reopening and saving a data template', () => {
+  const special = String.raw`a;b,c:d"e'f\g\n;`
+
+  it.each([
+    { ssid: 'Home', encryption: 'WPA' as const, password: 'pa;ss', hidden: false },
+    { ssid: special, encryption: 'WPA' as const, password: special, hidden: true },
+    { ssid: 'T:WEP;H:true;P:x', encryption: 'WEP' as const, password: 'S:y;', hidden: false },
+    { ssid: special, encryption: 'nopass' as const, hidden: true }
+  ])('keeps WiFi $ssid with $encryption', (wifi) => {
+    const code = generateWifiData(wifi)
+    const { type, parsedData } = detectDataType(code)
+    expect(type).toBe('wifi')
+    expect(parsedData).toEqual({ password: '', ...wifi })
+    expect(generateWifiData(parsedData as typeof wifi)).toBe(code)
+  })
+
+  it.each(['Meet at 10:30 by the gate', 'https://example.com:8080/a', 'Two\nlines: here ', ''])(
+    'keeps the SMS message "%s"',
+    (message) => {
+      const code = generateSmsData({ phone: '+12345', message })
+      const { type, parsedData } = detectDataType(code)
+      expect(type).toBe('sms')
+      expect(parsedData).toEqual({ phone: '+12345', message })
+    }
+  )
+
+  it.each(['2', '3', '4'])('keeps every field of a vCard, version %s', (version) => {
+    const fields = [
+      'firstName',
+      'lastName',
+      'org',
+      'position',
+      'phoneWork',
+      'phonePrivate',
+      'phoneMobile',
+      'email',
+      'website',
+      'street',
+      'city',
+      'state',
+      'zipcode',
+      'country',
+      'note'
+    ]
+    const contact = Object.fromEntries(fields.map((field) => [field, `${field} ${special} `]))
+    const code = generateVCardData({ ...contact, version })
+    const { type, parsedData } = detectDataType(code)
+    expect(type).toBe('vcard')
+    expect(parsedData).toEqual({ ...contact, version })
+    expect(generateVCardData(parsedData)).toBe(code)
+  })
+
+  it('keeps a name that is only a space', () => {
+    const code = generateVCardData({ firstName: ' ' })
+    expect(generateVCardData(detectDataType(code).parsedData)).toBe(code)
+  })
+
+  it('keeps the city when the street has a semicolon', () => {
+    const code = generateVCardData({ street: '1 Main St; Apt 4', city: 'Toronto' })
+    const { parsedData } = detectDataType(code)
+    expect(parsedData.street).toBe('1 Main St; Apt 4')
+    expect(parsedData.city).toBe('Toronto')
+  })
+
+  it.each([
+    ['Lunch, then a walk', '1 Main St, Apt 4'],
+    [special, special],
+    ['Party, location: my place; DTSTART: 8', 'Room 2'],
+    ['Bring SUMMARY:x and LOCATION:y', '']
+  ])('keeps the event "%s" at "%s"', (title, location) => {
+    const withoutStamp = (code: string) => code.replace(/^DTSTAMP:.*$/m, '')
+    const code = generateEventData({
+      title,
+      location,
+      startTime: '2026-07-01T09:30',
+      endTime: '2026-07-01T23:45'
+    })
+    const { type, parsedData } = detectDataType(code)
+    const form = {
+      title: parsedData.title as string,
+      location: (parsedData.location as string) ?? '',
+      startTime: formatDateTimeLocal(parsedData.startTime as string),
+      endTime: formatDateTimeLocal(parsedData.endTime as string)
+    }
+    expect(type).toBe('event')
+    expect(form).toEqual({
+      title,
+      location,
+      startTime: '2026-07-01T09:30',
+      endTime: '2026-07-01T23:45'
+    })
+    expect(withoutStamp(generateEventData(form))).toBe(withoutStamp(code))
+  })
+
+  it('reads codes that other apps write a little differently', () => {
+    expect(detectDataType('wifi: t:wpa;s:Home;p:secret;h:TRUE;S:Other;;').parsedData).toEqual({
+      ssid: 'Home',
+      encryption: 'WPA',
+      password: 'secret',
+      hidden: true
+    })
+    expect(detectDataType('WIFI:S:Cafe;H:false;;').parsedData).toEqual({
+      ssid: 'Cafe',
+      encryption: 'nopass',
+      password: '',
+      hidden: false
+    })
+
+    const named = detectDataType('BEGIN:VCARD\nVERSION:3.0\nFN: Jane Doe\\, PhD \nEND:VCARD')
+    expect(named.parsedData.firstName).toBe('Jane')
+    expect(named.parsedData.lastName).toBe('Doe, PhD')
+
+    const unnamed = detectDataType('BEGIN:VCARD\nVERSION:3.0\nN: ; ;;;\nFN:Jane Doe\nEND:VCARD')
+    expect(unnamed.parsedData.firstName).toBe('Jane')
+    expect(unnamed.parsedData.lastName).toBe('Doe')
+
+    expect(detectDataType('SMSTO:+12345\r\n').parsedData.phone).toBe('+12345')
+    expect(detectDataType('WIFI:S:Home;T:WPA;P:abc\n').parsedData.password).toBe('abc')
+
+    const event = detectDataType(
+      'BEGIN:VEVENT\r\nDESCRIPTION:SUMMARY:no DTEND:no\r\nSUMMARY:Yes\r\nDTEND:20240115T110000Z\r\nEND:VEVENT'
+    )
+    expect(event.parsedData.title).toBe('Yes')
+    expect(event.parsedData.endTime).toBe('2024-01-15T11:00:00Z')
+
+    const indented = detectDataType(
+      'BEGIN:VEVENT\n  SUMMARY:Lunch\n\tLOCATION:Cafe\n  DTSTART:20240115T100000Z\n  DTEND:20240115T110000Z\nEND:VEVENT'
+    )
+    expect(indented.parsedData).toEqual({
+      title: 'Lunch',
+      location: 'Cafe',
+      startTime: '2024-01-15T10:00:00Z',
+      endTime: '2024-01-15T11:00:00Z'
+    })
+
+    const phone = detectDataType('BEGIN:VCARD\nVERSION:4.0\nTEL;TYPE=work: tel:+123\nEND:VCARD')
+    expect(phone.parsedData.phoneWork).toBe('+123')
+  })
+
+  it('reads an escaped line break as a space in a field with a single line', () => {
+    const vcard = 'BEGIN:VCARD\nVERSION:3.0\nORG:Example\\nInc.\nEND:VCARD'
+    expect(detectDataType(vcard).parsedData.org).toBe('Example Inc.')
+    const vcard21 = 'BEGIN:VCARD\nVERSION:2.1\nORG:C:\\new\nEND:VCARD'
+    expect(detectDataType(vcard21).parsedData.org).toBe('C:\\new')
+  })
+})
+
+describe('formatDateTimeLocal', () => {
+  it('keeps the same moment, with seconds only when there are any', () => {
+    expect(formatDateTimeLocal(new Date(2026, 0, 2, 3, 4))).toBe('2026-01-02T03:04')
+    expect(formatDateTimeLocal(new Date(2026, 0, 2, 3, 4, 5))).toBe('2026-01-02T03:04:05')
+    const utc = '2026-07-01T23:30:00Z'
+    expect(new Date(formatDateTimeLocal(utc)).getTime()).toBe(new Date(utc).getTime())
+  })
+
+  it('pads early years and returns an empty string for an invalid date', () => {
+    expect(formatDateTimeLocal('0900-01-02T03:04')).toBe('0900-01-02T03:04')
+    expect(formatDateTimeLocal('')).toBe('')
+    expect(formatDateTimeLocal('20260101')).toBe('')
   })
 })
