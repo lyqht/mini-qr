@@ -750,6 +750,78 @@ describe('Saving, reopening and saving a data template', () => {
   })
 })
 
+describe('Codes from other apps', () => {
+  it.each([
+    ['WPA2', 'WPA'],
+    ['WPA3', 'WPA'],
+    ['WPA/WPA2', 'WPA'],
+    ['wpa2-psk', 'WPA'],
+    ['SAE', 'SAE'],
+    ['WEP', 'WEP'],
+    ['nopass', 'nopass'],
+    ['', 'nopass'],
+    ['other', 'nopass']
+  ])('reads WiFi encryption "%s" as %s', (type, encryption) => {
+    const { parsedData } = detectDataType(`WIFI:T:${type};S:Home;P:secret;;`)
+    expect(parsedData).toEqual({ ssid: 'Home', encryption, password: 'secret', hidden: false })
+  })
+
+  it('keeps an SAE code when it is saved again', () => {
+    const code = 'WIFI:T:SAE;S:Home;P:secret;;'
+    const { parsedData } = detectDataType(code)
+    expect(generateWifiData(parsedData as Parameters<typeof generateWifiData>[0])).toBe(code)
+  })
+
+  const startTime = (line: string) =>
+    detectDataType(`BEGIN:VEVENT\n${line}\nEND:VEVENT`).parsedData.startTime
+
+  it.each([
+    ['DTSTART;TZID=Asia/Tokyo:20260701T100000', '2026-07-01T01:00:00Z'],
+    ['DTSTART;VALUE=DATE-TIME;TZID="America/New_York":20260101T203000', '2026-01-02T01:30:00Z'],
+    ['dtstart;tzid=Asia/Kolkata;X-A="a:b":20260701T100005', '2026-07-01T04:30:05Z'],
+    ['DTSTART;TZID=Asia/Tokyo:20260701T100000Z', '2026-07-01T10:00:00Z'],
+    ['DTSTART;TZID=UTC:20260701T100000', '2026-07-01T10:00:00Z'],
+    ['DTSTART;TZID=America/Argentina/\n Buenos_Aires:20260701T100000', '2026-07-01T13:00:00Z'],
+    // DST starts 8 March and ends 1 November
+    ['DTSTART;TZID=America/Toronto:20260308T013000', '2026-03-08T06:30:00Z'],
+    ['DTSTART;TZID=America/Toronto:20260308T023000', '2026-03-08T07:30:00Z'],
+    ['DTSTART;TZID=America/Toronto:20260308T033000', '2026-03-08T07:30:00Z'],
+    ['DTSTART;TZID=America/Toronto:20261101T003000', '2026-11-01T04:30:00Z'],
+    ['DTSTART;TZID=America/Toronto:20261101T013000', '2026-11-01T05:30:00Z'],
+    ['DTSTART;TZID=America/Toronto:20261101T023000', '2026-11-01T07:30:00Z']
+  ])('reads %s in its time zone', (line, utc) => {
+    expect(startTime(line)).toBe(utc)
+  })
+
+  it('reads a time without a known time zone as local time', () => {
+    expect(startTime('DTSTART:20260701T100000')).toBe('2026-07-01T10:00:00')
+    for (const timeZone of ['BST', 'Eastern Standard Time', 'Somewhere/Else']) {
+      expect(startTime(`DTSTART;TZID=${timeZone}:20260701T100000`)).toBe('2026-07-01T10:00:00')
+    }
+  })
+
+  it('reads the event and not the definition of its time zone', () => {
+    const { parsedData } = detectDataType(`BEGIN:VCALENDAR
+BEGIN:VTIMEZONE
+TZID:Asia/Tokyo
+BEGIN:STANDARD
+DTSTART:19700101T000000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+SUMMARY:Lunch
+DTSTART;TZID=Asia/Tokyo:20260701T100000
+DTEND;TZID=Asia/Tokyo;X-A="a:b":20260701T113000
+END:VEVENT
+END:VCALENDAR`)
+    expect(parsedData).toEqual({
+      title: 'Lunch',
+      startTime: '2026-07-01T01:00:00Z',
+      endTime: '2026-07-01T02:30:00Z'
+    })
+  })
+})
+
 describe('formatDateTimeLocal', () => {
   it('keeps the same moment, with seconds only when there are any', () => {
     expect(formatDateTimeLocal(new Date(2026, 0, 2, 3, 4))).toBe('2026-01-02T03:04')

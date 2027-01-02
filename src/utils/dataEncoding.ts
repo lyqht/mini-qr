@@ -169,13 +169,13 @@ export const generateSmsData = (data: { phone: string; message?: string }): stri
  * @param {object} data - WiFi data to encode
  * @param {string} data.ssid - Network name (SSID)
  * @param {string} [data.password] - Network password
- * @param {'nopass' | 'WEP' | 'WPA'} data.encryption - Security type (nopass, WEP, or WPA/WPA2)
+ * @param {'nopass' | 'WEP' | 'WPA' | 'SAE'} data.encryption - Security type (nopass, WEP, WPA/WPA2, or SAE for WPA3)
  * @param {boolean} [data.hidden] - Whether the network is hidden (not broadcasting SSID)
  * @returns {string} - Formatted WiFi string
  */
 export const generateWifiData = (data: {
   ssid: string
-  encryption: 'nopass' | 'WEP' | 'WPA'
+  encryption: 'nopass' | 'WEP' | 'WPA' | 'SAE'
   password?: string
   hidden?: boolean
 }): string => {
@@ -735,9 +735,10 @@ export const detectDataType = (
     result.parsedData.ssid = fields.S || ''
     result.parsedData.password = fields.P || ''
 
-    const encryption = fields.T?.toUpperCase()
-    result.parsedData.encryption =
-      encryption === 'WEP' || encryption === 'WPA' ? encryption : 'nopass'
+    const encryption = fields.T?.trim()
+      .toUpperCase()
+      .match(/^(WEP|SAE|WPA)/)
+    result.parsedData.encryption = encryption?.[1] ?? 'nopass'
 
     result.parsedData.hidden = fields.H?.toLowerCase() === 'true'
 
@@ -763,24 +764,26 @@ export const detectDataType = (
     result.type = 'event'
     result.parsedData = {}
 
-    const summaryMatch = data.match(/^[ \t]*SUMMARY:([^\n\r]*)/im)
+    // VTIMEZONE has its own DTSTART
+    const event = data.substring(data.search(/^[ \t]*BEGIN:VEVENT/im))
+    const summaryMatch = event.match(/^[ \t]*SUMMARY:([^\n\r]*)/im)
     if (summaryMatch) {
       result.parsedData.title = unescapeText(summaryMatch[1])
     }
 
-    const locationMatch = data.match(/^[ \t]*LOCATION:([^\n\r]*)/im)
+    const locationMatch = event.match(/^[ \t]*LOCATION:([^\n\r]*)/im)
     if (locationMatch) {
       result.parsedData.location = unescapeText(locationMatch[1])
     }
 
-    const startMatch = data.match(/^[ \t]*DTSTART(?:[^:]*):([^\n\r]*)/im)
-    if (startMatch && startMatch[1]) {
-      result.parsedData.startTime = formatDateFromICal(startMatch[1])
+    const startMatch = event.match(/^[ \t]*DTSTART((?:"[^"]*"|[^":])*):([^\n\r]*)/im)
+    if (startMatch && startMatch[2]) {
+      result.parsedData.startTime = formatDateFromICal(startMatch[2], readTimeZone(startMatch[1]))
     }
 
-    const endMatch = data.match(/^[ \t]*DTEND(?:[^:]*):([^\n\r]*)/im)
-    if (endMatch && endMatch[1]) {
-      result.parsedData.endTime = formatDateFromICal(endMatch[1])
+    const endMatch = event.match(/^[ \t]*DTEND((?:"[^"]*"|[^":])*):([^\n\r]*)/im)
+    if (endMatch && endMatch[2]) {
+      result.parsedData.endTime = formatDateFromICal(endMatch[2], readTimeZone(endMatch[1]))
     }
 
     return result
@@ -790,22 +793,46 @@ export const detectDataType = (
   return result
 }
 
+/** Gets the TZID. Skips abbreviations, BST is used in several countries. */
+const readTimeZone = (params: string): string | undefined => {
+  const unfolded = params.replace(/\r?\n[ \t]/g, '')
+  const timeZone = unfolded.match(/;TZID="?([^";]+)/i)?.[1]
+  return timeZone && /\/|^UTC$|^GMT$/i.test(timeZone) ? timeZone : undefined
+}
+
+const convertToUtc = (dateTime: string, timeZone: string): string => {
+  const wallTime = Date.parse(`${dateTime}Z`)
+  const toWallTime = (time: number) =>
+    Date.parse(`${new Date(time).toLocaleString('sv-SE', { timeZone }).replace(' ', 'T')}Z`)
+
+  // DST can change that day, so try the offsets from both sides
+  const dayLength = 24 * 60 * 60 * 1000
+  const [before, after] = [wallTime - dayLength, wallTime + dayLength].map(
+    (time) => wallTime - (toWallTime(time) - time)
+  )
+  const time = toWallTime(before) !== wallTime && toWallTime(after) === wallTime ? after : before
+  return new Date(time).toISOString().replace('.000Z', 'Z')
+}
+
 /**
  * Converts an iCalendar format date to an ISO string
  * @param {string} iCalDate - Date in iCalendar format (e.g., "20230101T120000Z")
+ * @param {string} [timeZone] - Time zone of a date that isn't in UTC (e.g., "Asia/Tokyo")
  * @returns {string} ISO date string, or empty string if invalid
  */
-function formatDateFromICal(iCalDate: string): string {
+function formatDateFromICal(iCalDate: string, timeZone?: string): string {
   // Handle basic format: YYYYMMDDTHHMMSSZ
   const datePattern = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/
   const match = iCalDate.match(datePattern)
 
   if (match) {
+    const [, year, month, day, hour, minute, second] = match
+    const dateTime = `${year}-${month}-${day}T${hour}:${minute}:${second}`
+    if (iCalDate.endsWith('Z')) return `${dateTime}Z`
     try {
-      const [, year, month, day, hour, minute, second] = match
-      return `${year}-${month}-${day}T${hour}:${minute}:${second}${iCalDate.endsWith('Z') ? 'Z' : ''}`
-    } catch (e) {
-      console.error('Error parsing iCal date:', e)
+      return timeZone ? convertToUtc(dateTime, timeZone) : dateTime
+    } catch {
+      return dateTime // unknown time zone
     }
   }
 

@@ -257,7 +257,7 @@ const detectAndSetDataType = (data: string) => {
 
     case 'wifi':
       wifiSSID.value = (result.parsedData.ssid as string) || ''
-      wifiEncryption.value = (result.parsedData.encryption as 'nopass' | 'WEP' | 'WPA') || 'nopass'
+      wifiEncryption.value = (result.parsedData.encryption as string) || 'nopass'
       wifiPassword.value = (result.parsedData.password as string) || ''
       wifiHidden.value = Boolean(result.parsedData.hidden)
       break
@@ -436,7 +436,7 @@ const generateDataString = () => {
       generatedString = generateWifiData({
         ssid: wifiSSID.value,
         password: wifiPassword.value,
-        encryption: wifiEncryption.value as 'nopass' | 'WEP' | 'WPA', // Type assertion
+        encryption: wifiEncryption.value as 'nopass' | 'WEP' | 'WPA' | 'SAE', // Type assertion
         hidden: wifiHidden.value
       })
       break
@@ -812,6 +812,7 @@ const closeModal = () => {
             <option value="nopass">{{ t('No encryption') }}</option>
             <option value="WEP">WEP</option>
             <option value="WPA">WPA/WPA2</option>
+            <option v-if="wifiEncryption === 'SAE'" value="SAE">WPA3</option>
           </select>
 
           <label for="wifiSSID" class="label">
