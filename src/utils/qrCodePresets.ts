@@ -349,6 +349,30 @@ const starShape = {
   }
 }
 
+/**
+ * After the PayNow codes on stall signs in Singapore: purple, with a badge in
+ * the middle. The badge is a plain dollar sign, as the PayNow logo is a trademark.
+ * The margin keeps the code clear of a dark frame, such as 'PayNow Frame'.
+ */
+export const payNowPreset: Preset = {
+  ...defaultPresetOptions,
+  name: 'PayNow',
+  data: PlainConfig.props.data,
+  image: svgImage(
+    `<rect width='100' height='100' rx='22' fill='#7c1a78'/>` +
+      `<path fill='none' stroke='#fff' stroke-width='9' stroke-linecap='round' d='M68 36C65 27 58 24 50 24 39 24 32 29 32 37c0 18 36 8 36 26 0 8-7 13-18 13-9 0-16-4-19-12M50 14v72'/>`
+  ),
+  // Payment data is long: at 300px its squares would be under 4px wide.
+  width: 400,
+  height: 400,
+  imageOptions: { margin: 4 },
+  margin: 4,
+  dotsOptions: { color: '#7c1a78', type: 'square' },
+  cornersSquareOptions: { color: '#7c1a78', type: 'square' },
+  cornersDotOptions: { color: '#7c1a78', type: 'square' },
+  style: { borderRadius: '8px', background: '#ffffff' }
+}
+
 export const shapePresets: Preset[] = [
   {
     ...shapePresetOptions,
@@ -452,6 +476,7 @@ export const hackomania2025Preset = {
 /** The categories of the preset list, in order. Labels are translation keys. */
 export const builtInPresetCategories: { label: string; presets: Preset[] }[] = [
   { label: 'Default', presets: [plainPreset] },
+  { label: 'Payments', presets: [payNowPreset] },
   { label: 'Shapes', presets: shapePresets },
   {
     label: 'Community',
