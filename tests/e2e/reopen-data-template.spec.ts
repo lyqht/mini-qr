@@ -53,7 +53,6 @@ test('an event in the hour that happens twice keeps its time, unless it is chang
   page
 }) => {
   await page.goto('/')
-  // 01:30 in Toronto, for the second time that night
   await page
     .locator('#data')
     .fill(

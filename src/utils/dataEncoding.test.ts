@@ -603,7 +603,6 @@ describe('vCard notes', () => {
   })
 })
 
-// What the data templates do: save, reopen (which fills in the form) and save again.
 describe('Saving, reopening and saving a data template', () => {
   const special = String.raw`a;b,c:d"e'f\g\n;`
 
@@ -720,7 +719,6 @@ describe('Saving, reopening and saving a data template', () => {
     expect(unnamed.parsedData.firstName).toBe('Jane')
     expect(unnamed.parsedData.lastName).toBe('Doe')
 
-    // A line break at the end of a pasted code
     expect(detectDataType('SMSTO:+12345\r\n').parsedData.phone).toBe('+12345')
     expect(detectDataType('WIFI:S:Home;T:WPA;P:abc\n').parsedData.password).toBe('abc')
 
@@ -747,7 +745,6 @@ describe('Saving, reopening and saving a data template', () => {
   it('reads an escaped line break as a space in a field with a single line', () => {
     const vcard = 'BEGIN:VCARD\nVERSION:3.0\nORG:Example\\nInc.\nEND:VCARD'
     expect(detectDataType(vcard).parsedData.org).toBe('Example Inc.')
-    // vCard 2.1 doesn't escape line breaks
     const vcard21 = 'BEGIN:VCARD\nVERSION:2.1\nORG:C:\\new\nEND:VCARD'
     expect(detectDataType(vcard21).parsedData.org).toBe('C:\\new')
   })

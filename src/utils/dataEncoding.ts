@@ -36,7 +36,6 @@ const unescapeText = (val: string, lineBreak: string | null = ' '): string =>
     ch === 'n' || ch === 'N' ? (lineBreak ?? match) : ch
   )
 
-/** Undoes escapeWiFi */
 const unescapeWiFi = (val: string): string => val.replace(/\\([\\;,:"'])/g, '$1')
 
 /** Splits at semicolons, but not at escaped ones. The parts stay escaped. */
@@ -697,7 +696,6 @@ export const detectDataType = (
 
     // Handle both SMSTO: and sms: formats
     if (data.startsWith('SMSTO:')) {
-      // Only the first colon is a separator, the message can have more
       const [phone, ...message] = data.substring('SMSTO:'.length).split(':')
       result.parsedData.phone = phone.replace(/[\r\n]+$/, '')
       result.parsedData.message = message.join(':')
@@ -737,7 +735,6 @@ export const detectDataType = (
     result.parsedData.ssid = fields.S || ''
     result.parsedData.password = fields.P || ''
 
-    // The values of the form's encryption options: 'nopass', 'WEP' and 'WPA'
     const encryption = fields.T?.toUpperCase()
     result.parsedData.encryption =
       encryption === 'WEP' || encryption === 'WPA' ? encryption : 'nopass'
