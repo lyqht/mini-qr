@@ -542,6 +542,15 @@ describe('PayNow', () => {
   const mobileOnly =
     '00020101021126380009SG.PAYNOW010100211+6591234567030115204000053037025802SG5902NA6009Singapore6304B5DB'
 
+  it('reads a code from a generator that also puts the reference in the account field', () => {
+    // The layout of https://github.com/xkjyeah/paynow-qr-generator
+    const { type, parsedData } = detectDataType(
+      '00020101021126490009SG.PAYNOW010100211+6591234567030110507Table 55204000053037025802SG5902NA6009Singapore62110107Table 563044D9B'
+    )
+    expect(type).toBe('paynow')
+    expect(parsedData).toMatchObject({ proxy: '+6591234567', amount: '', reference: 'Table 5' })
+  })
+
   it('generates the published example, checksum included', () => {
     expect(
       generatePayNowData({

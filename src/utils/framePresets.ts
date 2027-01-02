@@ -215,8 +215,8 @@ export const captionFramePresets: FramePreset[] = [
     position: 'top',
     style: {
       textColor: '#ffffff',
-      backgroundColor: '#7c1a78',
-      borderColor: '#7c1a78',
+      backgroundColor: '#941c80',
+      borderColor: '#941c80',
       borderWidth: '0px',
       borderRadius: '16px',
       padding: '20px',
