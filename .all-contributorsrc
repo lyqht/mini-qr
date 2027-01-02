@@ -189,6 +189,13 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/23718154?v=4",
       "profile": "https://github.com/sumezulike",
       "contributions": ["bug", "code", "test"]
+    },
+    {
+      "login": "TheAhmedZia",
+      "name": "NamedAhmed",
+      "avatar_url": "https://avatars.githubusercontent.com/u/179059012?v=4",
+      "profile": "https://github.com/TheAhmedZia",
+      "contributions": ["bug", "code", "test"]
     }
   ],
   "contributorsPerLine": 6,
