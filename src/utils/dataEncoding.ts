@@ -474,6 +474,26 @@ const toPlainText = (val: string, maxLength: number): string =>
 const PAYNOW_NO_NAME = 'NA'
 
 /**
+ * A UEN: 8 or 9 digits and a letter, or an entity type such as T08LL0001A.
+ * PayNow lets a business add 3 characters to it, to tell its accounts apart.
+ */
+const PAYNOW_UEN = /^(?:\d{8,9}[A-Z]|[RST]\d{2}[A-Z]{2}\d{4}[A-Z])(?:[A-Z0-9]{3})?$/
+
+/**
+ * Normalizes a PayNow amount.
+ * @param {string|number} [value] - Amount in SGD as typed
+ * @returns {string|null} - e.g. '4.50', an empty string without an amount, or null if invalid
+ */
+export const normalizePayNowAmount = (value?: string | number): string | null => {
+  const typed = String(value ?? '').trim()
+  if (!typed) return ''
+  // 10 digits and the cents fill the 13 characters that EMVCo allows.
+  return /^\d{1,10}(?:\.\d{1,2})?$/.test(typed) && Number(typed) > 0
+    ? Number(typed).toFixed(2)
+    : null
+}
+
+/**
  * Normalizes who a PayNow code pays.
  * @param {'mobile' | 'uen'} type - Singapore mobile number, or UEN (business number)
  * @param {string} value - The number as typed
@@ -481,7 +501,7 @@ const PAYNOW_NO_NAME = 'NA'
  */
 export const normalizePayNowProxy = (type: 'mobile' | 'uen', value: string): string => {
   const compact = value.replace(/[\s-]/g, '').toUpperCase()
-  if (type === 'uen') return /^[A-Z0-9]{9,13}$/.test(compact) ? compact : ''
+  if (type === 'uen') return PAYNOW_UEN.test(compact) ? compact : ''
   const mobile = compact.match(/^(?:\+?65)?([89]\d{7})$/)
   return mobile ? `+65${mobile[1]}` : ''
 }
@@ -496,7 +516,7 @@ export const normalizePayNowProxy = (type: 'mobile' | 'uen', value: string): str
  * @param {boolean} [data.amountEditable] - Whether the payer can change a preset amount
  * @param {string} [data.reference] - Reference such as an invoice number (max 25 chars)
  * @param {string} [data.expiry] - Last valid day as YYYY-MM-DD
- * @returns {string} - Formatted payload, or empty string if the mobile number or UEN is invalid
+ * @returns {string} - Formatted payload, or empty string if the proxy or the amount is invalid
  * @see https://github.com/lyqht/mini-qr/issues/418
  */
 export const generatePayNowData = (data: {
@@ -509,10 +529,9 @@ export const generatePayNowData = (data: {
   expiry?: string
 }): string => {
   const proxy = normalizePayNowProxy(data.proxyType, data.proxy)
-  if (!proxy) return ''
+  const amount = normalizePayNowAmount(data.amount)
+  if (!proxy || amount === null) return ''
 
-  const numericAmount = Number(data.amount)
-  const amount = numericAmount > 0 ? numericAmount.toFixed(2) : ''
   const reference = toPlainText(data.reference || '', 25)
   const expiry = (data.expiry || '').replace(/-/g, '')
 

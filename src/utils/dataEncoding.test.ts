@@ -11,6 +11,7 @@ import {
   generateEventData,
   generateEpcData,
   generatePayNowData,
+  normalizePayNowAmount,
   normalizePayNowProxy,
   detectDataType,
   escapeVCard,
@@ -580,7 +581,11 @@ describe('PayNow', () => {
     ['mobile', '+60123456789', ''],
     ['uen', ' 201912345k ', '201912345K'],
     ['uen', '53312345A', '53312345A'],
-    ['uen', '12345', '']
+    ['uen', 'T08LL0001A', 'T08LL0001A'],
+    ['uen', '201912345KA01', '201912345KA01'],
+    ['uen', '12345', ''],
+    ['uen', 'HELLOWORLD', ''],
+    ['uen', '6591234567', '']
   ] as const)('normalizes the %s "%s" to "%s"', (type, input, expected) => {
     expect(normalizePayNowProxy(type, input)).toBe(expected)
   })
@@ -588,6 +593,25 @@ describe('PayNow', () => {
   it('returns an empty string for an invalid mobile number or UEN', () => {
     expect(generatePayNowData({ proxyType: 'mobile', proxy: '123' })).toBe('')
     expect(generatePayNowData({ proxyType: 'uen', proxy: '' })).toBe('')
+  })
+
+  it.each([
+    [undefined, ''],
+    ['', ''],
+    [4.5, '4.50'],
+    ['12', '12.00'],
+    [0, null],
+    [-5, null],
+    [0.001, null],
+    [1.005, null],
+    [1e21, null],
+    ['12345678901', null]
+  ] as const)('normalizes the amount %s to %s', (input, expected) => {
+    expect(normalizePayNowAmount(input)).toBe(expected)
+  })
+
+  it('returns an empty string for an invalid amount', () => {
+    expect(generatePayNowData({ proxyType: 'mobile', proxy: '91234567', amount: -5 })).toBe('')
   })
 
   it('keeps names and references to 25 plain characters', () => {

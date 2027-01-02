@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DialogContent } from 'radix-vue'
 import { DialogTitle, Modal } from '@/components/ui/dialog'
@@ -16,6 +16,7 @@ import {
   generateUrlData,
   generateVCardData,
   generateWifiData,
+  normalizePayNowAmount,
   normalizePayNowProxy
 } from '../utils/dataEncoding'
 
@@ -101,6 +102,7 @@ const payNowProxyType = ref<'mobile' | 'uen'>('mobile')
 const payNowProxy = ref('')
 const payNowName = ref('')
 const payNowAmount = ref<number | string>('')
+const payNowAmountInput = ref<HTMLInputElement | null>(null)
 const payNowAmountEditable = ref(false)
 const payNowReference = ref('')
 const payNowExpiry = ref('')
@@ -236,6 +238,14 @@ watch([payNowProxy, payNowProxyType], () => {
   invalidFields.value = invalidFields.value.filter((field) => field !== 'payNowProxy')
 })
 
+watch(payNowAmount, () => {
+  invalidFields.value = invalidFields.value.filter((field) => field !== 'payNowAmount')
+})
+
+watch(payNowExpiry, () => {
+  invalidFields.value = invalidFields.value.filter((field) => field !== 'payNowExpiry')
+})
+
 // Use imported detectDataType to populate form fields
 const detectAndSetDataType = (data: string) => {
   const result = detectDataType(data)
@@ -333,6 +343,9 @@ const detectAndSetDataType = (data: string) => {
   }
 }
 
+/** Today in Singapore, where PayNow codes expire, as YYYY-MM-DD. */
+const today = () => new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10)
+
 const validateForm = () => {
   formSubmitted.value = true
   invalidFields.value = []
@@ -423,6 +436,18 @@ const validateForm = () => {
         invalidFields.value.push('payNowProxy')
         isValid = false
       }
+      // A number field reports text it can't read, such as "1e", as empty.
+      if (
+        normalizePayNowAmount(payNowAmount.value) === null ||
+        payNowAmountInput.value?.validity.badInput
+      ) {
+        invalidFields.value.push('payNowAmount')
+        isValid = false
+      }
+      if (payNowExpiry.value && payNowExpiry.value < today()) {
+        invalidFields.value.push('payNowExpiry')
+        isValid = false
+      }
       break
   }
 
@@ -435,7 +460,9 @@ const isFieldInvalid = (fieldName: string) => {
 
 const generateDataString = () => {
   if (!validateForm()) {
-    // Form is invalid, don't proceed
+    // Each field's id is its name here. Focus brings the first one to fix into view.
+    const [firstInvalid] = invalidFields.value
+    nextTick(() => document.getElementById(firstInvalid)?.focus())
     return
   }
 
@@ -1403,10 +1430,24 @@ const closeModal = () => {
             step="0.01"
             min="0"
             id="payNowAmount"
+            ref="payNowAmountInput"
             v-model="payNowAmount"
             placeholder="4.50"
             class="text-input"
+            :class="{
+              'border-red-500 focus:border-red-500 focus:ring-red-500':
+                isFieldInvalid('payNowAmount')
+            }"
+            :aria-invalid="isFieldInvalid('payNowAmount')"
+            :aria-describedby="isFieldInvalid('payNowAmount') ? 'payNowAmountError' : undefined"
           />
+          <p
+            v-if="isFieldInvalid('payNowAmount')"
+            id="payNowAmountError"
+            class="mt-1 text-sm text-red-500"
+          >
+            {{ t('Enter an amount in dollars and cents, such as 4.50, or leave it empty') }}
+          </p>
           <div class="flex w-fit flex-row items-center justify-center gap-2">
             <label for="payNowAmountEditable">{{ t('Payer can change the amount') }}</label>
             <input
@@ -1429,7 +1470,25 @@ const closeModal = () => {
           />
 
           <label for="payNowExpiry" class="label">{{ t('Expiry date') }}</label>
-          <input type="date" id="payNowExpiry" v-model="payNowExpiry" class="text-input" />
+          <input
+            type="date"
+            id="payNowExpiry"
+            v-model="payNowExpiry"
+            class="text-input"
+            :class="{
+              'border-red-500 focus:border-red-500 focus:ring-red-500':
+                isFieldInvalid('payNowExpiry')
+            }"
+            :aria-invalid="isFieldInvalid('payNowExpiry')"
+            :aria-describedby="isFieldInvalid('payNowExpiry') ? 'payNowExpiryError' : undefined"
+          />
+          <p
+            v-if="isFieldInvalid('payNowExpiry')"
+            id="payNowExpiryError"
+            class="mt-1 text-sm text-red-500"
+          >
+            {{ t('Choose today or a later date') }}
+          </p>
         </div>
       </div>
 

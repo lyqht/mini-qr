@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test'
 
 test('PayNow template checks its fields, makes a code, and reads it back', async ({ page }) => {
+  // The expiry date below must not be in the past.
+  await page.clock.setFixedTime('2026-06-01T12:00:00+08:00')
   await page.goto('/')
   const openTemplates = page.getByRole('button', { name: 'Data templates' })
   await openTemplates.click()
@@ -41,4 +43,46 @@ test('PayNow template checks its fields, makes a code, and reads it back', async
   await openTemplates.click()
   await expect(dialog.getByLabel('Data type')).toHaveValue('paynow')
   await expect(dialog.getByLabel('Mobile number *')).toHaveValue('+6591234567')
+})
+
+test('Save shows the first field to fix, and refuses a wrong amount or a past date', async ({
+  page
+}) => {
+  await page.goto('/')
+  const before = await page.locator('#data').inputValue()
+  await page.getByRole('button', { name: 'Data templates' }).click()
+
+  const dialog = page.getByRole('dialog')
+  const save = dialog.getByRole('button', { name: 'Save' })
+  const number = dialog.getByLabel('Mobile number *')
+  const amount = dialog.getByLabel('Amount (SGD)')
+  const expiry = dialog.getByLabel('Expiry date')
+  await dialog.getByLabel('Data type').selectOption('paynow')
+
+  // The form scrolls: with the last field in view, the first one is out of it.
+  await expiry.scrollIntoViewIfNeeded()
+  await expect(number).not.toBeInViewport()
+  await save.click()
+  await expect(number).toBeFocused()
+  await expect(number).toBeInViewport()
+  await number.fill('91234567')
+
+  for (const wrong of ['-5', '0.001', '1.005']) {
+    await amount.fill(wrong)
+    await save.click()
+    await expect(amount).toBeFocused()
+    await expect(dialog.getByText('Enter an amount in dollars and cents')).toBeVisible()
+  }
+  await amount.fill('5')
+
+  await expiry.fill('2020-01-01')
+  await save.click()
+  await expect(expiry).toBeFocused()
+  await expect(dialog.getByText('Choose today or a later date')).toBeVisible()
+  await expect(page.locator('#data')).toHaveValue(before)
+
+  await expiry.fill('')
+  await save.click()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('#data')).toHaveValue(/54045\.00/)
 })
