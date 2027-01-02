@@ -176,7 +176,7 @@ export const darkFramePreset: FramePreset = {
 }
 
 // Each has its own caption (a translation key), font and caption position. They
-// follow signs and labels in common use, without any brand's logo or name.
+// follow signs and labels in common use, without any brand's logo.
 export const captionFramePresets: FramePreset[] = [
   {
     name: 'Menu Frame',
@@ -206,6 +206,22 @@ export const captionFramePresets: FramePreset[] = [
       padding: '16px',
       fontSize: '32px',
       fontFamily: "'Montserrat', sans-serif"
+    }
+  },
+  {
+    // Goes with the 'PayNow' QR code preset.
+    name: 'PayNow Frame',
+    text: 'Scan to pay with PayNow',
+    position: 'top',
+    style: {
+      textColor: '#ffffff',
+      backgroundColor: '#941c80',
+      borderColor: '#941c80',
+      borderWidth: '0px',
+      borderRadius: '16px',
+      padding: '20px',
+      fontSize: '28px',
+      fontFamily: "'Oswald', sans-serif"
     }
   },
   {

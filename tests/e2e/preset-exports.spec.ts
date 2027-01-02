@@ -10,6 +10,7 @@ import { serveWebFontsLocally } from './helpers/fonts'
 
 const QR_CODE_PRESETS = [
   'Plain',
+  'PayNow',
   'Game day circle',
   'Valentine heart',
   'Safety triangle',
@@ -41,6 +42,7 @@ const FRAME_PRESETS = [
   'Plain dark',
   'Menu Frame',
   'Payment Frame',
+  'PayNow Frame',
   'Ticket Frame',
   'WiFi Frame',
   'Review Frame',
@@ -101,7 +103,7 @@ test.describe('QR code presets', () => {
   test('every preset in the list has a snapshot', async ({ page }) => {
     await page.getByLabel('Select QR code preset').first().click()
     const names = await page
-      .getByRole('group', { name: /^(Default|Shapes|Community)$/ })
+      .getByRole('group', { name: /^(Default|Payments|Shapes|Community)$/ })
       .getByRole('option')
       .allInnerTexts()
     expect(names.map((name) => name.trim()).sort()).toEqual([...QR_CODE_PRESETS].sort())

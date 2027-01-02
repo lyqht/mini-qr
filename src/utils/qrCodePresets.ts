@@ -349,6 +349,38 @@ const starShape = {
   }
 }
 
+/** The PayNow logo, a trademark of its owner. Wider than tall, so it has its own view box. */
+const PAYNOW_LOGO =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='940' height='582' viewBox='78 112 940 582'>` +
+      `<defs><linearGradient id='g' gradientUnits='userSpaceOnUse' x1='400' y1='665' x2='605' y2='385'><stop stop-color='#941c80'/><stop offset='1' stop-color='#df3262'/></linearGradient></defs>` +
+      `<path fill='#941c80' fill-rule='evenodd' d='M78 112H190A82 82 0 0 1 190 276H143V362H78ZM143 164V224H178A30 30 0 0 0 178 164ZM343 112H403L502 362H436L418 320H330L314 362H250ZM373 190 347 270H401ZM456 112H526L571 203 611 112H686L602 262V362H537V262ZM78 398H148L234 536V398H296V647H232L138 494V647H78ZM660 398H728L780 556 832 398H902L870 490 893 556 947 398H1017L922 647H863L836 570 808 647H753Z'/>` +
+      `<path fill='url(#g)' d='M600 373.5A178 178 0 1 1 578 359.2L552 402A128 128 0 1 0 606 457L504 595Q495 605 486 594L409 500Q403 492 409 484L431 458Q437 452 443 459L492 517Z'/>` +
+      `</svg>`
+  )
+
+/**
+ * After the PayNow codes on stall signs in Singapore: purple, with the
+ * PayNow logo in the middle.
+ * The margin keeps the code clear of a dark frame, such as 'PayNow Frame'.
+ */
+export const payNowPreset: Preset = {
+  ...defaultPresetOptions,
+  name: 'PayNow',
+  data: PlainConfig.props.data,
+  image: PAYNOW_LOGO,
+  // Payment data is long: at 300px its squares would be under 4px wide.
+  width: 400,
+  height: 400,
+  imageOptions: { margin: 4 },
+  margin: 4,
+  dotsOptions: { color: '#941c80', type: 'square' },
+  cornersSquareOptions: { color: '#941c80', type: 'square' },
+  cornersDotOptions: { color: '#941c80', type: 'square' },
+  style: { borderRadius: '8px', background: '#ffffff' }
+}
+
 export const shapePresets: Preset[] = [
   {
     ...shapePresetOptions,
@@ -452,6 +484,7 @@ export const hackomania2025Preset = {
 /** The categories of the preset list, in order. Labels are translation keys. */
 export const builtInPresetCategories: { label: string; presets: Preset[] }[] = [
   { label: 'Default', presets: [plainPreset] },
+  { label: 'Payments', presets: [payNowPreset] },
   { label: 'Shapes', presets: shapePresets },
   {
     label: 'Community',

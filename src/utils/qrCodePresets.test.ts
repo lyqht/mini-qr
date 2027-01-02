@@ -40,16 +40,17 @@ describe('builtInPresets', () => {
     }
   )
 
-  it('starts with Plain as the default, then the shapes, then lyqht and the rest by name', () => {
+  it('starts with Plain as the default, then payments and shapes, then lyqht and the rest by name', () => {
     expect(defaultPreset.name).toBe('Plain')
     // A small margin, so it also scans on a dark page.
     expect(defaultPreset.margin).toBe(2)
     expect(builtInPresetCategories.map(({ label }) => label)).toEqual([
       'Default',
+      'Payments',
       'Shapes',
       'Community'
     ])
-    const community = builtInPresetCategories[2].presets.map(({ name }) => name)
+    const community = builtInPresetCategories[3].presets.map(({ name }) => name)
     expect(community.slice(0, 2)).toEqual(['lyqht', 'GeeksHacking'])
     const byName = [...community.slice(1)].sort((a, b) => a.localeCompare(b))
     expect(community.slice(1)).toEqual(byName)

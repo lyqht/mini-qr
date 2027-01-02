@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  canEditPayNowData,
   generateTextData,
   generateUrlData,
   generateEmailData,
@@ -10,6 +11,9 @@ import {
   generateLocationData,
   generateEventData,
   generateEpcData,
+  generatePayNowData,
+  normalizePayNowAmount,
+  normalizePayNowProxy,
   detectDataType,
   escapeVCard,
   escapeWiFi,
@@ -529,6 +533,194 @@ END:VCALENDAR`
     expect(result.parsedData.amount).toBe('25.00')
     expect(result.parsedData.purpose).toBe('GDDS')
     expect(result.parsedData.remittanceText).toBe('Invoice 12345')
+  })
+})
+
+describe('PayNow', () => {
+  // Worked example from
+  // https://dev.to/kachingqr/how-a-paynow-qr-code-works-the-payload-field-by-field-2h5a
+  const publishedExample =
+    '00020101021126490009SG.PAYNOW010120210201912345K0301004082026123152040000530370254044.505802SG5914SUNNY DAY KOPI6009Singapore62120108INV-10016304204C'
+  const mobileOnly =
+    '00020101021126380009SG.PAYNOW010100211+6591234567030115204000053037025802SG5902NA6009Singapore6304B5DB'
+
+  it('reads a code from a generator that also puts the reference in the account field', () => {
+    // The layout of https://github.com/xkjyeah/paynow-qr-generator
+    const { type, parsedData } = detectDataType(
+      '00020101021126490009SG.PAYNOW010100211+6591234567030110507Table 55204000053037025802SG5902NA6009Singapore62110107Table 563044D9B'
+    )
+    expect(type).toBe('paynow')
+    expect(parsedData).toMatchObject({ proxy: '+6591234567', amount: '', reference: 'Table 5' })
+  })
+
+  // What the form can't hold would be lost on saving, so these are edited as text.
+  it.each([
+    ['nothing else', '', true],
+    ['the published example', publishedExample, true],
+    [
+      'the reference only in the account field',
+      '00020101021126470009SG.PAYNOW010100211+6591234567030110505INV 95204000053037025802SG5902NA6009Singapore63049CBE',
+      true
+    ],
+    [
+      'a second bill detail',
+      '00020101021126380009SG.PAYNOW010100211+65912345670301052040000530370254044.505802SG5902NA6009Singapore62190105INV 90706TILL 36304756B',
+      false
+    ],
+    [
+      'a merchant category',
+      '00020101021126380009SG.PAYNOW010100211+65912345670301052045812530370254044.505802SG5902NA6009Singapore6304C26E',
+      false
+    ],
+    [
+      'a time in the expiry date',
+      '00020101021126560009SG.PAYNOW010100211+65912345670301004142030123109300052040000530370254044.505802SG5902NA6009Singapore63048033',
+      false
+    ],
+    [
+      'another currency',
+      '00020101021126380009SG.PAYNOW010100211+65912345670301052040000530384054034.55802SG5902NA6009Singapore63040D29',
+      false
+    ]
+  ])('knows if a code with %s can be edited without losing anything', (_, code, expected) => {
+    expect(detectDataType(code || mobileOnly).type).toBe('paynow')
+    expect(canEditPayNowData(code || mobileOnly)).toBe(expected)
+  })
+
+  it('reads a reference that is only in the account field, and an amount of 0 as none', () => {
+    expect(
+      detectDataType(
+        '00020101021126470009SG.PAYNOW010100211+6591234567030110505INV 95204000053037025802SG5902NA6009Singapore63049CBE'
+      ).parsedData.reference
+    ).toBe('INV 9')
+    expect(
+      detectDataType(
+        '00020101021126500009SG.PAYNOW010100211+659123456703011040820301231520400005303702540105802SG5902NA6009Singapore63045CEB'
+      ).parsedData.amount
+    ).toBe('')
+  })
+
+  it('generates the published example, checksum included', () => {
+    expect(
+      generatePayNowData({
+        proxyType: 'uen',
+        proxy: '201912345K',
+        name: 'SUNNY DAY KOPI',
+        amount: '4.50',
+        amountEditable: false,
+        reference: 'INV-1001',
+        expiry: '2026-12-31'
+      })
+    ).toBe(publishedExample)
+  })
+
+  it('lets the payer enter the amount when there is none, whatever amountEditable says', () => {
+    expect(
+      generatePayNowData({ proxyType: 'mobile', proxy: '9123 4567', amountEditable: false })
+    ).toBe(mobileOnly)
+  })
+
+  it('marks a preset amount as editable when asked to', () => {
+    const result = generatePayNowData({
+      proxyType: 'mobile',
+      proxy: '91234567',
+      amount: 12,
+      amountEditable: true
+    })
+    expect(result).toContain('03011')
+    expect(result).toContain('540512.00')
+  })
+
+  it.each([
+    ['mobile', '9123 4567', '+6591234567'],
+    ['mobile', '+65 8123-4567', '+6581234567'],
+    ['mobile', '6591234567', '+6591234567'],
+    ['mobile', '61234567', ''],
+    ['mobile', '+60123456789', ''],
+    ['uen', ' 201912345k ', '201912345K'],
+    ['uen', '53312345A', '53312345A'],
+    ['uen', 'T08LL0001A', 'T08LL0001A'],
+    ['uen', '201912345KA01', '201912345KA01'],
+    ['uen', '12345', ''],
+    ['uen', 'HELLOWORLD', ''],
+    ['uen', '6591234567', '']
+  ] as const)('normalizes the %s "%s" to "%s"', (type, input, expected) => {
+    expect(normalizePayNowProxy(type, input)).toBe(expected)
+  })
+
+  it('returns an empty string for an invalid mobile number or UEN', () => {
+    expect(generatePayNowData({ proxyType: 'mobile', proxy: '123' })).toBe('')
+    expect(generatePayNowData({ proxyType: 'uen', proxy: '' })).toBe('')
+  })
+
+  it.each([
+    [undefined, ''],
+    ['', ''],
+    [4.5, '4.50'],
+    ['12', '12.00'],
+    [0, null],
+    [-5, null],
+    [0.001, null],
+    [1.005, null],
+    [1e21, null],
+    ['12345678901', null]
+  ] as const)('normalizes the amount %s to %s', (input, expected) => {
+    expect(normalizePayNowAmount(input)).toBe(expected)
+  })
+
+  it('returns an empty string for an invalid amount', () => {
+    expect(generatePayNowData({ proxyType: 'mobile', proxy: '91234567', amount: -5 })).toBe('')
+  })
+
+  it('keeps names and references to 25 plain characters', () => {
+    const result = generatePayNowData({
+      proxyType: 'uen',
+      proxy: '201912345K',
+      name: 'Café Ünïque and a very long name',
+      reference: 'R'.repeat(30)
+    })
+    expect(result).toContain('5925Cafe Unique and a very lo6009')
+    expect(result).toContain(`62290125${'R'.repeat(25)}6304`)
+  })
+
+  it('falls back to NA for a name with no plain characters', () => {
+    expect(
+      generatePayNowData({ proxyType: 'uen', proxy: '201912345K', name: '阳光咖啡' })
+    ).toContain('5902NA')
+  })
+
+  it('detectDataType reads a PayNow code back into its fields', () => {
+    expect(detectDataType(publishedExample)).toEqual({
+      type: 'paynow',
+      parsedData: {
+        proxyType: 'uen',
+        proxy: '201912345K',
+        name: 'SUNNY DAY KOPI',
+        amount: '4.50',
+        amountEditable: false,
+        reference: 'INV-1001',
+        expiry: '2026-12-31'
+      }
+    })
+  })
+
+  it('detectDataType leaves the placeholder name empty', () => {
+    const { type, parsedData } = detectDataType(mobileOnly)
+    expect(type).toBe('paynow')
+    expect(parsedData.name).toBe('')
+    expect(parsedData.proxyType).toBe('mobile')
+    expect(parsedData.proxy).toBe('+6591234567')
+  })
+
+  it('detectDataType keeps a combined SGQR code as text, so no payment scheme is lost', () => {
+    // PayNow (ID 26) next to a second scheme (ID 27), with a valid checksum.
+    const combined =
+      '00020101021126370009SG.PAYNOW010120210201912345K0301127240011COM.EXAMPLE0105123455204000053037025802SG5902NA6009Singapore6304299D'
+    expect(detectDataType(combined)).toEqual({ type: 'text', parsedData: { text: combined } })
+  })
+
+  it('detectDataType keeps a PayNow code with a wrong checksum as text', () => {
+    expect(detectDataType(publishedExample.replace('4.50', '9.50')).type).toBe('text')
   })
 })
 
