@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { DialogContent } from 'radix-vue'
 import { DialogTitle, Modal } from '@/components/ui/dialog'
 import {
+  canEditPayNowData,
   detectDataType,
   generateEmailData,
   generateEpcData,
@@ -106,6 +107,7 @@ const payNowAmountInput = ref<HTMLInputElement | null>(null)
 const payNowAmountEditable = ref(false)
 const payNowReference = ref('')
 const payNowExpiry = ref('')
+const payNowExpiryInput = ref<HTMLInputElement | null>(null)
 
 // Without an amount the payer has to type one in, so the amount is always editable.
 const payNowHasAmount = computed(() => Number(payNowAmount.value) > 0)
@@ -248,7 +250,11 @@ watch(payNowExpiry, () => {
 
 // Use imported detectDataType to populate form fields
 const detectAndSetDataType = (data: string) => {
-  const result = detectDataType(data)
+  let result = detectDataType(data)
+  // Saving would drop what the form has no field for, so such a code is edited as text.
+  if (result.type === 'paynow' && !canEditPayNowData(data)) {
+    result = { type: 'text', parsedData: { text: data } }
+  }
 
   // Set form type
   selectedType.value = result.type
@@ -444,7 +450,11 @@ const validateForm = () => {
         invalidFields.value.push('payNowAmount')
         isValid = false
       }
-      if (payNowExpiry.value && payNowExpiry.value < today()) {
+      // A date field reports an unfinished date as empty, and can take a year of 6 digits.
+      if (
+        payNowExpiryInput.value?.validity.badInput ||
+        (payNowExpiry.value && (payNowExpiry.value.length !== 10 || payNowExpiry.value < today()))
+      ) {
         invalidFields.value.push('payNowExpiry')
         isValid = false
       }
@@ -1473,6 +1483,8 @@ const closeModal = () => {
           <input
             type="date"
             id="payNowExpiry"
+            ref="payNowExpiryInput"
+            max="9999-12-31"
             v-model="payNowExpiry"
             class="text-input"
             :class="{

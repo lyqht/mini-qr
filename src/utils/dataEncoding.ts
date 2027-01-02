@@ -581,15 +581,47 @@ const parsePayNowData = (data: string): Record<string, string | boolean> | null 
 
   const root = new Map(fields)
   const name = root.get('59') ?? ''
+  const amount = root.get('54') ?? ''
   return {
     proxyType,
     proxy: payNow.get('02') ?? '',
     name: name === PAYNOW_NO_NAME ? '' : name,
-    amount: root.get('54') ?? '',
+    amount: Number(amount) === 0 ? '' : amount, // Some generators write 0 for no amount
     amountEditable: payNow.get('03') === '1',
-    reference: new Map(parseEmvFields(root.get('62') ?? '')).get('01') ?? '',
+    // Some generators write the reference in the PayNow details instead.
+    reference: new Map(parseEmvFields(root.get('62') ?? '')).get('01') || (payNow.get('05') ?? ''),
     expiry: (payNow.get('04') ?? '').replace(/^(\d{4})(\d{2})(\d{2}).*$/, '$1-$2-$3')
   }
+}
+
+/**
+ * Whether the fields of generatePayNowData hold everything in a PayNow code, so that it can be
+ * edited and saved without losing a detail, such as a merchant category or a second reference.
+ * @param {string} data - A PayNow payload, as recognised by detectDataType
+ * @returns {boolean}
+ */
+export const canEditPayNowData = (data: string): boolean => {
+  const fields = parseEmvFields(data)
+  const scheme = fields?.find(([id]) => id >= '02' && id <= '51')
+  if (!fields || !scheme) return false
+
+  const root = new Map(fields)
+  const payNow = new Map(parseEmvFields(scheme[1]))
+  const extra = new Map(parseEmvFields(root.get('62') ?? ''))
+  const hasOnly = (map: Map<string, string>, ids: string[]) =>
+    [...map.keys()].every((id) => ids.includes(id))
+  const reference = extra.get('01') || (payNow.get('05') ?? '')
+
+  return (
+    hasOnly(root, ['00', '01', scheme[0], '52', '53', '54', '58', '59', '60', '62', '63']) &&
+    hasOnly(payNow, ['00', '01', '02', '03', '04', '05']) &&
+    hasOnly(extra, ['01']) &&
+    root.get('52') === '0000' &&
+    root.get('53') === '702' &&
+    /^(\d{8})?$/.test(payNow.get('04') ?? '') && // A time after the date would be lost
+    [undefined, '', reference].includes(payNow.get('05')) &&
+    [root.get('59') ?? '', reference].every((text) => toPlainText(text, 25) === text.trim())
+  )
 }
 
 // --- Data Detection ---

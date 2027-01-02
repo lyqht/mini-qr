@@ -86,3 +86,42 @@ test('Save shows the first field to fix, and refuses a wrong amount or a past da
   await expect(dialog).toBeHidden()
   await expect(page.locator('#data')).toHaveValue(/54045\.00/)
 })
+
+test('An expiry date without its year, or with a five-digit year, is not saved', async ({
+  page
+}) => {
+  await page.goto('/')
+  const before = await page.locator('#data').inputValue()
+  await page.getByRole('button', { name: 'Data templates' }).click()
+
+  const dialog = page.getByRole('dialog')
+  const expiry = dialog.getByLabel('Expiry date')
+  await dialog.getByLabel('Data type').selectOption('paynow')
+  await dialog.getByLabel('Mobile number *').fill('91234567')
+
+  // Typed into the month and day parts; the field's value stays empty.
+  await expiry.press('1')
+  await page.keyboard.type('231')
+  await expect(expiry).toHaveValue('')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog.getByText('Choose today or a later date')).toBeVisible()
+
+  await expiry.fill('20277-12-31')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog.getByText('Choose today or a later date')).toBeVisible()
+  await expect(page.locator('#data')).toHaveValue(before)
+})
+
+test('A PayNow code with details the form has no field for is edited as text', async ({ page }) => {
+  await page.goto('/')
+  // Field 62 holds a till number next to the reference.
+  const code =
+    '00020101021126380009SG.PAYNOW010100211+65912345670301052040000530370254044.505802SG5902NA6009Singapore62190105INV 90706TILL 36304756B'
+  await page.locator('#data').fill(code)
+  await page.getByRole('button', { name: 'Data templates' }).click()
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('Data type')).toHaveValue('text')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('#data')).toHaveValue(code)
+})
