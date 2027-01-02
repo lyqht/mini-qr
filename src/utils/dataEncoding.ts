@@ -428,6 +428,151 @@ export const generateEpcData = (data: {
   return lines.join('\n')
 }
 
+/**
+ * EMVCo "TLV" field: a 2-digit ID, the 2-digit length of the value, then the value.
+ */
+const emvField = (id: string, value: string): string =>
+  `${id}${value.length.toString().padStart(2, '0')}${value}`
+
+/** Splits EMVCo data into [id, value] pairs, or returns null if it is malformed. */
+const parseEmvFields = (data: string): [string, string][] | null => {
+  const fields: [string, string][] = []
+  let position = 0
+  while (position < data.length) {
+    const header = data.slice(position, position + 4)
+    if (!/^\d{4}$/.test(header)) return null
+    const end = position + 4 + Number(header.slice(2))
+    if (end > data.length) return null
+    fields.push([header.slice(0, 2), data.slice(position + 4, end)])
+    position = end
+  }
+  return fields
+}
+
+/** CRC-16/CCITT-FALSE as 4 uppercase hex digits, the checksum EMVCo QR codes end with. */
+const crc16 = (data: string): string => {
+  let crc = 0xffff
+  for (const byte of new TextEncoder().encode(data)) {
+    crc ^= byte << 8
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1) & 0xffff
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0')
+}
+
+/** Drops accents and non-ASCII characters, which banking apps may not read. */
+const toPlainText = (val: string, maxLength: number): string =>
+  val
+    .normalize('NFKD')
+    .replace(/[^\x20-\x7e]/g, '')
+    .trim()
+    .slice(0, maxLength)
+    .trim()
+
+/** ID 59 (name) is mandatory in EMVCo codes, so this stands in for an empty name. */
+const PAYNOW_NO_NAME = 'NA'
+
+/**
+ * Normalizes who a PayNow code pays.
+ * @param {'mobile' | 'uen'} type - Singapore mobile number, or UEN (business number)
+ * @param {string} value - The number as typed
+ * @returns {string} - e.g. '+6591234567' or '201912345K', or an empty string if invalid
+ */
+export const normalizePayNowProxy = (type: 'mobile' | 'uen', value: string): string => {
+  const compact = value.replace(/[\s-]/g, '').toUpperCase()
+  if (type === 'uen') return /^[A-Z0-9]{9,13}$/.test(compact) ? compact : ''
+  const mobile = compact.match(/^(?:\+?65)?([89]\d{7})$/)
+  return mobile ? `+65${mobile[1]}` : ''
+}
+
+/**
+ * Generates a PayNow QR payload (Singapore), in the EMVCo format that SGQR also uses.
+ * @param {object} data - Payment data to encode
+ * @param {'mobile' | 'uen'} data.proxyType - Whether to pay a mobile number or a UEN
+ * @param {string} data.proxy - The Singapore mobile number or UEN
+ * @param {string} [data.name] - Payee name (max 25 chars). Banking apps show the registered name
+ * @param {string|number} [data.amount] - Amount in SGD. Without it, the payer types it in
+ * @param {boolean} [data.amountEditable] - Whether the payer can change a preset amount
+ * @param {string} [data.reference] - Reference such as an invoice number (max 25 chars)
+ * @param {string} [data.expiry] - Last valid day as YYYY-MM-DD
+ * @returns {string} - Formatted payload, or empty string if the mobile number or UEN is invalid
+ * @see https://github.com/lyqht/mini-qr/issues/418
+ */
+export const generatePayNowData = (data: {
+  proxyType: 'mobile' | 'uen'
+  proxy: string
+  name?: string
+  amount?: string | number
+  amountEditable?: boolean
+  reference?: string
+  expiry?: string
+}): string => {
+  const proxy = normalizePayNowProxy(data.proxyType, data.proxy)
+  if (!proxy) return ''
+
+  const numericAmount = Number(data.amount)
+  const amount = numericAmount > 0 ? numericAmount.toFixed(2) : ''
+  const reference = toPlainText(data.reference || '', 25)
+  const expiry = (data.expiry || '').replace(/-/g, '')
+
+  const payNow = [
+    emvField('00', 'SG.PAYNOW'),
+    emvField('01', data.proxyType === 'mobile' ? '0' : '2'),
+    emvField('02', proxy),
+    emvField('03', !amount || data.amountEditable ? '1' : '0'),
+    expiry && emvField('04', expiry)
+  ].join('')
+
+  const payload = [
+    emvField('00', '01'), // Format version
+    emvField('01', '11'), // Reusable code
+    emvField('26', payNow),
+    emvField('52', '0000'), // No merchant category
+    emvField('53', '702'), // SGD
+    amount && emvField('54', amount),
+    emvField('58', 'SG'),
+    emvField('59', toPlainText(data.name || '', 25) || PAYNOW_NO_NAME),
+    emvField('60', 'Singapore'),
+    reference && emvField('62', emvField('01', reference)),
+    '6304' // The checksum covers its own ID and length
+  ].join('')
+
+  return payload + crc16(payload)
+}
+
+/**
+ * Reads a PayNow payload back into the fields of generatePayNowData.
+ * Returns null for anything else, including SGQR codes that combine PayNow with
+ * other payment schemes, which these fields can't represent.
+ */
+const parsePayNowData = (data: string): Record<string, string | boolean> | null => {
+  if (!data.startsWith('000201') || crc16(data.slice(0, -4)) !== data.slice(-4)) return null
+
+  const fields = parseEmvFields(data)
+  if (!fields) return null
+
+  // IDs 02 to 51 each hold one payment scheme.
+  const schemes = fields.filter(([id]) => id >= '02' && id <= '51')
+  if (schemes.length !== 1) return null
+
+  const payNow = new Map(parseEmvFields(schemes[0][1]))
+  const proxyType = { '0': 'mobile', '2': 'uen' }[payNow.get('01') ?? '']
+  if (payNow.get('00') !== 'SG.PAYNOW' || !proxyType) return null
+
+  const root = new Map(fields)
+  const name = root.get('59') ?? ''
+  return {
+    proxyType,
+    proxy: payNow.get('02') ?? '',
+    name: name === PAYNOW_NO_NAME ? '' : name,
+    amount: root.get('54') ?? '',
+    amountEditable: payNow.get('03') === '1',
+    reference: new Map(parseEmvFields(root.get('62') ?? '')).get('01') ?? '',
+    expiry: (payNow.get('04') ?? '').replace(/^(\d{4})(\d{2})(\d{2}).*$/, '$1-$2-$3')
+  }
+}
+
 // --- Data Detection ---
 
 /**
@@ -435,7 +580,7 @@ export const generateEpcData = (data: {
  * @param {string} data - The input string to detect and parse
  * @returns {object} Object containing detected type and parsed data fields
  *   with the following properties:
- *   - type: One of 'text', 'url', 'email', 'phone', 'sms', 'wifi', 'vcard', 'location', 'event'
+ *   - type: One of 'text', 'url', 'email', 'phone', 'sms', 'wifi', 'vcard', 'location', 'event', 'epc', 'paynow'
  *   - parsedData: An object with fields appropriate for the detected type
  *
  * For vCard detection, the function detects the vCard version (2.1, 3.0, or 4.0)
@@ -452,7 +597,18 @@ export const generateEpcData = (data: {
 export const detectDataType = (
   data: string
 ): {
-  type: 'text' | 'url' | 'email' | 'phone' | 'sms' | 'wifi' | 'vcard' | 'location' | 'event' | 'epc'
+  type:
+    | 'text'
+    | 'url'
+    | 'email'
+    | 'phone'
+    | 'sms'
+    | 'wifi'
+    | 'vcard'
+    | 'location'
+    | 'event'
+    | 'epc'
+    | 'paynow'
   parsedData: Record<string, string | boolean>
 } => {
   // Default result
@@ -468,6 +624,7 @@ export const detectDataType = (
       | 'location'
       | 'event'
       | 'epc'
+      | 'paynow'
     parsedData: Record<string, string | boolean>
   } = {
     type: 'text',
@@ -498,6 +655,10 @@ export const detectDataType = (
 
     return result
   }
+
+  // PayNow detection
+  const payNow = parsePayNowData(data)
+  if (payNow) return { type: 'paynow', parsedData: payNow }
 
   // vCard detection
   if (data.match(/^BEGIN:VCARD/i)) {

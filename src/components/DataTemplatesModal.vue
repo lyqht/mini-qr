@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DialogContent } from 'radix-vue'
 import { DialogTitle, Modal } from '@/components/ui/dialog'
@@ -9,12 +9,14 @@ import {
   generateEpcData,
   generateEventData,
   generateLocationData,
+  generatePayNowData,
   generatePhoneData,
   generateSmsData,
   generateTextData,
   generateUrlData,
   generateVCardData,
-  generateWifiData
+  generateWifiData,
+  normalizePayNowProxy
 } from '../utils/dataEncoding'
 
 const { t } = useI18n()
@@ -93,6 +95,22 @@ const epcRemittanceReference = ref('')
 const epcRemittanceText = ref('')
 const epcOriginatorInfo = ref('')
 const epcVersion = ref<'001' | '002'>('002')
+
+// PayNow (Singapore) refs
+const payNowProxyType = ref<'mobile' | 'uen'>('mobile')
+const payNowProxy = ref('')
+const payNowName = ref('')
+const payNowAmount = ref<number | string>('')
+const payNowAmountEditable = ref(false)
+const payNowReference = ref('')
+const payNowExpiry = ref('')
+
+// Without an amount the payer has to type one in, so the amount is always editable.
+const payNowHasAmount = computed(() => Number(payNowAmount.value) > 0)
+const payNowCanEditAmount = computed({
+  get: () => !payNowHasAmount.value || payNowAmountEditable.value,
+  set: (value) => (payNowAmountEditable.value = value)
+})
 
 // Add validation state
 const invalidFields = ref<string[]>([])
@@ -214,6 +232,10 @@ watch(epcVersion, (newValue) => {
   }
 })
 
+watch([payNowProxy, payNowProxyType], () => {
+  invalidFields.value = invalidFields.value.filter((field) => field !== 'payNowProxy')
+})
+
 // Use imported detectDataType to populate form fields
 const detectAndSetDataType = (data: string) => {
   const result = detectDataType(data)
@@ -296,6 +318,17 @@ const detectAndSetDataType = (data: string) => {
       epcRemittanceText.value = (result.parsedData.remittanceText as string) || ''
       epcOriginatorInfo.value = (result.parsedData.originatorInfo as string) || ''
       epcVersion.value = result.parsedData.version === '001' ? '001' : '002'
+      break
+
+    case 'paynow':
+      payNowProxyType.value = result.parsedData.proxyType === 'uen' ? 'uen' : 'mobile'
+      payNowProxy.value = result.parsedData.proxy as string
+      payNowName.value = result.parsedData.name as string
+      payNowAmount.value = result.parsedData.amount as string
+      payNowAmountEditable.value =
+        Boolean(result.parsedData.amount) && Boolean(result.parsedData.amountEditable)
+      payNowReference.value = result.parsedData.reference as string
+      payNowExpiry.value = result.parsedData.expiry as string
       break
   }
 }
@@ -382,6 +415,12 @@ const validateForm = () => {
       }
       if (epcVersion.value === '001' && !epcBic.value) {
         invalidFields.value.push('epcBic')
+        isValid = false
+      }
+      break
+    case 'paynow':
+      if (!normalizePayNowProxy(payNowProxyType.value, payNowProxy.value)) {
+        invalidFields.value.push('payNowProxy')
         isValid = false
       }
       break
@@ -479,6 +518,17 @@ const generateDataString = () => {
         version: epcVersion.value
       })
       break
+    case 'paynow':
+      generatedString = generatePayNowData({
+        proxyType: payNowProxyType.value,
+        proxy: payNowProxy.value,
+        name: payNowName.value,
+        amount: payNowAmount.value,
+        amountEditable: payNowAmountEditable.value,
+        reference: payNowReference.value,
+        expiry: payNowExpiry.value
+      })
+      break
     default:
       generatedString = ''
   }
@@ -564,6 +614,15 @@ const fillWithExampleData = () => {
       epcOriginatorInfo.value = ''
       epcVersion.value = '002'
       break
+    case 'paynow':
+      payNowProxyType.value = 'uen'
+      payNowProxy.value = '201912345K'
+      payNowName.value = 'Example Cafe'
+      payNowAmount.value = '4.50'
+      payNowAmountEditable.value = false
+      payNowReference.value = 'INV-1001'
+      payNowExpiry.value = ''
+      break
     // No example required for 'text' type... right? xD
   }
 }
@@ -638,6 +697,7 @@ const closeModal = () => {
           <option value="location">{{ t('Location') }}</option>
           <option value="event">{{ t('Event') }}</option>
           <option value="epc">{{ t('EPC QR (SEPA Payment)') }}</option>
+          <option value="paynow">{{ t('PayNow (Singapore)') }}</option>
         </select>
       </div>
 
@@ -1276,6 +1336,100 @@ const closeModal = () => {
             maxlength="70"
             class="text-input"
           />
+        </div>
+
+        <div v-if="selectedType === 'paynow'" class="flex flex-col gap-4">
+          <p class="text-sm text-zinc-500 dark:text-zinc-400">
+            {{
+              t(
+                'Makes a PayNow QR code that Singapore banking apps can scan to fill in a payment. Scan it with your own app before sharing it.'
+              )
+            }}
+          </p>
+
+          <label for="payNowProxyType" class="label">{{ t('Pay to') }}</label>
+          <select id="payNowProxyType" v-model="payNowProxyType" class="text-input">
+            <option value="mobile">{{ t('Mobile number') }}</option>
+            <option value="uen">{{ t('UEN (business number)') }}</option>
+          </select>
+
+          <label for="payNowProxy" class="label">
+            {{ payNowProxyType === 'mobile' ? t('Mobile number') : t('UEN') }}
+            <span class="text-red-500" aria-hidden="true">*</span>
+          </label>
+          <input
+            :type="payNowProxyType === 'mobile' ? 'tel' : 'text'"
+            id="payNowProxy"
+            v-model="payNowProxy"
+            :placeholder="payNowProxyType === 'mobile' ? '9123 4567' : '201912345K'"
+            class="text-input"
+            :class="{
+              'border-red-500 focus:border-red-500 focus:ring-red-500':
+                isFieldInvalid('payNowProxy')
+            }"
+            required
+            aria-required="true"
+            :aria-invalid="isFieldInvalid('payNowProxy')"
+            :aria-describedby="isFieldInvalid('payNowProxy') ? 'payNowProxyError' : undefined"
+          />
+          <p
+            v-if="isFieldInvalid('payNowProxy')"
+            id="payNowProxyError"
+            class="mt-1 text-sm text-red-500"
+          >
+            {{
+              payNowProxyType === 'mobile'
+                ? t('Enter a Singapore mobile number, such as 9123 4567')
+                : t('Enter a UEN, such as 201912345K')
+            }}
+          </p>
+
+          <label for="payNowName" class="label">{{ t('Name') }}</label>
+          <input
+            type="text"
+            id="payNowName"
+            v-model="payNowName"
+            maxlength="25"
+            class="text-input"
+            aria-describedby="payNowNameHint"
+          />
+          <p id="payNowNameHint" class="-mt-2 text-sm text-zinc-500 dark:text-zinc-400">
+            {{ t('Banking apps show the name registered with PayNow, not this one.') }}
+          </p>
+
+          <label for="payNowAmount" class="label">{{ t('Amount (SGD)') }}</label>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            id="payNowAmount"
+            v-model="payNowAmount"
+            placeholder="4.50"
+            class="text-input"
+          />
+          <div class="flex w-fit flex-row items-center justify-center gap-2">
+            <label for="payNowAmountEditable">{{ t('Payer can change the amount') }}</label>
+            <input
+              type="checkbox"
+              id="payNowAmountEditable"
+              v-model="payNowCanEditAmount"
+              :disabled="!payNowHasAmount"
+              class="shrink-0"
+            />
+          </div>
+
+          <label for="payNowReference" class="label">{{ t('Payment Reference') }}</label>
+          <input
+            type="text"
+            id="payNowReference"
+            v-model="payNowReference"
+            :placeholder="t('e.g., Invoice 12345')"
+            maxlength="25"
+            class="text-input"
+          />
+
+          <label for="payNowExpiry" class="label">{{ t('Expiry date') }}</label>
+          <input type="date" id="payNowExpiry" v-model="payNowExpiry" class="text-input" />
         </div>
       </div>
 

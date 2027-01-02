@@ -417,5 +417,18 @@
   "Scan to pay": "Scan to pay",
   "Save the date": "Save the date",
   "Scan for free WiFi": "Scan for free WiFi",
-  "Leave us a review": "Leave us a review"
+  "Leave us a review": "Leave us a review",
+  "Amount (SGD)": "Amount (SGD)",
+  "Banking apps show the name registered with PayNow, not this one.": "Banking apps show the name registered with PayNow, not this one.",
+  "Enter a Singapore mobile number, such as 9123 4567": "Enter a Singapore mobile number, such as 9123 4567",
+  "Enter a UEN, such as 201912345K": "Enter a UEN, such as 201912345K",
+  "Expiry date": "Expiry date",
+  "Makes a PayNow QR code that Singapore banking apps can scan to fill in a payment. Scan it with your own app before sharing it.": "Makes a PayNow QR code that Singapore banking apps can scan to fill in a payment. Scan it with your own app before sharing it.",
+  "Mobile number": "Mobile number",
+  "Name": "Name",
+  "Pay to": "Pay to",
+  "Payer can change the amount": "Payer can change the amount",
+  "PayNow (Singapore)": "PayNow (Singapore)",
+  "UEN": "UEN",
+  "UEN (business number)": "UEN (business number)"
 }
